@@ -1,0 +1,23 @@
+import type { ReactNode } from 'react';
+import type { ViewStyle } from 'react-native';
+import type { MediaGrant } from '@/lib/types';
+
+// Web (previews only): no camera or LiveKit; seats show photos and sample clips.
+
+export const liveMediaSupported = false;
+
+export function LiveMedia({ children }: { grant: MediaGrant | null; publish: boolean; onDisconnected?: () => void; children: ReactNode }) {
+  return <>{children}</>;
+}
+
+export function ParticipantVideo({ fallback }: { identity: string; fallback: ReactNode; style?: ViewStyle; mirror?: boolean }) {
+  return <>{fallback}</>;
+}
+
+export function useLocalControls() {
+  return { ready: false, micOn: false, camOn: false, front: true, toggleMic: () => {}, toggleCamera: () => {}, flip: async () => {} };
+}
+
+export function CameraPreview({ fallback }: { front: boolean; fallback: ReactNode }) {
+  return <>{fallback}</>;
+}

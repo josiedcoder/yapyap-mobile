@@ -1,0 +1,314 @@
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path, Polygon } from 'react-native-svg';
+
+import { Die, GameTop, PlayerChip, ResultSheet } from '@/components/game-ui';
+import { Button, Chips, Txt } from '@/components/ui';
+import { bots } from '@/data/bots';
+import { me } from '@/data/sample';
+import { applyLudo, baseCorner, createLudo, HOME, homeCells, ludoBot, movableTokens, safeSquares, startIndex, tokenCell, trackCells, type Color, type LudoAction, type LudoEvent, type LudoState } from '@/lib/games/ludo';
+import { newSeed } from '@/lib/games/rng';
+import { haptics } from '@/lib/haptics';
+import { AlwaysDark } from '@/lib/theme';
+import { palettes } from '@/theme';
+
+const palette = palettes.dark;
+const tint: Record<Color, string> = { red: '#E2483D', green: '#2FA35B', yellow: '#EDB92E', blue: '#2F7FE0' };
+const paper = '#F7F3EA';
+const seatColors: Record<number, Color[]> = { 2: ['blue', 'green'], 3: ['blue', 'red', 'green'], 4: ['blue', 'red', 'green', 'yellow'] };
+const opponentOptions = ['1 player', '2 players', '3 players'] as const;
+const BOT_DELAY = 750;
+
+export default function LudoScreen() {
+  return (
+    <AlwaysDark>
+      <Ludo />
+    </AlwaysDark>
+  );
+}
+
+function Ludo() {
+  const { width } = useWindowDimensions();
+  const [opponents, setOpponents] = useState<(typeof opponentOptions)[number]>('3 players');
+  const [game, setGame] = useState<LudoState | null>(null);
+  const [rollingFace, setRollingFace] = useState<number | null>(null);
+  const seen = useRef(0);
+  const players = [me, ...bots];
+
+  const start = () => {
+    haptics.press();
+    seen.current = 0;
+    setGame(createLudo(seatColors[opponentOptions.indexOf(opponents) + 2], newSeed()));
+  };
+
+  /** Dice tumble for a moment before the real roll lands. */
+  const act = (seat: number, action: LudoAction) => {
+    if (action.type !== 'roll') {
+      setGame((g) => (g ? applyLudo(g, seat, action) : g));
+      return;
+    }
+    let ticks = 0;
+    const spin = setInterval(() => {
+      setRollingFace(1 + Math.floor(Math.random() * 6));
+      if (++ticks >= 6) {
+        clearInterval(spin);
+        setRollingFace(null);
+        setGame((g) => (g ? applyLudo(g, seat, action) : g));
+      }
+    }, 70);
+  };
+
+  // Computer turns, and auto-move for you when only one token can go.
+  useEffect(() => {
+    if (!game || game.winner !== undefined || rollingFace !== null) return;
+    if (game.turn !== 0) {
+      const t = setTimeout(() => act(game.turn, ludoBot(game, game.turn)), BOT_DELAY);
+      return () => clearTimeout(t);
+    }
+    const options = movableTokens(game, 0);
+    if (game.dice !== undefined && options.length === 1) {
+      const t = setTimeout(() => act(0, { type: 'move', token: options[0] }), 450);
+      return () => clearTimeout(t);
+    }
+  });
+
+  useEffect(() => {
+    if (!game) return;
+    const fresh = game.events.slice(seen.current);
+    seen.current = game.events.length;
+    if (game.winner !== undefined && fresh.length) {
+      if (game.winner === 0) haptics.success();
+      else haptics.warning();
+    } else if (fresh.some((e) => e.kind === 'capture' && e.victim === 0)) haptics.warning();
+    else if (fresh.some((e) => e.kind === 'capture' && e.seat === 0)) haptics.success();
+  }, [game]);
+
+  if (!game) {
+    return (
+      <View style={styles.screen}>
+        <SafeAreaView style={{ flex: 1 }}>
+          <GameTop title="Ludo" subtitle="You vs the computer" />
+          <View style={styles.setup}>
+            <MiniBoard />
+            <Txt size={30} weight="display" color={palette.white}>
+              Ludo vs computer
+            </Txt>
+            <Txt color="rgba(255,255,255,0.75)" style={{ textAlign: 'center', maxWidth: 300 }}>
+              Roll a 6 to come out, race your four tokens home, and send anyone you land on back to base.
+            </Txt>
+            <Txt size={13} weight="semibold" color="rgba(255,255,255,0.75)" style={{ marginTop: 18 }}>
+              How many computer players?
+            </Txt>
+            <Chips options={opponentOptions} value={opponents} onChange={setOpponents} />
+          </View>
+          <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
+            <Button label="Start game" size="lg" block haptic={false} onPress={start} />
+          </View>
+        </SafeAreaView>
+      </View>
+    );
+  }
+
+  const size = Math.min(width - 16, 560);
+  const cell = size / 15;
+  const myTurn = game.turn === 0 && game.winner === undefined;
+  const mine = myTurn ? movableTokens(game, 0) : [];
+  const last = game.events[game.events.length - 1];
+  const myColor = game.colors[0];
+
+  const status =
+    game.winner !== undefined
+      ? game.winner === 0
+        ? 'All four home. You won!'
+        : `${players[game.winner].name} got all four home`
+      : myTurn
+        ? game.dice === undefined
+          ? 'Your turn · roll the dice'
+          : mine.length > 1
+            ? `You rolled ${game.dice} · tap a token`
+            : `You rolled ${game.dice}`
+        : `${players[game.turn].name} is playing…`;
+
+  return (
+    <View style={styles.screen}>
+      <SafeAreaView style={{ flex: 1 }}>
+        <GameTop title="Ludo" subtitle="You vs the computer" />
+        <View style={styles.chips}>
+          {game.colors.map((c, seat) => (
+            <PlayerChip key={c} person={players[seat]} you={seat === 0} cpu={seat > 0} active={game.turn === seat && game.winner === undefined}>
+              <View style={styles.row}>
+                <View style={[styles.dot, { backgroundColor: tint[c] }]} />
+                <Txt size={10} color="rgba(255,255,255,0.7)">
+                  {game.tokens[seat].filter((p) => p === HOME).length}/4 home
+                </Txt>
+              </View>
+            </PlayerChip>
+          ))}
+        </View>
+
+        <View style={[styles.board, { width: size, height: size }]}>
+          <BoardArt cell={cell} />
+          {game.colors.flatMap((c, seat) =>
+            game.tokens[seat].map((p, k) => {
+              const [col, row] = tokenCell(c, p, k);
+              const stacked = game.colors.flatMap((c2, s2) => game.tokens[s2].map((p2, k2) => ({ s2, k2, at: tokenCell(c2, p2, k2) }))).filter((o) => o.at[0] === col && o.at[1] === row);
+              const idx = stacked.findIndex((o) => o.s2 === seat && o.k2 === k);
+              const shift = stacked.length > 1 ? (idx - (stacked.length - 1) / 2) * cell * 0.22 : 0;
+              const canMove = seat === 0 && mine.includes(k);
+              const d = cell * (p === HOME ? 0.5 : 0.78);
+              return (
+                <Pressable
+                  key={`${c}-${k}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${seat === 0 ? 'Your' : players[seat].name + '’s'} ${c} token ${k + 1}`}
+                  disabled={!canMove}
+                  onPress={() => {
+                    haptics.tap();
+                    act(0, { type: 'move', token: k });
+                  }}
+                  hitSlop={6}
+                  style={[
+                    styles.token,
+                    {
+                      width: d,
+                      height: d,
+                      borderRadius: d / 2,
+                      left: (col + 0.5) * cell - d / 2 + shift,
+                      top: (row + 0.5) * cell - d / 2 + shift * 0.4,
+                      backgroundColor: tint[c],
+                      borderColor: canMove ? '#111' : '#fff',
+                      borderWidth: canMove ? 3 : 2,
+                      transform: [{ scale: canMove ? 1.12 : 1 }],
+                      zIndex: canMove ? 3 : 2,
+                    },
+                  ]}
+                />
+              );
+            }),
+          )}
+        </View>
+
+        <View style={styles.bottom}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Roll the dice"
+            disabled={!myTurn || game.dice !== undefined || rollingFace !== null}
+            onPress={() => {
+              haptics.press();
+              act(0, { type: 'roll' });
+            }}>
+            <Die value={rollingFace ?? game.dice ?? lastRoll(game.events)} color={game.winner === undefined ? tint[game.colors[game.turn]] : '#888'} glow={myTurn && game.dice === undefined && rollingFace === null} />
+          </Pressable>
+          <View style={{ flex: 1, gap: 2 }}>
+            {last && (
+              <Txt size={12} color="rgba(255,255,255,0.7)" numberOfLines={2}>
+                {describe(last, players.map((p, i) => (i === 0 ? 'You' : p.name)), myColor)}
+              </Txt>
+            )}
+            <Txt size={16} weight="display" color={palette.white}>
+              {status}
+            </Txt>
+          </View>
+        </View>
+        {myTurn && game.dice === undefined && rollingFace === null && (
+          <View style={{ paddingHorizontal: 16 }}>
+            <Button label="Roll" size="lg" block haptic="press" onPress={() => act(0, { type: 'roll' })} />
+          </View>
+        )}
+      </SafeAreaView>
+
+      <ResultSheet
+        open={game.winner !== undefined}
+        title={game.winner === 0 ? 'You won!' : `${players[game.winner ?? 1].name} won`}
+        coins={game.winner === 0 ? 40 : undefined}
+        note={game.winner === 0 ? 'Practice games are free. Real matches pay out to the winner.' : `You got ${game.tokens[0].filter((p) => p === HOME).length} of 4 home.`}
+        onAgain={start}
+      />
+    </View>
+  );
+}
+
+function lastRoll(events: LudoEvent[]) {
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i];
+    if (e.kind === 'roll') return e.value;
+  }
+  return 6;
+}
+
+function describe(e: LudoEvent, names: string[], myColor: Color) {
+  const who = names[e.seat];
+  switch (e.kind) {
+    case 'roll':
+      return `${who} rolled ${e.value}`;
+    case 'move':
+      return e.from === -1 ? `${who} brought a token out` : `${who} moved ${e.to - e.from}`;
+    case 'capture':
+      return e.victim === 0 ? `${who} sent your ${myColor} token back to base` : `${who} sent ${names[e.victim]}’s token back to base`;
+    case 'home':
+      return `${who} got a token home`;
+    case 'no-move':
+      return `${who} couldn’t move`;
+    case 'three-sixes':
+      return `Three 6s in a row · ${who} lose${who === 'You' ? '' : 's'} the turn`;
+  }
+}
+
+/** The printed board: yards, track, home columns, safe stars and the centre. */
+function BoardArt({ cell }: { cell: number }) {
+  const startOf = Object.fromEntries(Object.entries(startIndex).map(([c, i]) => [i, c as Color]));
+  return (
+    <>
+      {(Object.keys(baseCorner) as Color[]).map((c) => {
+        const [x, y] = baseCorner[c];
+        return (
+          <View key={c} style={[styles.yard, { left: x * cell, top: y * cell, width: cell * 6, height: cell * 6, backgroundColor: tint[c] }]}>
+            <View style={[styles.yardInner, { margin: cell, borderRadius: cell * 0.6 }]} />
+          </View>
+        );
+      })}
+      {trackCells.map(([x, y], i) => (
+        <View key={i} style={[styles.cell, { left: x * cell, top: y * cell, width: cell, height: cell, backgroundColor: startOf[i] ? tint[startOf[i]] : '#fff' }]}>
+          {safeSquares.has(i) && !startOf[i] && (
+            <Svg width={cell * 0.7} height={cell * 0.7} viewBox="0 0 24 24">
+              <Path d="m12 2 2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2l-6.1 3.4 1.4-6.8L2.2 9.1l6.9-.8z" fill="#C9C2B4" />
+            </Svg>
+          )}
+        </View>
+      ))}
+      {(Object.keys(homeCells) as Color[]).flatMap((c) =>
+        homeCells[c].map(([x, y]) => <View key={`${c}${x}${y}`} style={[styles.cell, { left: x * cell, top: y * cell, width: cell, height: cell, backgroundColor: tint[c] }]} />),
+      )}
+      <Svg width={cell * 3} height={cell * 3} viewBox="0 0 3 3" style={{ position: 'absolute', left: cell * 6, top: cell * 6 }}>
+        <Polygon points="0,0 1.5,1.5 0,3" fill={tint.red} />
+        <Polygon points="0,0 3,0 1.5,1.5" fill={tint.green} />
+        <Polygon points="3,0 3,3 1.5,1.5" fill={tint.yellow} />
+        <Polygon points="0,3 3,3 1.5,1.5" fill={tint.blue} />
+      </Svg>
+    </>
+  );
+}
+
+function MiniBoard() {
+  const cell = 9;
+  return (
+    <View style={[styles.board, { width: cell * 15, height: cell * 15, marginBottom: 18, borderRadius: 10 }]}>
+      <BoardArt cell={cell} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: '#101114' },
+  setup: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 24 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, paddingHorizontal: 8, marginBottom: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  board: { alignSelf: 'center', backgroundColor: paper, borderRadius: 14, overflow: 'hidden' },
+  yard: { position: 'absolute' },
+  yardInner: { flex: 1, backgroundColor: '#fff' },
+  cell: { position: 'absolute', borderWidth: StyleSheet.hairlineWidth, borderColor: '#CFC8BA', alignItems: 'center', justifyContent: 'center' },
+  token: { position: 'absolute', shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 3, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
+  bottom: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 14 },
+});

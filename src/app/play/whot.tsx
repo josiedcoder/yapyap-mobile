@@ -1,0 +1,383 @@
+import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { Icon } from '@/components/icon';
+import { Avatar, Button, Chips, Coin, Sheet, Txt } from '@/components/ui';
+import { CardBack, ShapeMark, WhotCard } from '@/components/whot-card';
+import { me } from '@/data/sample';
+import { haptics } from '@/lib/haptics';
+import { AlwaysDark } from '@/lib/theme';
+import { botMove, canPlay, deal, goMarket, play, shapeName, shapes, top, type Card, type Event, type Shape, type WhotState } from '@/lib/games/whot';
+import { palettes } from '@/theme';
+
+const palette = palettes.dark;
+
+const bots = [
+  { name: 'Ada', initial: 'A' },
+  { name: 'Tayo', initial: 'T' },
+  { name: 'Kwesi', initial: 'K' },
+];
+const opponentOptions = ['1 player', '2 players', '3 players'] as const;
+const BOT_DELAY = 1100;
+const WIN_COINS = 50;
+
+/** Felt table colours; the game sits on its own surface in both themes. */
+const felt = ['#173A2A', '#0C2118'] as const;
+
+export default function WhotScreen() {
+  return (
+    <AlwaysDark>
+      <WhotTable />
+    </AlwaysDark>
+  );
+}
+
+function WhotTable() {
+  const [opponents, setOpponents] = useState<(typeof opponentOptions)[number]>('3 players');
+  const [game, setGame] = useState<WhotState | null>(null);
+  const [asking, setAsking] = useState<Card | null>(null);
+  const [nope, setNope] = useState(false);
+  const seen = useRef(0);
+  const { width } = useWindowDimensions();
+  // Five cards fit across the screen; more scroll sideways.
+  const cardWidth = Math.min(70, Math.floor((Math.min(width, 600) - 32 - 6 * 4) / 5));
+
+  const names = ['You', ...bots.map((b) => b.name)];
+  const start = () => {
+    haptics.press();
+    seen.current = 0;
+    setGame(deal(1 + opponentOptions.indexOf(opponents) + 1));
+  };
+
+  // The computer takes its turn after a short pause so you can follow along.
+  useEffect(() => {
+    if (!game || game.winner !== undefined || game.turn === 0) return;
+    const t = setTimeout(() => {
+      setGame((g) => {
+        if (!g || g.winner !== undefined || g.turn === 0) return g;
+        const m = botMove(g, g.turn);
+        return m.cardId ? play(g, g.turn, m.cardId, m.request) : goMarket(g, g.turn);
+      });
+    }, BOT_DELAY);
+    return () => clearTimeout(t);
+  }, [game]);
+
+  // Feel it when something happens to you.
+  useEffect(() => {
+    if (!game) return;
+    const fresh = game.events.slice(seen.current);
+    seen.current = game.events.length;
+    if (game.winner !== undefined && fresh.length) {
+      if (game.winner === 0) haptics.success();
+      else haptics.warning();
+      return;
+    }
+    if (fresh.some((e) => e.kind === 'market' && e.seat === 0 && (e.reason === 'pick2' || e.reason === 'pick3'))) haptics.warning();
+    else if (fresh.some((e) => e.kind === 'skip' && e.seat === 0)) haptics.warning();
+  }, [game]);
+
+  if (!game) return <Setup opponents={opponents} setOpponents={setOpponents} onStart={start} />;
+
+  const myTurn = game.turn === 0 && game.winner === undefined;
+  const hand = [...game.hands[0]].sort((a, b) => shapes.indexOf(a.shape as never) - shapes.indexOf(b.shape as never) || a.n - b.n);
+  const anyPlayable = myTurn && hand.some((c) => canPlay(game, c));
+  const last = game.events[game.events.length - 1];
+
+  const tapCard = (c: Card) => {
+    if (!myTurn) return;
+    if (!canPlay(game, c)) {
+      haptics.error();
+      setNope(true);
+      setTimeout(() => setNope(false), 1400);
+      return;
+    }
+    if (c.shape === 'whot') {
+      haptics.tap();
+      setAsking(c);
+      return;
+    }
+    haptics.tap();
+    setGame(play(game, 0, c.id));
+  };
+
+  const ask = (shape: Shape) => {
+    if (!asking) return;
+    haptics.select();
+    setGame(play(game, 0, asking.id, shape));
+    setAsking(null);
+  };
+
+  const market = () => {
+    if (!myTurn) return;
+    haptics.tap();
+    setGame(goMarket(game, 0));
+  };
+
+  const status =
+    game.winner !== undefined
+      ? game.winner === 0
+        ? 'Check up! You won'
+        : `${names[game.winner]} checked up`
+      : nope
+        ? 'That card doesn’t match'
+        : myTurn
+          ? anyPlayable
+            ? game.request
+              ? `Your turn · play a ${shapeName[game.request]} or a Whot`
+              : `Your turn · match ${shapeName[top(game).shape]} or ${top(game).n}`
+            : 'Nothing fits · go to market'
+          : `${names[game.turn]} is playing…`;
+
+  return (
+    <View style={styles.screen}>
+      <LinearGradient colors={felt} style={StyleSheet.absoluteFill} />
+      <SafeAreaView style={{ flex: 1 }}>
+        <View style={styles.top}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Leave game" onPress={() => router.back()} hitSlop={8} style={styles.round}>
+            <Icon name="x" color={palette.white} />
+          </Pressable>
+          <View style={{ flex: 1, alignItems: 'center' }}>
+            <Txt weight="display" size={17} color={palette.white}>
+              Whot
+            </Txt>
+            <Txt size={11} color="rgba(255,255,255,0.65)">
+              You vs the computer
+            </Txt>
+          </View>
+          <View style={{ width: 40 }} />
+        </View>
+
+        <View style={styles.seats}>
+          {game.hands.slice(1).map((h, i) => {
+            const seat = i + 1;
+            const on = game.turn === seat && game.winner === undefined;
+            return (
+              <View key={seat} style={[styles.seat, on && styles.seatOn]}>
+                <Avatar initial={bots[i].initial} size={40} ring={on ? palette.white : 'transparent'} />
+                <View style={styles.nameRow}>
+                  <Txt size={13} weight="bold" color={palette.white}>
+                    {bots[i].name}
+                  </Txt>
+                  <View style={styles.cpu}>
+                    <Txt size={9} weight="bold" color="rgba(255,255,255,0.8)">
+                      CPU
+                    </Txt>
+                  </View>
+                </View>
+                <View style={styles.backs}>
+                  {h.slice(0, 6).map((c, k) => (
+                    <CardBack key={c.id} width={18} style={k > 0 && { marginLeft: -11 }} />
+                  ))}
+                </View>
+                <Txt size={11} color="rgba(255,255,255,0.7)">
+                  {h.length === 1 ? 'Last card!' : `${h.length} cards`}
+                </Txt>
+              </View>
+            );
+          })}
+        </View>
+
+        <View style={styles.table}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Market, ${game.market.length} cards`}
+            onPress={market}
+            disabled={!myTurn}
+            style={[styles.pileBox, myTurn && !anyPlayable && styles.marketHint]}>
+            <View>
+              <CardBack width={78} style={styles.stack2} />
+              <CardBack width={78} style={styles.stack1} />
+              <CardBack width={78} />
+            </View>
+            <Txt size={12} weight="semibold" color="rgba(255,255,255,0.8)">
+              Market · {game.market.length}
+            </Txt>
+          </Pressable>
+          <View style={styles.pileBox}>
+            <WhotCard card={top(game)} width={92} />
+            {game.request ? (
+              <View style={styles.request}>
+                <Txt size={12} weight="semibold" color={palette.white}>
+                  Asked for
+                </Txt>
+                <View style={styles.requestMark}>
+                  <ShapeMark shape={game.request} size={14} />
+                </View>
+                <Txt size={12} weight="bold" color={palette.white}>
+                  {shapeName[game.request]}
+                </Txt>
+              </View>
+            ) : (
+              <Txt size={12} weight="semibold" color="rgba(255,255,255,0.8)">
+                On the table
+              </Txt>
+            )}
+          </View>
+        </View>
+
+        <View style={styles.statusBox}>
+          {last && (
+            <Txt size={13} color="rgba(255,255,255,0.75)" style={{ textAlign: 'center' }}>
+              {describe(last, names)}
+            </Txt>
+          )}
+          <Txt size={18} weight="display" color={nope ? '#FFB3B3' : palette.white} style={{ textAlign: 'center' }}>
+            {status}
+          </Txt>
+        </View>
+
+        <View style={styles.mine}>
+          <View style={styles.mineHead}>
+            <Avatar initial={me.initial} source={me.avatar} size={30} ring={myTurn ? palette.white : 'transparent'} />
+            <Txt weight="bold" color={palette.white} style={{ flex: 1 }}>
+              You · {hand.length === 1 ? 'Last card!' : `${hand.length} cards`}
+            </Txt>
+            {myTurn && (
+              <Button label="Go to market" variant={anyPlayable ? 'ghost' : 'primary'} size="sm" haptic={false} onPress={market} />
+            )}
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hand}>
+            {hand.map((c) => {
+              const ok = myTurn && canPlay(game, c);
+              return (
+                <Pressable key={c.id} accessibilityRole="button" accessibilityState={{ disabled: !ok }} onPress={() => tapCard(c)} style={{ transform: [{ translateY: ok ? -12 : 0 }] }}>
+                  <WhotCard card={c} width={cardWidth} dim={myTurn && !ok} />
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      </SafeAreaView>
+
+      <Sheet open={!!asking} onClose={() => setAsking(null)} title="Ask for a shape">
+        <Txt size={13} color={palette.muted} style={{ marginBottom: 12 }}>
+          The next player must play this shape, or a Whot.
+        </Txt>
+        <View style={styles.shapeGrid}>
+          {shapes.map((s) => (
+            <Pressable key={s} accessibilityRole="button" accessibilityLabel={shapeName[s]} onPress={() => ask(s)} style={styles.shapeBtn}>
+              <ShapeMark shape={s} size={30} />
+              <Txt size={12} weight="semibold" color="#3A2A1E">
+                {shapeName[s]}
+              </Txt>
+            </Pressable>
+          ))}
+        </View>
+      </Sheet>
+
+      <Sheet open={game.winner !== undefined} onClose={() => router.back()}>
+        <View style={{ alignItems: 'center', gap: 8, paddingVertical: 12 }}>
+          {game.winner === 0 ? (
+            <>
+              <Txt size={26} weight="display">
+                You won!
+              </Txt>
+              <View style={styles.nameRow}>
+                <Coin size={18} />
+                <Txt weight="bold">+{WIN_COINS} coins</Txt>
+              </View>
+              <Txt size={13} color={palette.muted}>
+                Practice games don’t cost anything. Real matches pay out to the winner.
+              </Txt>
+            </>
+          ) : (
+            <>
+              <Txt size={26} weight="display">
+                {names[game.winner ?? 1]} won
+              </Txt>
+              <Txt size={13} color={palette.muted}>
+                You had {game.hands[0].length} card{game.hands[0].length === 1 ? '' : 's'} left. Run it back?
+              </Txt>
+            </>
+          )}
+        </View>
+        <View style={{ gap: 8 }}>
+          <Button label="Play again" size="lg" block onPress={start} />
+          <Button label="Back to games" variant="ghost" block onPress={() => router.back()} />
+        </View>
+      </Sheet>
+    </View>
+  );
+}
+
+function describe(e: Event, names: string[]) {
+  if (e.kind === 'reshuffle') return 'Market ran out · the table was shuffled back in';
+  const who = names[e.seat] ?? '';
+  if (e.kind === 'skip') return e.seat === 0 ? 'Suspension · you miss this turn' : `Suspension · ${who} misses a turn`;
+  if (e.kind === 'market') {
+    if (e.reason === 'pick2') return e.seat === 0 ? 'Pick two · you picked 2' : `Pick two · ${who} picked 2`;
+    if (e.reason === 'pick3') return e.seat === 0 ? 'Pick three · you picked 3' : `Pick three · ${who} picked 3`;
+    if (e.reason === 'general') return 'General market · everyone else picked 1';
+    return e.seat === 0 ? 'You went to market' : `${who} went to market`;
+  }
+  const verb = e.seat === 0 ? 'You played' : `${who} played`;
+  const c = e.card;
+  if (c.shape === 'whot') return `${verb} Whot · asked for ${shapeName[e.request ?? 'circle']}`;
+  const extra = c.n === 1 ? ' · hold on' : c.n === 14 ? ' · general market' : c.n === 8 ? ' · suspension' : '';
+  return `${verb} ${shapeName[c.shape]} ${c.n}${extra}`;
+}
+
+function Setup({ opponents, setOpponents, onStart }: { opponents: (typeof opponentOptions)[number]; setOpponents: (v: (typeof opponentOptions)[number]) => void; onStart: () => void }) {
+  return (
+    <View style={styles.screen}>
+      <LinearGradient colors={felt} style={StyleSheet.absoluteFill} />
+      <SafeAreaView style={{ flex: 1 }}>
+        <View style={styles.top}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} hitSlop={8} style={styles.round}>
+            <Icon name="x" color={palette.white} />
+          </Pressable>
+        </View>
+        <View style={styles.setup}>
+          <View style={styles.fan}>
+            <WhotCard card={{ id: 'a', shape: 'star', n: 7 }} width={84} style={{ transform: [{ rotate: '-14deg' }, { translateX: 30 }] }} />
+            <WhotCard card={{ id: 'b', shape: 'whot', n: 20 }} width={92} style={{ zIndex: 2, transform: [{ translateY: -10 }] }} />
+            <WhotCard card={{ id: 'c', shape: 'triangle', n: 2 }} width={84} style={{ transform: [{ rotate: '14deg' }, { translateX: -30 }] }} />
+          </View>
+          <Txt size={30} weight="display" color={palette.white}>
+            Whot vs computer
+          </Txt>
+          <Txt color="rgba(255,255,255,0.75)" style={{ textAlign: 'center', maxWidth: 300 }}>
+            Match the shape or number. Pick two, hold on, suspension and general market all count.
+          </Txt>
+          <Txt size={13} weight="semibold" color="rgba(255,255,255,0.75)" style={{ marginTop: 18 }}>
+            How many computer players?
+          </Txt>
+          <Chips options={opponentOptions} value={opponents} onChange={setOpponents} />
+        </View>
+        <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
+          <Button label="Deal cards" size="lg" block haptic={false} onPress={onStart} />
+        </View>
+      </SafeAreaView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: felt[1] },
+  top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingTop: 4, height: 52 },
+  round: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.25)' },
+  seats: { flexDirection: 'row', justifyContent: 'center', gap: 8, paddingHorizontal: 12, marginTop: 6 },
+  seat: { flex: 1, maxWidth: 120, alignItems: 'center', gap: 4, paddingVertical: 10, borderRadius: 16, backgroundColor: 'rgba(0,0,0,0.18)', borderWidth: 1, borderColor: 'transparent' },
+  seatOn: { borderColor: 'rgba(255,255,255,0.55)', backgroundColor: 'rgba(255,255,255,0.08)' },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  cpu: { paddingHorizontal: 4, paddingVertical: 1, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.15)' },
+  backs: { flexDirection: 'row', height: 26, alignItems: 'center' },
+  table: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 34 },
+  pileBox: { alignItems: 'center', gap: 10, padding: 8, borderRadius: 16 },
+  marketHint: { backgroundColor: 'rgba(255,210,31,0.14)', borderWidth: 1, borderColor: 'rgba(255,210,31,0.6)' },
+  stack1: { position: 'absolute', top: -3, left: 2 },
+  stack2: { position: 'absolute', top: -6, left: 4 },
+  request: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 26, paddingHorizontal: 10, borderRadius: 13, backgroundColor: 'rgba(0,0,0,0.35)' },
+  requestMark: { width: 20, height: 20, borderRadius: 4, backgroundColor: '#FFF8EC', alignItems: 'center', justifyContent: 'center' },
+  statusBox: { gap: 4, paddingHorizontal: 20, minHeight: 64, justifyContent: 'center' },
+  mine: { paddingTop: 10, paddingBottom: 6, backgroundColor: 'rgba(0,0,0,0.22)', borderTopLeftRadius: 22, borderTopRightRadius: 22 },
+  mineHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, minHeight: 34 },
+  hand: { gap: 6, paddingHorizontal: 16, paddingTop: 22, paddingBottom: 8 },
+  shapeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
+  shapeBtn: { width: '31%', flexGrow: 1, alignItems: 'center', gap: 6, paddingVertical: 14, borderRadius: 14, backgroundColor: '#FFF8EC' },
+  setup: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 24 },
+  fan: { flexDirection: 'row', alignItems: 'flex-end', marginBottom: 22 },
+});

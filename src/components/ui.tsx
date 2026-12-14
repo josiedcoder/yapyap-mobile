@@ -1,0 +1,663 @@
+import { Image, type ImageSource } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import { router } from 'expo-router';
+import { useEffect, type ReactNode } from 'react';
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+  type TextInputProps,
+  type StyleProp,
+  type TextProps,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Circle, Path } from 'react-native-svg';
+
+import { Icon, type IconName } from '@/components/icon';
+import { haptics, type HapticKind } from '@/lib/haptics';
+import { makeStyles, useColors } from '@/lib/theme';
+import type { Img, Person } from '@/lib/types';
+import { fonts, gutter, radius, type Palette } from '@/theme';
+
+export type Clip = { video: number | string; poster?: number | string | null };
+
+/* ---------- text ---------- */
+
+type Weight = keyof typeof fonts;
+
+type TxtProps = TextProps & {
+  size?: number;
+  weight?: Weight;
+  color?: string;
+  style?: StyleProp<TextStyle>;
+};
+
+/** Text in the app's fonts. `weight: 'display'` uses Bricolage Grotesque. */
+export function Txt({ size = 14, weight = 'regular', color, style, ...rest }: TxtProps) {
+  const colors = useColors();
+  return <Text {...rest} style={[{ fontSize: size, fontFamily: fonts[weight], color: color ?? colors.text }, style]} />;
+}
+
+/* ---------- photos and placeholders ---------- */
+
+type MediaProps = {
+  source?: ImageSource | Img;
+  /** A muted looping clip shown over the source image (the image is its poster). */
+  clip?: Clip;
+  style?: StyleProp<ViewStyle>;
+  /** Dark shading at the top and bottom so white text on the photo stays readable. */
+  scrim?: boolean;
+  iconSize?: number;
+  children?: ReactNode;
+};
+
+/** A photo, a looping video, or a grey slot with a person icon when there's neither. */
+export function Media({ source, clip, style, scrim, iconSize = 40, children }: MediaProps) {
+  const styles = useStyles();
+  const colors = useColors();
+  const image = source ?? clip?.poster;
+  return (
+    <View style={[styles.media, style]}>
+      {image ? (
+        <>
+          <Image source={image} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+          {clip && <LoopingVideo video={clip.video} />}
+        </>
+      ) : (
+        <View style={[StyleSheet.absoluteFill, styles.center]}>
+          <Icon name="user" size={iconSize} color={colors.placeholderIcon} strokeWidth={1.2} />
+        </View>
+      )}
+      {scrim && (
+        <LinearGradient
+          pointerEvents="none"
+          colors={['rgba(0,0,0,0.35)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.82)']}
+          locations={[0, 0.3, 0.5, 1]}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
+      {children}
+    </View>
+  );
+}
+
+function LoopingVideo({ video }: { video: number | string }) {
+  const player = useVideoPlayer(video, (p) => {
+    p.loop = true;
+    p.muted = true;
+    p.play();
+  });
+  // On web the player can only start once the <video> element has mounted.
+  useEffect(() => {
+    player.play();
+  }, [player]);
+  return (
+    <VideoView
+      player={player}
+      // Web needs an explicit size: a <video> doesn't stretch to its absolute edges.
+      style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
+      contentFit="cover"
+      nativeControls={false}
+      pointerEvents="none"
+    />
+  );
+}
+
+/* ---------- avatars ---------- */
+
+type AvatarProps = {
+  initial: string;
+  source?: Img;
+  size?: number;
+  ring?: string;
+  style?: StyleProp<ViewStyle>;
+};
+
+export function Avatar({ initial, source, size = 28, ring: ringProp, style }: AvatarProps) {
+  const styles = useStyles();
+  const colors = useColors();
+  const ring = ringProp ?? colors.bg;
+  return (
+    <View
+      style={[
+        styles.center,
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          backgroundColor: colors.surface2,
+          borderWidth: ring === 'transparent' ? 0 : 2,
+          borderColor: ring,
+          overflow: 'hidden',
+        },
+        style,
+      ]}>
+      {source ? (
+        <Image source={source} style={StyleSheet.absoluteFill} contentFit="cover" />
+      ) : (
+        <Txt size={Math.round(size * 0.38)} weight="bold" color={colors.muted}>
+          {initial}
+        </Txt>
+      )}
+    </View>
+  );
+}
+
+/** Shorthand for a person's avatar. */
+export function PersonAvatar({ person, size = 28, ring, style }: { person: Person; size?: number; ring?: string; style?: StyleProp<ViewStyle> }) {
+  return <Avatar initial={person.initial} source={person.avatar} size={size} ring={ring} style={style} />;
+}
+
+export function AvatarStack({ people, size = 28, ring: ringProp, extra }: { people: Person[]; size?: number; ring?: string; extra?: number }) {
+  const styles = useStyles();
+  const colors = useColors();
+  const ring = ringProp ?? colors.bg;
+  return (
+    <View style={styles.row}>
+      {people.map((p, idx) => (
+        <PersonAvatar key={p.id} person={p} size={size} ring={ring} style={idx > 0 && { marginLeft: -size * 0.32 }} />
+      ))}
+      {!!extra && (
+        <View style={[styles.center, { width: size, height: size, borderRadius: size / 2, marginLeft: -size * 0.32, backgroundColor: colors.overlay, borderWidth: 2, borderColor: ring }]}>
+          <Txt size={Math.round(size * 0.36)} weight="bold" color={colors.white}>
+            +{extra}
+          </Txt>
+        </View>
+      )}
+    </View>
+  );
+}
+
+/* ---------- badges ---------- */
+
+/** A small red LIVE tag. Kept compact so it marks the tile without competing with it. */
+export function LiveBadge() {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <View style={styles.liveBadge}>
+      <View style={styles.liveDot} />
+      <Txt size={10} weight="bold" color={colors.white} style={{ letterSpacing: 0.6 }}>
+        LIVE
+      </Txt>
+    </View>
+  );
+}
+
+/** Small dark label that sits on top of a photo. */
+export function DarkPill({ icon, children }: { icon?: IconName; children: ReactNode }) {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <View style={[styles.badge, { backgroundColor: colors.overlay }]}>
+      {icon && <Icon name={icon} size={13} color={colors.white} strokeWidth={2.2} />}
+      <Txt size={11} weight="semibold" color={colors.white}>
+        {children}
+      </Txt>
+    </View>
+  );
+}
+
+export function Tag({ children }: { children: ReactNode }) {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <View style={styles.tag}>
+      <Txt size={11} weight="bold" color={colors.muted}>
+        {children}
+      </Txt>
+    </View>
+  );
+}
+
+export function Coin({ size = 18, inverted }: { size?: number; inverted?: boolean }) {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <View
+      style={[
+        styles.center,
+        { width: size, height: size, borderRadius: size / 2, backgroundColor: inverted ? colors.onYellow : colors.yellow },
+      ]}>
+      <Txt size={size * 0.55} weight="extrabold" color={inverted ? colors.yellow : colors.onYellow}>
+        c
+      </Txt>
+    </View>
+  );
+}
+
+/** Stars: what people earn from gifts, tickets and houses (coins are what they buy). */
+export const STAR_COLOR = '#FF9F1C';
+export function Star({ size = 18 }: { size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Circle cx={12} cy={12} r={12} fill={STAR_COLOR} />
+      <Path d="M12 5.2l2.05 4.16 4.6.67-3.33 3.24.79 4.58L12 15.7l-4.11 2.15.79-4.58-3.33-3.24 4.6-.67z" fill="#fff" />
+    </Svg>
+  );
+}
+
+export function StarCount({ amount, size = 13 }: { amount: string; size?: number }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.coins}>
+      <Star size={size + 4} />
+      <Txt size={size} weight="semibold">
+        {amount}
+      </Txt>
+    </View>
+  );
+}
+
+export function CoinBalance({ amount }: { amount: string }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.coins}>
+      <Coin />
+      <Txt size={13} weight="semibold">
+        {amount}
+      </Txt>
+    </View>
+  );
+}
+
+export function VerifiedTick({ size = 14 }: { size?: number }) {
+  const colors = useColors();
+  return <Icon name="verified" size={size} color={colors.verified} strokeWidth={2} />;
+}
+
+/* ---------- buttons ---------- */
+
+type ButtonProps = {
+  label: string;
+  onPress?: () => void;
+  variant?: 'primary' | 'light' | 'ghost';
+  size?: 'sm' | 'md' | 'lg';
+  icon?: IconName;
+  leading?: ReactNode;
+  block?: boolean;
+  disabled?: boolean;
+  /** Feedback on press. Defaults to a light tap; pass false for none. */
+  haptic?: HapticKind | false;
+  style?: StyleProp<ViewStyle>;
+};
+
+const buttonColors = (colors: Palette) => ({
+  primary: { bg: colors.yellow, fg: colors.onYellow },
+  light: { bg: colors.text, fg: colors.bg },
+  ghost: { bg: colors.surface2, fg: colors.text },
+});
+
+const buttonSizes = { sm: { h: 32, px: 14, fs: 13 }, md: { h: 44, px: 18, fs: 14 }, lg: { h: 52, px: 20, fs: 16 } } as const;
+
+export function Button({ label, onPress, variant = 'primary', size = 'md', icon, leading, block, disabled, haptic = 'tap', style }: ButtonProps) {
+  const colors = useColors();
+  const styles = useStyles();
+  const c = buttonColors(colors)[variant];
+  const s = buttonSizes[size];
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={() => {
+        if (haptic) haptics[haptic]();
+        onPress?.();
+      }}
+      style={({ pressed }) => [
+        styles.button,
+        { backgroundColor: c.bg, height: s.h, paddingHorizontal: s.px, opacity: disabled ? 0.4 : pressed ? 0.8 : 1 },
+        block && { alignSelf: 'stretch' },
+        style,
+      ]}>
+      {leading}
+      {icon && <Icon name={icon} size={s.fs + 6} color={c.fg} />}
+      <Txt size={s.fs} weight="bold" color={c.fg}>
+        {label}
+      </Txt>
+    </Pressable>
+  );
+}
+
+export function IconButton({ name, label, onPress, dot, size = 40, color: colorProp }: { name: IconName; label: string; onPress?: () => void; dot?: boolean; size?: number; color?: string }) {
+  const styles = useStyles();
+  const colors = useColors();
+  const color = colorProp ?? colors.muted;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      hitSlop={4}
+      style={({ pressed }) => [styles.center, { width: size, height: size, borderRadius: size / 2 }, pressed && { backgroundColor: colors.surface2 }]}>
+      <Icon name={name} color={color} />
+      {dot && <View style={styles.dot} />}
+    </Pressable>
+  );
+}
+
+/* ---------- chips ---------- */
+
+/** A sideways-scrolling row of filter chips. The row has a fixed height so it never gets squashed. */
+export function Chips<T extends string>({
+  options,
+  value,
+  onChange,
+  style,
+  height = 52,
+}: {
+  options: readonly T[];
+  value: T;
+  onChange: (v: T) => void;
+  style?: StyleProp<ViewStyle>;
+  height?: number;
+}) {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={[styles.chips, style]}
+      style={{ flexGrow: 0, flexShrink: 0, height }}>
+      {options.map((o) => {
+        const on = o === value;
+        return (
+          <Pressable
+            key={o}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            onPress={() => {
+              if (!on) haptics.select();
+              onChange(o);
+            }}
+            style={[styles.chip, on && { backgroundColor: colors.text }]}>
+            <Txt size={13} weight="semibold" color={on ? colors.bg : colors.muted}>
+              {o}
+            </Txt>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+/* ---------- screen pieces ---------- */
+
+export function ScreenTitle({ title, children }: { title: string; children?: ReactNode }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.titleRow}>
+      <Txt size={26} weight="display" style={{ flex: 1, letterSpacing: -0.5 }}>
+        {title}
+      </Txt>
+      {children}
+    </View>
+  );
+}
+
+export function SectionHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <View style={styles.sectionHead}>
+      <Txt size={17} weight="display">
+        {title}
+      </Txt>
+      {action && (
+        <Pressable onPress={onAction} hitSlop={8}>
+          <Txt size={13} weight="semibold" color={colors.muted}>
+            {action}
+          </Txt>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/* ---------- headers, rows and sheets ---------- */
+
+/** Top bar for pushed screens: back arrow, title, optional actions on the right. */
+export function Header({ title, subtitle, children, onBack }: { title?: string; subtitle?: string; children?: ReactNode; onBack?: () => void }) {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <View style={styles.header}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack ?? (() => router.back())} hitSlop={8} style={styles.back}>
+        <Icon name="back" />
+      </Pressable>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        {title && (
+          <Txt size={19} weight="display" numberOfLines={1}>
+            {title}
+          </Txt>
+        )}
+        {subtitle && (
+          <Txt size={12} color={colors.muted} numberOfLines={1}>
+            {subtitle}
+          </Txt>
+        )}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+/** Underlined text tabs, like the ones on Home. */
+export function UnderlineTabs<T extends string>({ options, value, onChange, scroll }: { options: readonly T[]; value: T; onChange: (v: T) => void; scroll?: boolean }) {
+  const styles = useStyles();
+  const colors = useColors();
+  const items = options.map((t) => {
+    const on = t === value;
+    return (
+      <Pressable
+        key={t}
+        onPress={() => {
+          if (!on) haptics.select();
+          onChange(t);
+        }}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: on }}
+        style={[styles.utab, !scroll && { flex: 1, alignItems: 'center' }, on && styles.utabOn]}>
+        <Txt weight="semibold" color={on ? colors.text : colors.muted}>
+          {t}
+        </Txt>
+      </Pressable>
+    );
+  });
+  if (scroll) {
+    return (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.utabsScroll} contentContainerStyle={styles.utabsInner}>
+        {items}
+      </ScrollView>
+    );
+  }
+  return <View style={[styles.utabsScroll, styles.utabsInner, { flexDirection: 'row' }]}>{items}</View>;
+}
+
+/** A row in a grouped list: icon, label, note, chevron (or anything on the right). */
+export function ListRow({
+  icon,
+  label,
+  note,
+  sub,
+  right,
+  onPress,
+  last,
+  danger,
+}: {
+  icon?: IconName;
+  label: string;
+  note?: string;
+  sub?: string;
+  right?: ReactNode;
+  onPress?: () => void;
+  last?: boolean;
+  danger?: boolean;
+}) {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <Pressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      onPress={onPress}
+      disabled={!onPress}
+      style={({ pressed }) => [styles.listRow, !last && styles.listLine, pressed && { backgroundColor: colors.surface2 }]}>
+      {icon && <Icon name={icon} color={danger ? colors.alert : colors.muted} />}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Txt weight="semibold" color={danger ? colors.alert : colors.text}>
+          {label}
+        </Txt>
+        {sub && (
+          <Txt size={12} color={colors.muted} style={{ marginTop: 2 }}>
+            {sub}
+          </Txt>
+        )}
+      </View>
+      {note && (
+        <Txt size={13} color={colors.muted}>
+          {note}
+        </Txt>
+      )}
+      {/* Pass right={null} to hide the chevron. */}
+      {right !== undefined ? right : onPress && <Icon name="chevron" size={16} color={colors.muted} />}
+    </Pressable>
+  );
+}
+
+/** Rounded box that groups ListRows. */
+export function Group({ children, title, style }: { children: ReactNode; title?: string; style?: StyleProp<ViewStyle> }) {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <View style={style}>
+      {title && (
+        <Txt size={12} weight="bold" color={colors.muted} style={styles.groupTitle}>
+          {title.toUpperCase()}
+        </Txt>
+      )}
+      <View style={styles.group}>{children}</View>
+    </View>
+  );
+}
+
+/** A switch in the app's colours that ticks when flipped. */
+export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label?: string }) {
+  const colors = useColors();
+  return (
+    <Switch
+      accessibilityLabel={label}
+      value={value}
+      onValueChange={(v) => {
+        haptics.select();
+        onChange(v);
+      }}
+      trackColor={{ false: colors.surface2, true: colors.text }}
+      thumbColor={value ? colors.bg : colors.muted}
+      ios_backgroundColor={colors.surface2}
+      {...({ activeThumbColor: colors.bg } as object)}
+    />
+  );
+}
+
+/** Labelled text input. */
+export function Field({ label, hint, style, ...input }: TextInputProps & { label: string; hint?: string }) {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <View style={{ gap: 6 }}>
+      <Txt size={12} weight="semibold" color={colors.muted}>
+        {label}
+      </Txt>
+      <TextInput placeholderTextColor={colors.muted} {...input} style={[styles.field, input.multiline && { height: 96, paddingTop: 12, textAlignVertical: 'top' }, style]} />
+      {hint && (
+        <Txt size={12} color={colors.muted}>
+          {hint}
+        </Txt>
+      )}
+    </View>
+  );
+}
+
+/** Bottom sheet over a dimmed backdrop. */
+export function Sheet({ open, onClose, children, title }: { open: boolean; onClose: () => void; children: ReactNode; title?: string }) {
+  const styles = useStyles();
+  return (
+    // Translucent bars let the keyboard library see the keyboard inside the modal on Android.
+    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
+      <KeyboardAvoidingView behavior="padding">
+      <SafeAreaView edges={['bottom']} style={styles.sheet}>
+        <View style={styles.grab} />
+        {title && (
+          <Txt size={18} weight="display" style={{ marginBottom: 4 }}>
+            {title}
+          </Txt>
+        )}
+        {children}
+      </SafeAreaView>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+/** Centered message for an empty list. */
+export function Empty({ icon = 'search', title, note }: { icon?: IconName; title: string; note?: string }) {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <View style={styles.empty}>
+      <View style={styles.emptyIcon}>
+        <Icon name={icon} size={26} color={colors.muted} />
+      </View>
+      <Txt weight="bold">{title}</Txt>
+      {note && (
+        <Txt size={13} color={colors.muted} style={{ textAlign: 'center', maxWidth: 260, lineHeight: 19 }}>
+          {note}
+        </Txt>
+      )}
+    </View>
+  );
+}
+
+const useStyles = makeStyles((colors) => ({
+  center: { alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  media: { overflow: 'hidden', backgroundColor: colors.placeholder },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 22, paddingHorizontal: 8, borderRadius: 6 },
+  liveBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 18, paddingHorizontal: 6, borderRadius: 4, backgroundColor: colors.live },
+  liveDot: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: colors.white },
+  tag: { backgroundColor: colors.surface2, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, alignSelf: 'flex-start' },
+  coins: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingLeft: 8, paddingRight: 12, borderRadius: radius.pill, backgroundColor: colors.surface2 },
+  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: radius.pill },
+  dot: { position: 'absolute', top: 9, right: 9, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.alert, borderWidth: 2, borderColor: colors.bg },
+  chips: { gap: 8, paddingHorizontal: gutter, alignItems: 'center' },
+  chip: { height: 34, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.surface2, justifyContent: 'center' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 10 },
+  sectionHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: gutter, paddingTop: 22, paddingBottom: 10 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingTop: 4, paddingBottom: 6, minHeight: 52 },
+  back: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  utabsScroll: { flexGrow: 0, flexShrink: 0, height: 44, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  utabsInner: { gap: 20, paddingHorizontal: gutter },
+  utab: { justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent', height: 44 },
+  utabOn: { borderBottomColor: colors.yellow },
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, minHeight: 52 },
+  listLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  group: { borderRadius: radius.md, backgroundColor: colors.surface, overflow: 'hidden' },
+  groupTitle: { letterSpacing: 0.6, paddingHorizontal: 4, paddingBottom: 8 },
+  field: { outlineWidth: 0, minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, color: colors.text, paddingHorizontal: 14, fontSize: 15, fontFamily: fonts.regular },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
+  sheet: { backgroundColor: colors.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, gap: 12 },
+  grab: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.line, alignSelf: 'center', marginBottom: 4 },
+  empty: { alignItems: 'center', gap: 8, paddingVertical: 48, paddingHorizontal: gutter },
+  emptyIcon: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+}));

@@ -1,0 +1,721 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import Animated, { FadeInLeft, FadeOutUp, ZoomIn, ZoomOut } from 'react-native-reanimated';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { Icon, type IconName } from '@/components/icon';
+import { LiveMedia, ParticipantVideo } from '@/components/live-media';
+import { AvatarStack, Button, Coin, CoinBalance, Media, PersonAvatar, Star, StarCount, Txt } from '@/components/ui';
+import { api, ApiError, errorMessage } from '@/lib/api';
+import { haptics } from '@/lib/haptics';
+import { report } from '@/lib/report';
+import { joinLive, useSocketEvent } from '@/lib/realtime';
+import { useSession } from '@/lib/session';
+import { AlwaysDark, makeStyles, useColors } from '@/lib/theme';
+import { clipOf, compact, giftEmoji, GIFTS, liveTitle, type Gift, type Gifter, type Live, type LiveDetail, type LiveMessage, type MediaGrant, type Person } from '@/lib/types';
+import { radius } from '@/theme';
+import { setViewing } from '@/lib/push';
+
+const FILL = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
+
+
+type GiftEvent = { liveId: string; from: Person | null; to: { id: string; name: string }; gift: Gift; count: number; coins: number; liveStars: number };
+
+/** Sits on video and photos, so it stays dark in light mode too. */
+export default function LiveRoomScreen() {
+  return (
+    <AlwaysDark>
+      <LiveRoomScreenBody />
+    </AlwaysDark>
+  );
+}
+
+function LiveRoomScreenBody() {
+  const colors = useColors();
+  const styles = useStyles();
+  const qc = useQueryClient();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  // Pushes for this live don't show a banner while it's open.
+  useEffect(() => {
+    setViewing({ live: id });
+    return () => setViewing(null);
+  }, [id]);
+  const { me, requireAuth } = useSession();
+  const detail = useQuery({ queryKey: ['live', id], queryFn: () => api<LiveDetail>(`/lives/${id}`) });
+  const d = detail.data;
+  const [chat, setChat] = useState<LiveMessage[]>([]);
+  const [draft, setDraft] = useState('');
+  const [following, setFollowing] = useState(false);
+  const [giftsOpen, setGiftsOpen] = useState(false);
+  const [rankOpen, setRankOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [stars, setStars] = useState(0);
+  const [viewers, setViewers] = useState<number | null>(null);
+  const [stage, setStage] = useState<Person[]>([]);
+  const [myStage, setMyStage] = useState<LiveDetail['myStage']>(null);
+  const [ended, setEnded] = useState(false);
+  const [grant, setGrant] = useState<MediaGrant | null>(null);
+  const [banners, setBanners] = useState<(GiftEvent & { key: string })[]>([]);
+  const [big, setBig] = useState<(GiftEvent & { key: string }) | null>(null);
+  const [loaded, setLoaded] = useState<LiveDetail | null>(null);
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+
+  // Each fresh load of the room resets local state; the socket keeps it current after.
+  if (d && d !== loaded) {
+    setLoaded(d);
+    setChat(d.messages);
+    setStars(d.live.starCount);
+    setStage(d.stage.on);
+    setMyStage(d.myStage);
+    setFollowing(d.live.following);
+    setEnded(d.live.status === 'ended');
+  }
+
+  useEffect(() => joinLive(id), [id]);
+
+  // A media token: watch, or publish when on stage. Seeded lives have none.
+  const getGrant = useCallback(async () => {
+    try {
+      const res = await api<{ media?: MediaGrant; demo?: boolean }>(`/lives/${id}/token`, { method: 'POST' });
+      setGrant(res.media ?? null);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 410) setEnded(true);
+    }
+  }, [id]);
+  // Ask again when going on or off stage, which changes what the token allows.
+  useEffect(() => {
+    const t = setTimeout(() => void getGrant(), 0);
+    return () => clearTimeout(t);
+  }, [getGrant, myStage]);
+
+  const addMessage = (m: LiveMessage) => {
+    setChat((c) => (c.some((x) => x.id === m.id) ? c : [...c.slice(-60), m]));
+  };
+
+  useSocketEvent<LiveMessage & { liveId: string }>('live:message', (m) => m.liveId === id && addMessage(m));
+  useSocketEvent<GiftEvent>('live:gift', (g) => {
+    if (g.liveId !== id) return;
+    setStars(g.liveStars);
+    const key = `${Date.now()}-${Math.random()}`;
+    addMessage({ id: key, kind: 'gift', text: `sent ${g.count > 1 ? `${g.count} ` : 'a '}${g.gift.name}${g.count > 1 ? 's' : ''}`, user: g.from });
+    setBanners((b) => [...b.slice(-2), { ...g, key }]);
+    setTimeout(() => setBanners((b) => b.filter((x) => x.key !== key)), 3800);
+    if (g.coins >= 199) {
+      setBig({ ...g, key });
+      setTimeout(() => setBig((x) => (x?.key === key ? null : x)), 2600);
+    }
+    void qc.invalidateQueries({ queryKey: ['live', id] });
+  });
+  useSocketEvent<{ liveId: string; viewers: number }>('live:viewers', (v) => v.liveId === id && setViewers(v.viewers));
+  useSocketEvent<{ liveId: string; on: Person[] }>('live:stage', (s) => {
+    if (s.liveId !== id) return;
+    setStage(s.on);
+    if (me && myStage === 'on' && !s.on.some((p) => p.id === me.id)) setMyStage(null);
+  });
+  useSocketEvent<{ liveId: string }>('live:ended', (e) => e.liveId === id && setEnded(true));
+  useSocketEvent<{ liveId: string }>('stage:accepted', (e) => {
+    if (e.liveId !== id) return;
+    haptics.success();
+    setMyStage('on');
+  });
+  useSocketEvent<{ liveId: string; host: string }>('stage:invited', (e) => {
+    if (e.liveId !== id) return;
+    setMyStage('invited');
+    Alert.alert('Join the stage?', `${e.host} invited you on stage. Your camera and mic will go live.`, [
+      { text: 'Not now', style: 'cancel', onPress: () => void api(`/lives/${id}/stage/me`, { method: 'DELETE' }).catch(() => {}) },
+      { text: 'Join', onPress: () => void askStage() },
+    ]);
+  });
+  useSocketEvent<{ liveId: string }>('stage:removed', (e) => e.liveId === id && setMyStage(null));
+
+  const send = async () => {
+    const text = draft.trim();
+    if (!text || !requireAuth('chat in lives')) return;
+    haptics.tap();
+    setDraft('');
+    try {
+      addMessage(await api<LiveMessage>(`/lives/${id}/messages`, { method: 'POST', body: { text } }));
+    } catch (e) {
+      Alert.alert('Chat', errorMessage(e));
+    }
+  };
+
+  const toggleFollow = async () => {
+    if (!d || !requireAuth('follow people')) return;
+    const next = !following;
+    setFollowing(next);
+    haptics.select();
+    try {
+      await api(`/users/${d.live.host.id}/follow`, { method: next ? 'POST' : 'DELETE' });
+    } catch {
+      setFollowing(!next);
+    }
+  };
+
+  async function askStage() {
+    if (!requireAuth('join the stage')) return;
+    if (myStage === 'on') {
+      await api(`/lives/${id}/stage/me`, { method: 'DELETE' }).catch(() => {});
+      setMyStage(null);
+      return;
+    }
+    try {
+      haptics.press();
+      const res = await api<{ status: 'requested' | 'on' }>(`/lives/${id}/stage/request`, { method: 'POST' });
+      setMyStage(res.status);
+    } catch (e) {
+      Alert.alert('Stage', errorMessage(e));
+    }
+  }
+
+  const sendGift = async (gift: Gift, count: number, to: string) => {
+    try {
+      await api(`/lives/${id}/gifts`, { method: 'POST', body: { giftId: gift.id, count, to } });
+      haptics.success();
+      setGiftsOpen(false);
+    } catch (e) {
+      haptics.error();
+      if (e instanceof ApiError && e.code === 'not_enough_coins') {
+        Alert.alert('Not enough coins', 'Top up your coins to send this gift.', [
+          { text: 'Later', style: 'cancel' },
+          { text: 'Top up', onPress: () => (setGiftsOpen(false), router.push('/wallet')) },
+        ]);
+      } else Alert.alert('Gift', errorMessage(e));
+    }
+  };
+
+  if (!d) {
+    return (
+      <SafeAreaView style={[styles.screen, { alignItems: 'center', justifyContent: 'center', gap: 12 }]}>
+        {detail.isError ? (
+          <>
+            <Txt color={colors.muted}>Couldn’t open this live.</Txt>
+            <Button label="Go back" variant="ghost" onPress={() => router.back()} />
+          </>
+        ) : (
+          <ActivityIndicator color={colors.muted} />
+        )}
+      </SafeAreaView>
+    );
+  }
+
+  const live = d.live;
+  const isGroup = live.kind === 'group';
+  const top = d.topGifters;
+  const publish = myStage === 'on';
+
+  return (
+    <LiveMedia grant={grant} publish={publish}>
+      <SafeAreaView style={styles.screen}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+          <View style={styles.top}>
+            <View style={styles.hostChip}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${live.host.name}'s profile`}
+                onPress={() => router.push({ pathname: '/user/[id]', params: { id: live.host.id } })}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
+                <PersonAvatar person={live.host} size={34} ring="transparent" />
+                <View style={{ flexShrink: 1 }}>
+                  <Txt size={13} weight="bold" numberOfLines={1}>
+                    {live.host.name}
+                  </Txt>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                    <Star size={11} />
+                    <Txt size={11} weight="semibold" color={colors.muted}>
+                      {compact(stars)}
+                    </Txt>
+                  </View>
+                </View>
+              </Pressable>
+              {!d.isHost && (
+                <Button label={following ? 'Following' : 'Follow'} variant={following ? 'ghost' : 'primary'} size="sm" onPress={toggleFollow} style={{ height: 30, paddingHorizontal: 12 }} />
+              )}
+            </View>
+            <View style={styles.viewers}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Top gifters" onPress={() => setRankOpen(true)}>
+                <AvatarStack people={top.slice(0, 3).map((t) => t.person)} size={26} ring="#050506" />
+              </Pressable>
+              <View style={styles.countPill}>
+                <Icon name="eye" size={13} strokeWidth={2.2} />
+                <Txt size={12} weight="bold">
+                  {viewers === null ? live.viewers : compact(viewers)}
+                </Txt>
+              </View>
+              <Pressable accessibilityRole="button" accessibilityLabel="Leave live" onPress={() => router.back()} hitSlop={8} style={styles.close}>
+                <Icon name="x" color={colors.muted} />
+              </Pressable>
+            </View>
+          </View>
+
+          <View style={styles.meta}>
+            <MetaPill icon="music" label={live.house ? liveTitle(live) : (live.title ?? live.category)} />
+            {top[0] && <MetaPill icon="trophy" label={`Top gifter: ${top[0].person.name}`} onPress={() => setRankOpen(true)} />}
+          </View>
+
+          {isGroup ? (
+            <Seats live={live} stage={stage} meId={me?.id} myStage={myStage} onJoin={askStage} stars={stars} />
+          ) : (
+            <SoloStage live={live} stars={stars} />
+          )}
+
+          <View style={{ flex: 1 }}>
+            <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={styles.chat} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
+              {chat.map((m) => (
+                <Message key={m.id} m={m} />
+              ))}
+            </ScrollView>
+            <View pointerEvents="none" style={styles.banners}>
+              {banners.map((b) => (
+                <Animated.View key={b.key} entering={FadeInLeft.springify().damping(14)} exiting={FadeOutUp} style={styles.banner}>
+                  {b.from && <PersonAvatar person={b.from} size={30} ring="transparent" />}
+                  <View style={{ flexShrink: 1 }}>
+                    <Txt size={13} weight="bold" color="#fff" numberOfLines={1}>
+                      {b.from?.name ?? 'Someone'}
+                    </Txt>
+                    <Txt size={11} color="rgba(255,255,255,0.85)" numberOfLines={1}>
+                      sent {b.gift.name}
+                      {b.to.id !== live.host.id ? ` to ${b.to.name}` : ''}
+                    </Txt>
+                  </View>
+                  <Txt size={28}>{giftEmoji[b.gift.id] ?? '🎁'}</Txt>
+                  {b.count > 1 && (
+                    <Txt size={20} weight="displayHeavy" color="#FFD21F">
+                      ×{b.count}
+                    </Txt>
+                  )}
+                </Animated.View>
+              ))}
+            </View>
+          </View>
+
+          <View style={styles.bar}>
+            <TextInput
+              value={draft}
+              onChangeText={setDraft}
+              onFocus={() => requireAuth('chat in lives')}
+              onSubmitEditing={send}
+              placeholder="Say something…"
+              placeholderTextColor={colors.muted}
+              returnKeyType="send"
+              style={styles.say}
+            />
+            {isGroup && !d.isHost && (
+              <RoundButton
+                icon={myStage === 'on' ? 'mic-off' : 'mic'}
+                label={myStage === 'on' ? 'Leave the stage' : myStage === 'requested' ? 'Asked to join' : 'Ask to join the stage'}
+                active={myStage === 'requested'}
+                onPress={askStage}
+              />
+            )}
+            <RoundButton icon="more" label="More" onPress={() => setMoreOpen(true)} />
+            <RoundButton
+              icon="gift"
+              label="Send a gift"
+              primary
+              onPress={() => {
+                if (!requireAuth('send gifts')) return;
+                haptics.tap();
+                setGiftsOpen(true);
+              }}
+            />
+          </View>
+        </KeyboardAvoidingView>
+
+        {big && (
+          <Animated.View pointerEvents="none" entering={ZoomIn.springify().damping(10)} exiting={ZoomOut} style={styles.bigGift}>
+            <Txt size={110}>{giftEmoji[big.gift.id]}</Txt>
+            <Txt size={18} weight="displayHeavy" color="#fff" style={styles.shadowText}>
+              {big.from?.name} sent {big.count > 1 ? `${big.count} ` : 'a '}
+              {big.gift.name}
+              {big.count > 1 ? 's' : ''}!
+            </Txt>
+          </Animated.View>
+        )}
+
+        {ended && <EndedOverlay live={live} following={following} onFollow={toggleFollow} isHost={d.isHost} />}
+
+        <GiftSheet
+          open={giftsOpen}
+          coins={me?.coins ?? 0}
+          host={live.host}
+          stage={stage}
+          onClose={() => setGiftsOpen(false)}
+          onSend={sendGift}
+        />
+        <RankSheet open={rankOpen} onClose={() => setRankOpen(false)} gifters={top} stars={stars} />
+        <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} live={live} requireAuth={requireAuth} />
+      </SafeAreaView>
+    </LiveMedia>
+  );
+}
+
+function EndedOverlay({ live, following, onFollow, isHost }: { live: Live; following: boolean; onFollow: () => void; isHost: boolean }) {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <View style={styles.ended}>
+      <PersonAvatar person={live.host} size={84} ring={colors.yellow} />
+      <Txt size={22} weight="display" style={{ textAlign: 'center' }}>
+        This live has ended
+      </Txt>
+      <Txt color={colors.muted} style={{ textAlign: 'center' }}>
+        {following || isHost ? `You'll hear when ${live.host.name} goes live again.` : `Follow ${live.host.name} to hear when they're back.`}
+      </Txt>
+      {!following && !isHost && <Button label={`Follow ${live.host.name}`} onPress={onFollow} />}
+      <Button label="Back to lives" variant="ghost" onPress={() => router.back()} />
+    </View>
+  );
+}
+
+function GiftSheet({
+  open,
+  coins,
+  host,
+  stage,
+  onClose,
+  onSend,
+}: {
+  open: boolean;
+  coins: number;
+  host: Person;
+  stage: Person[];
+  onClose: () => void;
+  onSend: (gift: Gift, count: number, to: string) => void;
+}) {
+  const colors = useColors();
+  const styles = useStyles();
+  const [chosen, setChosen] = useState<Gift>(GIFTS[2]!);
+  const [count, setCount] = useState(1);
+  const [to, setTo] = useState(host.id);
+  const [busy, setBusy] = useState(false);
+  const recipients = [host, ...stage.filter((p) => p.id !== host.id)];
+  const total = chosen.coins * count;
+  return (
+    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close gifts" />
+      <SafeAreaView edges={['bottom']} style={styles.sheet}>
+        <View style={styles.sheetHead}>
+          <Txt weight="bold" style={{ flex: 1 }}>
+            Send a gift
+          </Txt>
+          <CoinBalance amount={coins.toLocaleString()} />
+        </View>
+        {recipients.length > 1 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {recipients.map((p) => (
+              <Pressable key={p.id} onPress={() => (haptics.select(), setTo(p.id))} style={[styles.recipient, to === p.id && { borderColor: colors.yellow }]}>
+                <PersonAvatar person={p} size={24} ring="transparent" />
+                <Txt size={12} weight="semibold">
+                  {p.id === host.id ? `${p.name} · Host` : p.name}
+                </Txt>
+              </Pressable>
+            ))}
+          </ScrollView>
+        )}
+        <View style={styles.giftGrid}>
+          {GIFTS.map((g) => {
+            const on = g.id === chosen.id;
+            return (
+              <Pressable
+                key={g.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${g.name}, ${g.coins} coins`}
+                onPress={() => (haptics.select(), setChosen(g))}
+                style={[styles.gift, on && { backgroundColor: colors.surface2, borderColor: colors.yellow }]}>
+                <Txt size={34}>{giftEmoji[g.id]}</Txt>
+                <Txt size={13} weight="semibold">
+                  {g.name}
+                </Txt>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <Coin size={13} />
+                  <Txt size={12} color={colors.muted}>
+                    {g.coins}
+                  </Txt>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {[1, 5, 10, 99].map((n) => (
+            <Pressable key={n} onPress={() => (haptics.select(), setCount(n))} style={[styles.countChip, count === n && { backgroundColor: colors.text }]}>
+              <Txt size={13} weight="bold" color={count === n ? colors.bg : colors.text}>
+                ×{n}
+              </Txt>
+            </Pressable>
+          ))}
+          <View style={{ flex: 1 }} />
+          <Button
+            label={busy ? 'Sending…' : `Send · ${total.toLocaleString()}`}
+            disabled={busy}
+            onPress={async () => {
+              setBusy(true);
+              await onSend(chosen, count, to);
+              setBusy(false);
+            }}
+          />
+        </View>
+        <Txt size={11} color={colors.muted} style={{ textAlign: 'center' }}>
+          They earn a Star for every coin you send.
+        </Txt>
+        <Button label="Top up coins" variant="ghost" block onPress={() => (onClose(), router.push('/wallet'))} />
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+function RankSheet({ open, onClose, gifters, stars }: { open: boolean; onClose: () => void; gifters: Gifter[]; stars: number }) {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose} />
+      <SafeAreaView edges={['bottom']} style={styles.sheet}>
+        <View style={styles.sheetHead}>
+          <Txt weight="bold" style={{ flex: 1 }}>
+            Top gifters in this live
+          </Txt>
+          <StarCount amount={compact(stars)} />
+        </View>
+        <ScrollView style={{ maxHeight: 360 }}>
+          {gifters.length === 0 && <Txt color={colors.muted}>No gifts yet. Be the first.</Txt>}
+          {gifters.map((g, i) => (
+            <Pressable key={g.person.id} onPress={() => (onClose(), router.push({ pathname: '/user/[id]', params: { id: g.person.id } }))} style={styles.rankRow}>
+              <Txt size={15} weight="displayHeavy" color={i < 3 ? colors.yellow : colors.muted} style={{ width: 22 }}>
+                {i + 1}
+              </Txt>
+              <PersonAvatar person={g.person} size={36} ring="transparent" />
+              <Txt weight="semibold" style={{ flex: 1 }}>
+                {g.person.name}
+              </Txt>
+              <Coin size={14} />
+              <Txt weight="bold">{g.coins.toLocaleString()}</Txt>
+            </Pressable>
+          ))}
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+function MoreSheet({ open, onClose, live, requireAuth }: { open: boolean; onClose: () => void; live: Live; requireAuth: (r?: string) => boolean }) {
+  const styles = useStyles();
+  const reportLive = () => {
+    onClose();
+    if (!requireAuth('report a live')) return;
+    report('live', live.id, 'Report this live');
+  };
+  return (
+    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose} />
+      <SafeAreaView edges={['bottom']} style={styles.sheet}>
+        <Button
+          label="Share this live"
+          icon="share"
+          variant="ghost"
+          block
+          onPress={() => {
+            onClose();
+            void Share.share({ message: `${live.host.name} is live on YapYap: ${live.title ?? ''}`.trim() });
+          }}
+        />
+        <Button label="Report" icon="flag" variant="ghost" block onPress={reportLive} />
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+function MetaPill({ icon, label, onPress }: { icon: IconName; label: string; onPress?: () => void }) {
+  const styles = useStyles();
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} style={[styles.countPill, { height: 26, flexShrink: 1 }]}>
+      <Icon name={icon} size={13} strokeWidth={2.2} />
+      <Txt size={12} weight="bold" numberOfLines={1} style={{ flexShrink: 1 }}>
+        {label}
+      </Txt>
+    </Pressable>
+  );
+}
+
+function RoundButton({ icon, label, primary, active, onPress }: { icon: IconName; label: string; primary?: boolean; active?: boolean; onPress?: () => void }) {
+  const colors = useColors();
+  const styles = useStyles();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.round, primary && { backgroundColor: colors.yellow }, active && { borderWidth: 2, borderColor: colors.yellow }, pressed && { opacity: 0.8 }]}>
+      <Icon name={icon} color={primary ? colors.onYellow : colors.text} />
+    </Pressable>
+  );
+}
+
+const SEAT_H = 118;
+
+/** The host's face: their camera, or the sample clip/photo. */
+function HostVideo({ live, style, iconSize, children }: { live: Live; style: object; iconSize: number; children: React.ReactNode }) {
+  const fallback = <Media source={live.video ? undefined : (live.host.photo ?? live.image)} clip={clipOf(live.video, live.poster)} style={StyleSheet.absoluteFill} iconSize={iconSize} />;
+  return (
+    <View style={[{ overflow: 'hidden', backgroundColor: '#111' }, style]}>
+      <ParticipantVideo identity={live.host.id} fallback={fallback} />
+      {children}
+    </View>
+  );
+}
+
+function GuestVideo({ person, style, mirror, children }: { person: Person; style: object; mirror?: boolean; children: React.ReactNode }) {
+  return (
+    <View style={[{ overflow: 'hidden', backgroundColor: '#111' }, style]}>
+      <ParticipantVideo identity={person.id} mirror={mirror} fallback={<Media source={person.photo ?? person.avatar} style={StyleSheet.absoluteFill} iconSize={32} />} />
+      {children}
+    </View>
+  );
+}
+
+function Seats({ live, stage, meId, myStage, onJoin, stars }: { live: Live; stage: Person[]; meId?: string; myStage: LiveDetail['myStage']; onJoin: () => void; stars: number }) {
+  const colors = useColors();
+  const styles = useStyles();
+  // Host takes a 2×2 block; up to 4 guests fill the rest, then an open seat.
+  const seated = stage.filter((p) => p.id !== live.host.id).slice(0, 5);
+  const right = seated.slice(0, 2);
+  const below = seated.slice(2);
+  return (
+    <View style={styles.seats}>
+      <View style={styles.seatRow}>
+        <HostVideo live={live} style={[styles.seat, { flex: 2, height: SEAT_H * 2 + 4 }]} iconSize={56}>
+          <SeatLabel name={`${live.host.name} · Host`} mic />
+          <StarTally amount={compact(stars)} />
+        </HostVideo>
+        <View style={{ flex: 1, gap: 4 }}>
+          {right.map((g) => (
+            <GuestVideo key={g.id} person={g} mirror={g.id === meId} style={[styles.seat, { height: SEAT_H }]}>
+              <SeatLabel name={g.id === meId ? 'You' : g.name} />
+            </GuestVideo>
+          ))}
+        </View>
+      </View>
+      <View style={styles.seatRow}>
+        {below.map((g) => (
+          <GuestVideo key={g.id} person={g} mirror={g.id === meId} style={[styles.seat, { flex: 1, height: SEAT_H }]}>
+            <SeatLabel name={g.id === meId ? 'You' : g.name} />
+          </GuestVideo>
+        ))}
+        {below.length < 3 && myStage !== 'on' && (
+          <Pressable accessibilityRole="button" onPress={onJoin} style={[styles.seat, styles.emptySeat, { height: SEAT_H }]}>
+            <View style={styles.plus}>
+              <Icon name={myStage === 'requested' ? 'clock' : 'plus'} size={16} />
+            </View>
+            <Txt size={12} weight="semibold" color={colors.muted}>
+              {myStage === 'requested' ? 'Asked to join' : 'Join stage'}
+            </Txt>
+          </Pressable>
+        )}
+      </View>
+    </View>
+  );
+}
+
+function SoloStage({ live, stars }: { live: Live; stars: number }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.seats}>
+      <HostVideo live={live} style={{ height: 400, borderRadius: 10 }} iconSize={72}>
+        <SeatLabel name={live.host.name} mic />
+        <StarTally amount={compact(stars)} />
+      </HostVideo>
+    </View>
+  );
+}
+
+/** Stars the host has earned in this live: the Bigo-style tally on their seat. */
+function StarTally({ amount }: { amount: string }) {
+  const colors = useColors();
+  const styles = useStyles();
+  return (
+    <View style={styles.seatGifts}>
+      <Star size={14} />
+      <Txt size={11} weight="semibold" color={colors.white}>
+        {amount}
+      </Txt>
+    </View>
+  );
+}
+
+function SeatLabel({ name, mic }: { name: string; mic?: boolean }) {
+  const colors = useColors();
+  const styles = useStyles();
+  return (
+    <View style={styles.seatLabel}>
+      {mic && <Icon name="mic" size={13} color={colors.white} strokeWidth={2.2} />}
+      <Txt size={12} weight="semibold" color={colors.white} style={styles.shadowText}>
+        {name}
+      </Txt>
+    </View>
+  );
+}
+
+function Message({ m }: { m: LiveMessage }) {
+  const colors = useColors();
+  const styles = useStyles();
+  if (m.kind === 'system' || m.kind === 'join') {
+    return (
+      <Txt size={12} color={colors.muted} style={{ paddingHorizontal: 2 }}>
+        {m.kind === 'join' ? `${m.user?.name ?? 'Someone'} joined` : m.text}
+      </Txt>
+    );
+  }
+  const gift = m.kind === 'gift';
+  return (
+    <View style={[styles.msg, gift && { backgroundColor: 'rgba(255,159,28,0.2)' }]}>
+      {m.user && <PersonAvatar person={m.user} size={20} ring="transparent" />}
+      <Txt size={13} style={{ lineHeight: 18, flexShrink: 1 }}>
+        <Txt size={13} weight="semibold" color={gift ? '#FFB54D' : colors.muted}>
+          {m.user?.name ?? 'Someone'}
+          {m.user?.level ? ` · Lv${m.user.level}` : ''}
+          {'  '}
+        </Txt>
+        {m.text}
+      </Txt>
+    </View>
+  );
+}
+
+const useStyles = makeStyles((colors) => ({
+  screen: { flex: 1, backgroundColor: '#050506' },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingTop: 6, paddingBottom: 10 },
+  hostChip: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 4, borderRadius: radius.pill, backgroundColor: colors.surface, flexShrink: 1 },
+  viewers: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6 },
+  countPill: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 28, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: colors.surface },
+  close: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  meta: { flexDirection: 'row', gap: 6, paddingHorizontal: 12, paddingBottom: 10 },
+  seats: { paddingHorizontal: 4, gap: 4 },
+  seatRow: { flexDirection: 'row', gap: 4 },
+  seat: { flex: 1, borderRadius: 10 },
+  seatLabel: { position: 'absolute', left: 8, bottom: 7, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  shadowText: { textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
+  seatGifts: { position: 'absolute', top: 6, right: 6, flexDirection: 'row', alignItems: 'center', gap: 5, height: 22, paddingHorizontal: 6, borderRadius: 6, backgroundColor: colors.overlay },
+  emptySeat: { alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: colors.surface, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line },
+  plus: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
+  chat: { flexGrow: 1, justifyContent: 'flex-end', gap: 6, paddingHorizontal: 12, paddingTop: 12 },
+  msg: { alignSelf: 'flex-start', maxWidth: '88%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 4, paddingRight: 10, paddingVertical: 4, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.08)' },
+  banners: { position: 'absolute', left: 8, top: 8, gap: 6 },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 4, paddingRight: 12, height: 42, borderRadius: 21, backgroundColor: 'rgba(255,159,28,0.92)', maxWidth: 300 },
+  bigGift: { position: 'absolute', top: '28%', left: 0, right: 0, alignItems: 'center', gap: 4 },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 8 },
+  say: { outlineWidth: 0, flex: 1, minWidth: 0, height: 44, borderRadius: radius.pill, backgroundColor: colors.surface, color: colors.text, paddingHorizontal: 16, fontSize: 14 },
+  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
+  sheet: { backgroundColor: colors.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16, gap: 14 },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  recipient: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingLeft: 4, paddingRight: 12, borderRadius: 18, borderWidth: 2, borderColor: 'transparent', backgroundColor: colors.surface },
+  giftGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 8 },
+  gift: { width: '33.33%', alignItems: 'center', gap: 4, paddingVertical: 10, borderRadius: radius.md, borderWidth: 2, borderColor: 'transparent' },
+  countChip: { height: 34, paddingHorizontal: 12, borderRadius: 17, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  rankRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+  ended: { ...FILL, backgroundColor: 'rgba(5,5,6,0.94)', alignItems: 'center', justifyContent: 'center', gap: 14, padding: 32 },
+}));

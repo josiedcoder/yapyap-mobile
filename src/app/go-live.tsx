@@ -1,0 +1,205 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Icon, type IconName } from '@/components/icon';
+import { Button, Chips, DarkPill, Media, Toggle, Txt } from '@/components/ui';
+import { CameraPreview } from '@/components/live-media';
+import { api, errorMessage } from '@/lib/api';
+import { useSession } from '@/lib/session';
+import { haptics } from '@/lib/haptics';
+import { gutter, radius } from '@/theme';
+import { AlwaysDark, makeStyles, useColors } from '@/lib/theme';
+
+const liveTypes: { key: 'solo' | 'group' | 'game'; label: string; icon: IconName }[] = [
+  { key: 'solo', label: 'Solo', icon: 'user' },
+  { key: 'group', label: 'Group · up to 9', icon: 'users' },
+  { key: 'game', label: 'With a game', icon: 'games' },
+];
+
+const categories = ['Chat', 'Music', 'Dance', 'Talk show', 'Comedy', 'Games'] as const;
+type Category = (typeof categories)[number];
+
+/** Sits on video and photos, so it stays dark in light mode too. */
+export default function GoLiveScreen() {
+  return (
+    <AlwaysDark>
+      <GoLiveScreenBody />
+    </AlwaysDark>
+  );
+}
+
+function GoLiveScreenBody() {
+  const colors = useColors();
+  const styles = useStyles();
+  const insets = useSafeAreaInsets();
+  const [type, setType] = useState<'solo' | 'group' | 'game'>('group');
+  const [title, setTitle] = useState('');
+  const [showCity, setShowCity] = useState(true);
+  const [category, setCategory] = useState<Category>('Music');
+  const [front, setFront] = useState(true);
+  const [starting, setStarting] = useState(false);
+  const { me } = useSession();
+  // From a house you host: the live is the house's group live.
+  const { house } = useLocalSearchParams<{ house?: string }>();
+
+  const start = async () => {
+    setStarting(true);
+    try {
+      const res = await api<{ live: { id: string } }>('/lives', {
+        method: 'POST',
+        body: { title: title.trim() || null, category: type === 'game' ? 'Games' : category, kind: house || type !== 'solo' ? 'group' : 'solo', house: house ?? null },
+      });
+      router.replace({ pathname: '/host-live', params: { id: res.live.id } });
+    } catch (e) {
+      Alert.alert("Couldn't go live", errorMessage(e));
+      setStarting(false);
+    }
+  };
+
+  return (
+    <View style={styles.screen}>
+      <View style={StyleSheet.absoluteFill}>
+        {!starting && (
+          <CameraPreview
+            front={front}
+            fallback={
+              <Media source={me?.photo ?? me?.avatar} style={StyleSheet.absoluteFill} iconSize={88}>
+                <View style={[styles.previewLabel, { top: insets.top + 19 }]}>
+                  <DarkPill icon="video">Camera preview</DarkPill>
+                </View>
+              </Media>
+            }
+          />
+        )}
+      </View>
+
+      <SafeAreaView edges={['top']} style={styles.topBar}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => router.back()} style={styles.darkRound}>
+          <Icon name="x" />
+        </Pressable>
+        <View style={styles.tools}>
+          <Tool icon="flip" label="Flip" onPress={() => setFront((f) => !f)} />
+        </View>
+      </SafeAreaView>
+
+      <KeyboardAvoidingView behavior="padding" style={styles.sheetWrap}>
+        <SafeAreaView edges={['bottom']} style={styles.sheet}>
+          <View style={styles.grab} />
+          <ScrollView contentContainerStyle={{ gap: 14 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            <View style={{ gap: 6 }}>
+              <Txt size={12} weight="semibold" color={colors.muted}>
+                Title
+              </Txt>
+              <TextInput
+                value={title}
+                onChangeText={setTitle}
+                placeholder="What's your live about?"
+                placeholderTextColor={colors.muted}
+                style={styles.input}
+                maxLength={60}
+              />
+            </View>
+
+            <View style={{ gap: 6 }}>
+              <Txt size={12} weight="semibold" color={colors.muted}>
+                Type of live
+              </Txt>
+              <View style={styles.seg}>
+                {liveTypes.map((t) => {
+                  const on = t.key === type;
+                  return (
+                    <Pressable
+                      key={t.key}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: on }}
+                      onPress={() => {
+                        if (!on) haptics.select();
+                        setType(t.key);
+                      }}
+                      style={[styles.segItem, on && { backgroundColor: colors.surface2 }]}>
+                      <Icon name={t.icon} color={on ? colors.text : colors.muted} />
+                      <Txt size={13} weight="semibold" color={on ? colors.text : colors.muted}>
+                        {t.label}
+                      </Txt>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            {type !== 'solo' && <OptionRow title="Who can join the stage" note="Guests ask, you accept" value="Anyone can ask" />}
+            <OptionRow title="Who can watch" value="Everyone" />
+            <View style={styles.optRow}>
+              <View style={{ flex: 1 }}>
+                <Txt weight="bold">Show my city</Txt>
+                <Txt size={12} color={colors.muted}>
+                  {`${me?.city ?? 'Your city'} · shown as a city, never your exact spot`}
+                </Txt>
+              </View>
+              <Toggle value={showCity} onChange={setShowCity} label="Show my city" />
+            </View>
+
+            <Chips options={categories} value={category} onChange={setCategory} style={{ paddingHorizontal: 0 }} height={36} />
+          </ScrollView>
+
+          <Button label={starting ? 'Starting…' : 'Go Live'} icon="video" size="lg" block haptic="success" disabled={starting} onPress={start} style={{ marginTop: 14 }} />
+        </SafeAreaView>
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+function Tool({ icon, label, onPress }: { icon: IconName; label: string; onPress?: () => void }) {
+  const colors = useColors();
+  const styles = useStyles();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => (haptics.select(), onPress?.())} style={styles.tool}>
+      <View style={styles.darkRound}>
+        <Icon name={icon} />
+      </View>
+      <Txt size={11} weight="semibold" color={colors.white}>
+        {label}
+      </Txt>
+    </Pressable>
+  );
+}
+
+function OptionRow({ title, note, value }: { title: string; note?: string; value: string }) {
+  const colors = useColors();
+  const styles = useStyles();
+  return (
+    <Pressable accessibilityRole="button" style={styles.optRow}>
+      <View style={{ flex: 1 }}>
+        <Txt weight="bold">{title}</Txt>
+        {note && (
+          <Txt size={12} color={colors.muted}>
+            {note}
+          </Txt>
+        )}
+      </View>
+      <Txt size={13} weight="semibold" color={colors.muted}>
+        {value}
+      </Txt>
+      <Icon name="chevron" size={16} color={colors.muted} />
+    </Pressable>
+  );
+}
+
+const useStyles = makeStyles((colors) => ({
+  screen: { flex: 1, backgroundColor: '#000' },
+  previewLabel: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingHorizontal: 12, paddingTop: 8 },
+  darkRound: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' },
+  tools: { gap: 14, marginTop: 52 },
+  tool: { alignItems: 'center', gap: 4 },
+  sheetWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '72%' },
+  sheet: { backgroundColor: colors.bg, borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 12 },
+  grab: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.line, alignSelf: 'center', marginBottom: 12 },
+  input: { outlineWidth: 0, height: 46, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, color: colors.text, paddingHorizontal: 14, fontSize: 15 },
+  seg: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: radius.md, backgroundColor: colors.surface },
+  segItem: { flex: 1, height: 56, borderRadius: 10, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  optRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+}));

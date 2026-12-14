@@ -1,0 +1,427 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { Icon } from '@/components/icon';
+import { Button, Coin, Empty, IconButton, ListRow, Media, PersonAvatar, Sheet, Txt, VerifiedTick } from '@/components/ui';
+import { api, ApiError, errorMessage } from '@/lib/api';
+import { haptics } from '@/lib/haptics';
+import { pickAndUpload } from '@/lib/pick';
+import { getSocket, useSocketEvent } from '@/lib/realtime';
+import { report } from '@/lib/report';
+import { useSession } from '@/lib/session';
+import { makeStyles, useColors } from '@/lib/theme';
+import { giftEmoji, GIFTS, type DM, type Gift, type Person } from '@/lib/types';
+import { gutter, radius } from '@/theme';
+import { setViewing } from '@/lib/push';
+
+type Thread = { id: string; person: Person; accepted: boolean; isRequest: boolean; giftToMessage: number | null; blocked: boolean; messages: DM[] };
+
+export default function ChatScreen() {
+  const colors = useColors();
+  const styles = useStyles();
+  const qc = useQueryClient();
+  const { me } = useSession();
+  const { id, gift } = useLocalSearchParams<{ id: string; gift?: string }>();
+  // Pushes for this chat don't show a banner while it's open.
+  useEffect(() => {
+    setViewing({ chat: id });
+    return () => setViewing(null);
+  }, [id]);
+  const key = ['chat', id];
+  const query = useQuery({ queryKey: key, queryFn: () => api<Thread>(`/conversations/${id}`) });
+  const t = query.data;
+  const [draft, setDraft] = useState('');
+  // null = not chosen yet: open when asked to gift, or when they ask a gift to chat.
+  const [giftsChoice, setGiftsOpen] = useState<boolean | null>(gift === '1' ? true : null);
+  const [sending, setSending] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const [seen, setSeen] = useState(false);
+  const typingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+
+  const patch = (fn: (old: Thread) => Thread) => qc.setQueryData<Thread>(key, (old) => (old ? fn(old) : old));
+  const append = (m: DM) => patch((old) => (old.messages.some((x) => x.id === m.id) ? old : { ...old, messages: [...old.messages, m] }));
+
+
+  useSocketEvent<{ conversationId: string; message: DM }>('message', (e) => {
+    if (e.conversationId !== id) return;
+    setTyping(false);
+    setSeen(false);
+    append(e.message);
+    void api(`/conversations/${id}/read`, { method: 'POST' }).catch(() => {});
+  });
+  useSocketEvent<{ from: string; conversationId?: string }>('typing', (e) => {
+    if (e.conversationId !== id) return;
+    setTyping(true);
+    clearTimeout(typingTimer.current);
+    typingTimer.current = setTimeout(() => setTyping(false), 4000);
+  });
+  useSocketEvent<{ conversationId: string }>('conversation:read', (e) => {
+    if (e.conversationId === id) setSeen(true);
+  });
+  useEffect(() => {
+    // Leaving the chat refreshes the inbox's unread counts.
+    return () => {
+      clearTimeout(typingTimer.current);
+      void qc.invalidateQueries({ queryKey: ['conversations'] });
+      void qc.invalidateQueries({ queryKey: ['badges'] });
+    };
+  }, [qc]);
+
+  if (!t) {
+    return (
+      <SafeAreaView style={styles.screen}>
+        <View style={styles.top}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} hitSlop={8} style={styles.back}>
+            <Icon name="back" />
+          </Pressable>
+        </View>
+        <View style={{ flex: 1, justifyContent: 'center' }}>
+          {query.isError ? <Empty icon="chat" title="Can’t open this chat" note={errorMessage(query.error)} /> : <ActivityIndicator color={colors.muted} />}
+        </View>
+      </SafeAreaView>
+    );
+  }
+  const p = t.person;
+  const need = t.giftToMessage;
+  const giftsOpen = giftsChoice ?? !!need;
+
+  const post = async (body: { text?: string; image?: string; giftId?: string }) => {
+    setSending(true);
+    try {
+      const m = await api<DM>(`/conversations/${id}/messages`, { method: 'POST', body });
+      append(m);
+      setSeen(false);
+      if (body.giftId && need) patch((old) => ({ ...old, giftToMessage: null, accepted: true }));
+      return true;
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'not_enough_coins') {
+        Alert.alert('Not enough coins', 'Top up to send this gift.', [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'Top up', onPress: () => router.push('/wallet') },
+        ]);
+      } else if (e instanceof ApiError && e.code === 'gift_to_message') {
+        setGiftsOpen(true);
+        Alert.alert('Send a gift first', e.message);
+      } else {
+        Alert.alert('Message not sent', errorMessage(e));
+      }
+      return false;
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const send = async () => {
+    const text = draft.trim();
+    if (!text || sending) return;
+    haptics.tap();
+    setDraft('');
+    if (!(await post({ text }))) setDraft(text);
+  };
+  const sendPhoto = async () => {
+    try {
+      const picked = await pickAndUpload('chat');
+      if (picked) await post({ image: picked.key });
+    } catch (e) {
+      Alert.alert('Photo', errorMessage(e));
+    }
+  };
+  const sendGift = async (g: Gift) => {
+    if (sending) return;
+    if (await post({ giftId: g.id })) {
+      haptics.success();
+      setGiftsOpen(false);
+    }
+  };
+  const onType = (v: string) => {
+    setDraft(v);
+    if (v) getSocket().emit('typing', { to: p.id, conversationId: id });
+  };
+  const accept = async () => {
+    try {
+      await api(`/conversations/${id}/accept`, { method: 'POST' });
+      patch((old) => ({ ...old, accepted: true, isRequest: false }));
+      void qc.invalidateQueries({ queryKey: ['conversations'] });
+    } catch (e) {
+      Alert.alert('Accept', errorMessage(e));
+    }
+  };
+  const remove = () => {
+    setMenu(false);
+    Alert.alert('Delete this chat?', 'It’s removed for both of you.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await api(`/conversations/${id}`, { method: 'DELETE' });
+            void qc.invalidateQueries({ queryKey: ['conversations'] });
+            router.back();
+          } catch (e) {
+            Alert.alert('Delete', errorMessage(e));
+          }
+        },
+      },
+    ]);
+  };
+  const block = () => {
+    setMenu(false);
+    Alert.alert(`Block ${p.name}?`, 'They won’t be able to message you or see your lives.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Block',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await api(`/users/${p.id}/block`, { method: 'POST' });
+            patch((old) => ({ ...old, blocked: true }));
+          } catch (e) {
+            Alert.alert('Block', errorMessage(e));
+          }
+        },
+      },
+    ]);
+  };
+
+  const last = t.messages[t.messages.length - 1];
+  const giftsFor = need ? GIFTS.filter((g) => g.coins >= need) : GIFTS;
+
+  return (
+    <SafeAreaView style={styles.screen}>
+      <View style={styles.top}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} hitSlop={8} style={styles.back}>
+          <Icon name="back" />
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/user/[id]', params: { id: p.id } })} style={styles.who}>
+          <PersonAvatar person={p} size={38} ring="transparent" />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <View style={styles.nameRow}>
+              <Txt weight="bold" numberOfLines={1} style={{ flexShrink: 1 }}>
+                {p.name}
+              </Txt>
+              {p.verified && <VerifiedTick size={13} />}
+            </View>
+            <Txt size={12} color={typing || p.online ? colors.success : colors.muted}>
+              {typing ? 'typing…' : p.online ? 'Online now' : `@${p.handle}`}
+            </Txt>
+          </View>
+        </Pressable>
+        <IconButton name="more" label="Chat options" onPress={() => setMenu(true)} />
+      </View>
+
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+        <ScrollView ref={scroll} contentContainerStyle={styles.thread} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}>
+          <View style={styles.intro}>
+            <PersonAvatar person={p} size={72} ring="transparent" />
+            <Txt size={18} weight="display">
+              {p.name}
+            </Txt>
+            <Txt size={12} color={colors.muted}>
+              {[p.job, p.followers && `${p.followers} followers`].filter(Boolean).join(' · ')}
+            </Txt>
+            <Txt size={12} color={colors.muted} style={{ textAlign: 'center', maxWidth: 260 }}>
+              {t.messages.length ? 'Be kind, and never share passwords or codes.' : `Say hi to ${p.name}. Be kind, and never share passwords or codes.`}
+            </Txt>
+          </View>
+          {t.messages.map((m, i) => (
+            <View key={m.id}>
+              {m.day && (
+                <Txt size={11} weight="semibold" color={colors.muted} style={styles.day}>
+                  {m.day}
+                </Txt>
+              )}
+              <Bubble m={m} lastInRun={t.messages[i + 1]?.mine !== m.mine} seen={seen && m === last && m.mine} />
+            </View>
+          ))}
+          {!t.accepted && !t.isRequest && t.messages.some((m) => m.mine) && !need && (
+            <Txt size={12} color={colors.muted} style={{ textAlign: 'center', marginTop: 8 }}>
+              Request sent. {p.name} sees your messages once they accept.
+            </Txt>
+          )}
+        </ScrollView>
+
+        {t.blocked ? (
+          <View style={styles.notice}>
+            <Txt color={colors.muted} style={{ textAlign: 'center' }}>
+              You can’t message each other.
+            </Txt>
+          </View>
+        ) : t.isRequest ? (
+          <View style={styles.notice}>
+            <Txt size={13} color={colors.muted} style={{ textAlign: 'center' }}>
+              {p.name} wants to chat. Accept to reply.
+            </Txt>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Button label="Delete" variant="ghost" onPress={remove} style={{ flex: 1 }} />
+              <Button label="Accept" variant="light" haptic="success" onPress={accept} style={{ flex: 1 }} />
+            </View>
+          </View>
+        ) : (
+          <>
+            {!!need && (
+              <View style={styles.gate}>
+                <Coin size={20} />
+                <Txt size={13} style={{ flex: 1, lineHeight: 18 }}>
+                  {p.name} asks for a gift of {need}+ coins to start a chat. It goes to them as Stars.
+                </Txt>
+              </View>
+            )}
+            {giftsOpen && (
+              <View style={styles.giftTray}>
+                {giftsFor.map((g) => (
+                  <Pressable key={g.id} accessibilityRole="button" accessibilityLabel={`${g.name}, ${g.coins} coins`} onPress={() => void sendGift(g)} style={styles.giftItem}>
+                    <Txt size={24}>{giftEmoji[g.id] ?? '🎁'}</Txt>
+                    <View style={styles.nameRow}>
+                      <Coin size={12} />
+                      <Txt size={12} color={colors.muted}>
+                        {g.coins}
+                      </Txt>
+                    </View>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+            {giftsOpen && (
+              <Txt size={11} color={colors.muted} style={{ textAlign: 'center', marginTop: 4 }}>
+                You have {(me?.coins ?? 0).toLocaleString()} coins
+              </Txt>
+            )}
+            <View style={styles.bar}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Send a photo" disabled={!!need} onPress={sendPhoto} style={[styles.round, !!need && { opacity: 0.4 }]}>
+                <Icon name="image" color={colors.muted} />
+              </Pressable>
+              <TextInput
+                value={draft}
+                onChangeText={onType}
+                onSubmitEditing={send}
+                editable={!need}
+                placeholder={need ? 'Send a gift to start' : 'Message…'}
+                placeholderTextColor={colors.muted}
+                returnKeyType="send"
+                style={styles.input}
+              />
+              {draft.trim() ? (
+                <Pressable accessibilityRole="button" accessibilityLabel="Send" onPress={send} style={[styles.round, { backgroundColor: colors.yellow }]}>
+                  {sending ? <ActivityIndicator color={colors.onYellow} /> : <Icon name="send" color={colors.onYellow} size={20} />}
+                </Pressable>
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Gifts"
+                  onPress={() => {
+                    haptics.select();
+                    setGiftsOpen(!giftsOpen);
+                  }}
+                  style={[styles.round, giftsOpen && { backgroundColor: colors.surface2 }]}>
+                  <Icon name="gift" color={colors.muted} />
+                </Pressable>
+              )}
+            </View>
+          </>
+        )}
+      </KeyboardAvoidingView>
+
+      <Sheet open={menu} onClose={() => setMenu(false)}>
+        <View style={styles.sheetGroup}>
+          <ListRow
+            icon="user"
+            label="View profile"
+            onPress={() => {
+              setMenu(false);
+              router.push({ pathname: '/user/[id]', params: { id: p.id } });
+            }}
+            right={null}
+            last
+          />
+        </View>
+        <View style={styles.sheetGroup}>
+          <ListRow
+            icon="flag"
+            label="Report"
+            danger
+            onPress={() => {
+              setMenu(false);
+              report('user', p.id, `Report ${p.name}`);
+            }}
+            right={null}
+          />
+          {!t.blocked && <ListRow icon="block" label={`Block ${p.name}`} danger onPress={block} right={null} />}
+          <ListRow icon="trash" label="Delete chat" danger onPress={remove} right={null} last />
+        </View>
+        <Button label="Cancel" variant="ghost" block onPress={() => setMenu(false)} haptic={false} />
+      </Sheet>
+    </SafeAreaView>
+  );
+}
+
+function Bubble({ m, lastInRun, seen }: { m: DM; lastInRun: boolean; seen: boolean }) {
+  const colors = useColors();
+  const styles = useStyles();
+  const mine = m.mine;
+  if (m.gift) {
+    return (
+      <View style={[styles.giftCard, mine ? styles.right : styles.left]}>
+        <Txt size={28}>{giftEmoji[m.gift.id] ?? '🎁'}</Txt>
+        <View>
+          <Txt weight="bold">{mine ? `You sent a ${m.gift.name}` : `Sent you a ${m.gift.name}`}</Txt>
+          <Txt size={12} color={colors.muted}>
+            {m.gift.coins} coins · {m.time}
+          </Txt>
+        </View>
+      </View>
+    );
+  }
+  return (
+    <View style={[mine ? styles.right : styles.left, { maxWidth: '78%', marginBottom: lastInRun ? 8 : 0 }]}>
+      {m.image && <Media source={m.image} style={styles.photo} />}
+      {!!m.text && (
+        <View
+          style={[
+            styles.bubble,
+            mine ? { backgroundColor: colors.text, borderBottomRightRadius: lastInRun ? 6 : 18 } : { backgroundColor: colors.surface2, borderBottomLeftRadius: lastInRun ? 6 : 18 },
+          ]}>
+          <Txt size={15} color={mine ? colors.bg : colors.text} style={{ lineHeight: 20 }}>
+            {m.text}
+          </Txt>
+        </View>
+      )}
+      {lastInRun && (
+        <Txt size={11} color={colors.muted} style={{ marginTop: 3, alignSelf: mine ? 'flex-end' : 'flex-start' }}>
+          {m.time}
+          {seen ? ' · Seen' : ''}
+        </Txt>
+      )}
+    </View>
+  );
+}
+
+const useStyles = makeStyles((colors) => ({
+  screen: { flex: 1, backgroundColor: colors.bg },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingTop: 4, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  back: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  thread: { flexGrow: 1, justifyContent: 'flex-end', paddingHorizontal: gutter, paddingVertical: 12, gap: 4 },
+  intro: { alignItems: 'center', gap: 4, paddingVertical: 24 },
+  day: { textAlign: 'center', marginVertical: 10 },
+  left: { alignSelf: 'flex-start' },
+  right: { alignSelf: 'flex-end' },
+  bubble: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 18 },
+  photo: { width: 200, height: 260, borderRadius: 18, marginBottom: 4 },
+  giftCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: radius.md, backgroundColor: 'rgba(255,210,31,0.12)', borderWidth: 1, borderColor: 'rgba(255,210,31,0.3)', marginBottom: 8 },
+  gate: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 12, marginTop: 8, padding: 12, borderRadius: radius.md, backgroundColor: colors.surface },
+  giftTray: { flexDirection: 'row', gap: 6, paddingHorizontal: 12, paddingTop: 8 },
+  giftItem: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 8, borderRadius: 12, backgroundColor: colors.surface },
+  notice: { gap: 10, padding: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8 },
+  input: { outlineWidth: 0, flex: 1, minWidth: 0, height: 44, borderRadius: radius.pill, backgroundColor: colors.surface, color: colors.text, paddingHorizontal: 16, fontSize: 15 },
+  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  sheetGroup: { borderRadius: radius.md, backgroundColor: colors.surface, overflow: 'hidden' },
+}));

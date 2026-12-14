@@ -1,0 +1,163 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { setGamePlayer } from '@/data/sample';
+import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
+import { api, loadTokens, onTokens, setTokens, type Tokens } from './api';
+import { useSocketEvent } from './realtime';
+import type { Me, Person } from './types';
+import { unregisterPush } from './push';
+
+// Who's using the app. Guests browse freely; actions that need an account (chat, gifts,
+// follows, going live, posting) open sign-up, and after 10 minutes of guest use in all
+// the app asks them to sign up before going on.
+
+export const queryClient = new QueryClient({
+  defaultOptions: { queries: { staleTime: 15_000, retry: 1, refetchOnWindowFocus: false } },
+});
+
+export const GUEST_LIMIT_SECONDS = 10 * 60;
+const GUEST_KEY = 'yapyap.guestSeconds';
+const ONBOARDED_KEY = 'yapyap.onboarded';
+
+type AuthResult = { user: Me; tokens: Tokens; isNew: boolean };
+
+type Session = {
+  ready: boolean;
+  me: Me | null;
+  signedIn: boolean;
+  onboarded: boolean;
+  guestExpired: boolean;
+  finishOnboarding: () => Promise<void>;
+  /** Saves a sign-in from any method, then goes to the profile step or back. */
+  completeSignIn: (result: AuthResult) => Promise<void>;
+  signOut: () => Promise<void>;
+  /** True when signed in. Otherwise opens sign-up (with why) and returns false. */
+  requireAuth: (reason?: string) => boolean;
+  refreshMe: () => void;
+};
+
+const Ctx = createContext<Session | null>(null);
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const qc = useQueryClient();
+  const [hasTokens, setHasTokens] = useState<boolean | null>(null);
+  const [onboarded, setOnboarded] = useState(true);
+  const [guestSeconds, setGuestSeconds] = useState(0);
+  const [prefsReady, setPrefsReady] = useState(false);
+
+  useEffect(() => {
+    void (async () => {
+      const [t, o, g] = await Promise.all([loadTokens(), AsyncStorage.getItem(ONBOARDED_KEY), AsyncStorage.getItem(GUEST_KEY)]);
+      setHasTokens(!!t);
+      setOnboarded(o === '1');
+      setGuestSeconds(Number(g) || 0);
+      setPrefsReady(true);
+    })();
+    return onTokens((t) => setHasTokens(!!t));
+  }, []);
+
+  const meQuery = useQuery({
+    queryKey: ['me'],
+    queryFn: () => api<Me>('/me'),
+    enabled: !!hasTokens,
+    staleTime: 60_000,
+  });
+  const me = hasTokens ? (meQuery.data ?? null) : null;
+  useEffect(() => setGamePlayer(me ? { name: me.name, initial: me.initial, avatar: typeof me.avatar === 'string' ? me.avatar : null } : null), [me]);
+  const signedIn = !!hasTokens && !!me;
+
+  // Live balances: gifts in, coins out.
+  useSocketEvent<{ coins?: number; stars?: number }>('wallet', (balances) => {
+    qc.setQueryData<Me>(['me'], (old) => (old ? { ...old, ...balances } : old));
+    void qc.invalidateQueries({ queryKey: ['wallet'] });
+  });
+  useSocketEvent('notification', () => {
+    void qc.invalidateQueries({ queryKey: ['badges'] });
+    void qc.invalidateQueries({ queryKey: ['notifications'] });
+  });
+  useSocketEvent('message', () => {
+    void qc.invalidateQueries({ queryKey: ['badges'] });
+    void qc.invalidateQueries({ queryKey: ['conversations'] });
+  });
+
+  // The guest clock: counts foreground time until they sign up.
+  useEffect(() => {
+    if (!prefsReady || hasTokens || !onboarded) return;
+    const tick = setInterval(() => {
+      if (AppState.currentState === 'active') setGuestSeconds((s) => s + 5);
+    }, 5000);
+    return () => clearInterval(tick);
+  }, [prefsReady, hasTokens, onboarded]);
+  useEffect(() => {
+    if (prefsReady && guestSeconds > 0) void AsyncStorage.setItem(GUEST_KEY, String(guestSeconds));
+  }, [prefsReady, guestSeconds]);
+
+  const guestExpired = prefsReady && hasTokens === false && onboarded && guestSeconds >= GUEST_LIMIT_SECONDS;
+
+  const finishOnboarding = useCallback(async () => {
+    await AsyncStorage.setItem(ONBOARDED_KEY, '1');
+    setOnboarded(true);
+  }, []);
+
+  const completeSignIn = useCallback(
+    async (result: AuthResult) => {
+      qc.setQueryData(['me'], result.user);
+      await setTokens(result.tokens);
+      void qc.invalidateQueries();
+      if (result.isNew || !result.user.profileDone) router.replace('/profile-setup');
+      else if (router.canDismiss()) router.dismissAll();
+      else router.replace('/');
+    },
+    [qc],
+  );
+
+  const signOut = useCallback(async () => {
+    const t = await loadTokens();
+    await unregisterPush();
+    if (t) void api('/auth/logout', { method: 'POST', body: { refreshToken: t.refreshToken } }).catch(() => {});
+    await setTokens(null);
+    qc.clear();
+    if (router.canDismiss()) router.dismissAll();
+    router.navigate('/');
+  }, [qc]);
+
+  const requireAuth = useCallback(
+    (reason?: string) => {
+      if (signedIn) return true;
+      router.push({ pathname: '/sign-up', params: reason ? { reason } : {} });
+      return false;
+    },
+    [signedIn],
+  );
+
+  const value = useMemo<Session>(
+    () => ({
+      ready: prefsReady && hasTokens !== null && (!hasTokens || !meQuery.isLoading),
+      me,
+      signedIn,
+      onboarded,
+      guestExpired,
+      finishOnboarding,
+      completeSignIn,
+      signOut,
+      requireAuth,
+      refreshMe: () => void meQuery.refetch(),
+    }),
+    [prefsReady, hasTokens, meQuery, me, signedIn, onboarded, guestExpired, finishOnboarding, completeSignIn, signOut, requireAuth],
+  );
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useSession() {
+  const s = useContext(Ctx);
+  if (!s) throw new Error('useSession outside SessionProvider');
+  return s;
+}
+
+/** The person playing games and the like: the signed-in user, or "You" for a guest. */
+export function useMePerson(): Person {
+  const { me } = useSession();
+  return me ?? { id: 'guest', name: 'You', initial: 'Y' };
+}

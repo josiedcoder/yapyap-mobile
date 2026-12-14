@@ -1,0 +1,231 @@
+/** What the API sends. Images are URLs; screens also accept bundled pictures (numbers). */
+export type Img = string | number | null | undefined;
+
+export type Person = {
+  id: string;
+  handle?: string;
+  name: string;
+  initial: string;
+  avatar?: Img;
+  photo?: Img;
+  verified?: boolean;
+  city?: string | null;
+  job?: string | null;
+  nationality?: string | null;
+  followers?: string;
+  followerCount?: number;
+  level?: number;
+  charm?: number;
+  starsTotal?: number;
+  online?: boolean;
+};
+
+export type Me = Person & {
+  email: string | null;
+  bio: string;
+  languages: string | null;
+  coins: number;
+  stars: number;
+  coinsSpent: number;
+  giftToMessage: number | null;
+  profileDone: boolean;
+  followingCount: number;
+  hasPassword: boolean;
+  joined: string;
+};
+
+export type Live = {
+  id: string;
+  kind: 'solo' | 'group';
+  host: Person;
+  title: string | null;
+  category: string;
+  image: string | null;
+  video: string | null;
+  poster: string | null;
+  guests: Person[];
+  house: { id: string; name: string } | null;
+  viewers: string;
+  viewerCount: number;
+  stars: string;
+  starCount: number;
+  isNew: boolean;
+  following: boolean;
+  demo: boolean;
+  startedAt: string;
+  status: 'live' | 'ended';
+};
+
+export type LiveMessage = { id: string; kind: 'chat' | 'gift' | 'join' | 'system'; text: string; user: Person | null };
+export type Gifter = { person: Person; coins: number };
+export type LiveSummary = {
+  liveId: string;
+  seconds: number;
+  peakViewers: number;
+  stars: number;
+  starsValue: number;
+  newFollowers: number;
+  gifts: number;
+  topGifters: Gifter[];
+};
+export type LiveDetail = {
+  live: Live;
+  isHost: boolean;
+  topGifters: Gifter[];
+  messages: LiveMessage[];
+  stage: { on: Person[]; requests: Person[]; invited: Person[] };
+  myStage: 'requested' | 'invited' | 'on' | null;
+  summary: LiveSummary | null;
+};
+export type MediaGrant = { url: string; token: string };
+
+export type YapEvent = {
+  id: string;
+  title: string;
+  about: string;
+  when: string;
+  day: string;
+  date: string;
+  startsAt: string;
+  online: boolean;
+  place: string;
+  price: string | null;
+  coins: number | null;
+  going: number;
+  goingFaces: Person[];
+  image: string | null;
+  host: Person;
+  thisWeek: boolean;
+  isGoing: boolean;
+  ticketCode: string | null;
+  isHost: boolean;
+};
+
+export type House = {
+  id: string;
+  uuid: string;
+  name: string;
+  cover: string | null;
+  about: string;
+  access: 'free' | 'private' | 'paid';
+  coins: number | null;
+  members: string;
+  memberCount: number;
+  faces: Person[];
+  host: Person;
+  online: number;
+  joined: boolean;
+  requested: boolean;
+  expired: boolean;
+  until: string | null;
+  unread: number;
+  last?: string;
+  tags: string[];
+  isHost: boolean;
+  liveId: string | null;
+  requests?: Person[];
+};
+
+export type HousePost =
+  | { id: string; kind: 'text'; by: Person | null; text: string; time: string; mine?: boolean; image?: null }
+  | { id: string; kind: 'photo'; by: Person | null; image: string; text?: string | null; time: string; mine?: boolean }
+  | { id: string; kind: 'poll'; by: Person | null; question: string; options: { label: string; votes: number }[]; myVote: number | null; closes: string; closed: boolean; time: string }
+  | { id: string; kind: 'system'; text: string; time: string };
+
+export type StoryRailItem = { id: string; person: Person; seen: boolean; following: boolean; mine: boolean };
+export type StoryFrame = { id: string; image: string | null; video: string | null; caption: string | null; ago: string };
+
+export type ForYouItem =
+  | { kind: 'story'; id: string; storyId: string; title: string; by: Person; image: string | null; video: string | null; height: number; isNew: boolean }
+  | { kind: 'profile'; id: string; person: Person; followedBy: string };
+
+export type Conversation = { id: string; person: Person; last: string; time: string; unread: number; online: boolean; accepted: boolean };
+export type DM = {
+  id: string;
+  mine: boolean;
+  text: string | null;
+  image: string | null;
+  gift: { id: string; name: string; coins: number } | null;
+  time: string;
+  at: string;
+  day?: string;
+};
+
+export type Notice = {
+  id: string;
+  kind: 'live' | 'follow' | 'gift' | 'event' | 'game' | 'house' | 'visit' | 'mention' | 'message';
+  person: Person | null;
+  text: string;
+  time: string;
+  image: string | null;
+  unread: boolean;
+  to: { live?: string; user?: string; event?: string; game?: string; house?: string; chat?: string } | null;
+  day: 'Today' | 'Yesterday' | 'This week' | 'Earlier';
+};
+
+export type Profile = {
+  person: Person;
+  events: YapEvent[];
+  houses: House[];
+  bio: string;
+  following: string;
+  followers: string;
+  starsEarned: string;
+  giftsSent: string;
+  joined: string;
+  languages: string;
+  moments: { id: string; image: string | null; video: string | null }[];
+  giftToMessage: number | null;
+  isFollowing: boolean;
+  followsYou: boolean;
+  blocked: boolean;
+  liveId: string | null;
+  isMe: boolean;
+};
+
+export type Wallet = {
+  coins: number;
+  stars: number;
+  starsTotal: number;
+  starValue: number;
+  testTopup: boolean;
+  packs: { id: string; coins: number; price: string; bonus?: number; popular?: boolean }[];
+  earnings: {
+    today: number;
+    week: number;
+    month: number;
+    all: number;
+    gifters: number;
+    sources: { key: string; label: string; stars: number }[];
+  };
+  history: { id: string; label: string; amount: number; currency: 'coins' | 'stars'; time: string }[];
+  lives: { id: string; title: string | null; startedAt: string; seconds: number; stars: number; peakViewers: number }[];
+};
+
+export type Gift = { id: string; name: string; coins: number };
+export const giftEmoji: Record<string, string> = { rose: '🌹', clap: '👏', mic: '🎤', fire: '🔥', crown: '👑', rocket: '🚀' };
+export const GIFTS: Gift[] = [
+  { id: 'rose', name: 'Rose', coins: 1 },
+  { id: 'clap', name: 'Applause', coins: 5 },
+  { id: 'mic', name: 'Microphone', coins: 20 },
+  { id: 'fire', name: 'Fire', coins: 50 },
+  { id: 'crown', name: 'Crown', coins: 199 },
+  { id: 'rocket', name: 'Rocket', coins: 999 },
+];
+
+/** 12400 → "12.4K". */
+export function compact(n: number): string {
+  if (n < 1000) return String(n);
+  const t = (x: number) => (x >= 100 ? Math.round(x) : Math.round(x * 10) / 10).toString();
+  return n < 1_000_000 ? `${t(n / 1000)}K` : `${t(n / 1_000_000)}M`;
+}
+
+/** The tile title: the house name for a house live, else the title, else the host. */
+export function liveTitle(live: Live): string {
+  return live.house?.name ?? live.title ?? live.host.name;
+}
+
+/** A clip for <Media> from an API video and its poster. */
+export function clipOf(video: string | null | undefined, poster: string | null | undefined) {
+  return video ? { video, poster: poster ?? undefined } : undefined;
+}

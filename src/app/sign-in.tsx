@@ -1,0 +1,109 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
+import { KeyboardAvoidingView, KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { Button, Field, Header, Txt } from '@/components/ui';
+import { api, errorMessage, type Tokens } from '@/lib/api';
+import { haptics } from '@/lib/haptics';
+import { useSession } from '@/lib/session';
+import { makeStyles, useColors } from '@/lib/theme';
+import type { Me } from '@/lib/types';
+import { gutter } from '@/theme';
+
+/** Email sign-up (name, email, password) or sign-in. */
+export default function EmailAuthScreen() {
+  const colors = useColors();
+  const styles = useStyles();
+  const params = useLocalSearchParams<{ mode?: string }>();
+  const [mode, setMode] = useState<'signup' | 'signin'>(params.mode === 'signin' ? 'signin' : 'signup');
+  const { completeSignIn } = useSession();
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const signup = mode === 'signup';
+  const valid = /\S+@\S+\.\S+/.test(email.trim()) && password.length >= (signup ? 8 : 1) && (!signup || name.trim().length > 0);
+
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await api<{ user: Me; tokens: Tokens; isNew: boolean }>(signup ? '/auth/register' : '/auth/login', {
+        method: 'POST',
+        body: signup ? { name: name.trim(), email: email.trim(), password } : { email: email.trim(), password },
+      });
+      haptics.success();
+      await completeSignIn(result);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.screen}>
+      <Header onBack={() => router.back()} />
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+        <KeyboardAwareScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" bottomOffset={164}>
+          <Txt size={28} weight="display" style={{ letterSpacing: -0.5 }}>
+            {signup ? 'Create your account' : 'Welcome back'}
+          </Txt>
+          <Txt color={colors.muted} style={{ lineHeight: 20 }}>
+            {signup ? 'It takes a minute. You can add a photo next.' : 'Sign in with your email and password.'}
+          </Txt>
+          {signup && <Field label="Your name" value={name} onChangeText={setName} placeholder="e.g. Nkechi Obi" autoComplete="name" textContentType="name" maxLength={60} />}
+          <Field
+            label="Email"
+            value={email}
+            onChangeText={setEmail}
+            placeholder="you@example.com"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            textContentType="emailAddress"
+          />
+          <Field
+            label="Password"
+            hint={signup ? 'At least 8 characters' : undefined}
+            value={password}
+            onChangeText={setPassword}
+            placeholder={signup ? 'Make it strong' : 'Your password'}
+            secureTextEntry
+            autoCapitalize="none"
+            autoComplete={signup ? 'new-password' : 'current-password'}
+            textContentType={signup ? 'newPassword' : 'password'}
+            onSubmitEditing={() => valid && !busy && void submit()}
+          />
+          {error && (
+            <Txt color={colors.alert} style={{ lineHeight: 20 }}>
+              {error}
+            </Txt>
+          )}
+        </KeyboardAwareScrollView>
+        <View style={styles.footer}>
+          <Button label={busy ? 'Just a moment…' : signup ? 'Create account' : 'Sign in'} size="lg" block disabled={!valid || busy} onPress={submit} />
+          <Button
+            label={signup ? 'I already have an account' : 'New here? Create an account'}
+            variant="ghost"
+            size="md"
+            block
+            onPress={() => {
+              setError(null);
+              setMode(signup ? 'signin' : 'signup');
+            }}
+          />
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const useStyles = makeStyles((colors) => ({
+  screen: { flex: 1, backgroundColor: colors.bg },
+  body: { padding: gutter, gap: 14 },
+  footer: { paddingHorizontal: gutter, paddingVertical: 10, gap: 4 },
+}));

@@ -1,0 +1,285 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { Icon } from '@/components/icon';
+import { Button, Coin, Header, SectionHeader, Sheet, Star, STAR_COLOR, Txt, UnderlineTabs } from '@/components/ui';
+import { api, errorMessage } from '@/lib/api';
+import { haptics } from '@/lib/haptics';
+import { makeStyles, useColors } from '@/lib/theme';
+import type { Me, Wallet } from '@/lib/types';
+import { gutter, radius } from '@/theme';
+
+const tabs = ['Coins', 'Earnings'] as const;
+type Tab = (typeof tabs)[number];
+const periods = [
+  { key: 'today', label: 'Today' },
+  { key: 'week', label: '7 days' },
+  { key: 'month', label: '30 days' },
+  { key: 'all', label: 'All time' },
+] as const;
+
+const dur = (s: number) => (s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : `${Math.max(1, Math.floor(s / 60))}m`);
+
+export default function WalletScreen() {
+  const colors = useColors();
+  const styles = useStyles();
+  const qc = useQueryClient();
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<Tab>(params.tab === 'Earnings' ? 'Earnings' : 'Coins');
+  const [pack, setPack] = useState(3);
+  const [buying, setBuying] = useState(false);
+  const [cashout, setCashout] = useState(false);
+  const query = useQuery({ queryKey: ['wallet'], queryFn: () => api<Wallet>('/wallet') });
+  const w = query.data;
+
+  const buy = async () => {
+    if (!w) return;
+    const chosen = w.packs[pack]!;
+    setBuying(true);
+    try {
+      const res = await api<{ coins: number }>('/wallet/topup', { method: 'POST', body: { pack: chosen.id } });
+      haptics.success();
+      qc.setQueryData<Me>(['me'], (old) => (old ? { ...old, coins: res.coins } : old));
+      void query.refetch();
+      Alert.alert('Coins added', `You now have ${res.coins.toLocaleString()} coins.`);
+    } catch (e) {
+      Alert.alert('Top up', errorMessage(e));
+    } finally {
+      setBuying(false);
+    }
+  };
+
+  if (!w) {
+    return (
+      <SafeAreaView style={styles.screen}>
+        <Header title="Wallet" />
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          {query.isError ? <Txt color={colors.muted}>{errorMessage(query.error)}</Txt> : <ActivityIndicator color={colors.muted} />}
+        </View>
+      </SafeAreaView>
+    );
+  }
+  const chosen = w.packs[pack] ?? w.packs[0]!;
+  const coinsHistory = w.history.filter((h) => h.currency === 'coins');
+  const starsHistory = w.history.filter((h) => h.currency === 'stars');
+  const maxSource = Math.max(1, ...w.earnings.sources.map((s) => s.stars));
+
+  return (
+    <SafeAreaView style={styles.screen}>
+      <Header title="Wallet" />
+      <UnderlineTabs options={tabs} value={tab} onChange={setTab} />
+      <ScrollView contentContainerStyle={{ paddingBottom: 32 }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
+        {tab === 'Coins' ? (
+          <>
+            <View style={styles.balance}>
+              <Txt size={12} weight="semibold" color={colors.muted}>
+                Coin balance
+              </Txt>
+              <View style={styles.row}>
+                <Coin size={28} />
+                <Txt size={34} weight="display">
+                  {w.coins.toLocaleString()}
+                </Txt>
+              </View>
+              <Txt size={12} color={colors.muted}>
+                Use coins for gifts, tickets, paid houses and messaging creators.
+              </Txt>
+            </View>
+
+            <SectionHeader title="Top up" />
+            <View style={styles.packs}>
+              {w.packs.map((p, i) => {
+                const on = i === pack;
+                return (
+                  <Pressable
+                    key={p.id}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: on }}
+                    onPress={() => (haptics.select(), setPack(i))}
+                    style={[styles.pack, on && { borderColor: colors.yellow, backgroundColor: colors.surface2 }]}>
+                    {p.popular && (
+                      <View style={styles.popular}>
+                        <Txt size={10} weight="bold" color={colors.onYellow}>
+                          POPULAR
+                        </Txt>
+                      </View>
+                    )}
+                    <View style={styles.row}>
+                      <Coin size={18} />
+                      <Txt size={18} weight="display">
+                        {p.coins.toLocaleString()}
+                      </Txt>
+                    </View>
+                    {!!p.bonus && (
+                      <Txt size={11} weight="semibold" color={colors.success}>
+                        +{p.bonus} bonus
+                      </Txt>
+                    )}
+                    <Txt size={13} color={colors.muted}>
+                      {p.price}
+                    </Txt>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <View style={{ paddingHorizontal: gutter, gap: 8, marginTop: 12 }}>
+              {w.testTopup ? (
+                <>
+                  <Button label={buying ? 'Adding…' : `Add ${chosen.coins.toLocaleString()} coins (free in test)`} size="lg" block disabled={buying} onPress={buy} />
+                  <Txt size={11} color={colors.muted} style={{ textAlign: 'center', lineHeight: 16 }}>
+                    This is a test build: coins are free. Buying with the App Store and Google Play comes next.
+                  </Txt>
+                </>
+              ) : (
+                <Button label="Buying coins opens soon" size="lg" block disabled />
+              )}
+            </View>
+
+            <SectionHeader title="History" />
+            <History items={coinsHistory} unit="coins" />
+          </>
+        ) : (
+          <>
+            <View style={[styles.balance, { borderColor: STAR_COLOR, borderWidth: 1 }]}>
+              <Txt size={12} weight="semibold" color={colors.muted}>
+                Stars to cash out
+              </Txt>
+              <View style={styles.row}>
+                <Star size={28} />
+                <Txt size={34} weight="display">
+                  {w.stars.toLocaleString()}
+                </Txt>
+              </View>
+              <Txt size={13} color={colors.muted}>
+                ≈ ₦{Math.round(w.stars * w.starValue).toLocaleString()} · {w.starsTotal.toLocaleString()} Stars earned all time
+              </Txt>
+              <Button label="Cash out" size="md" style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={() => setCashout(true)} />
+            </View>
+
+            <SectionHeader title="What you’ve earned" />
+            <View style={styles.periods}>
+              {periods.map((p) => (
+                <View key={p.key} style={styles.period}>
+                  <Txt size={12} color={colors.muted}>
+                    {p.label}
+                  </Txt>
+                  <View style={[styles.row, { gap: 5 }]}>
+                    <Star size={16} />
+                    <Txt size={18} weight="display">
+                      {w.earnings[p.key].toLocaleString()}
+                    </Txt>
+                  </View>
+                </View>
+              ))}
+            </View>
+            <Txt size={12} color={colors.muted} style={{ paddingHorizontal: gutter, marginTop: 8 }}>
+              {w.earnings.gifters} {w.earnings.gifters === 1 ? 'person' : 'people'} sent you gifts in the last 30 days.
+            </Txt>
+
+            <SectionHeader title="Where it came from · 30 days" />
+            <View style={{ paddingHorizontal: gutter, gap: 12 }}>
+              {w.earnings.sources.map((s) => (
+                <View key={s.key} style={{ gap: 6 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                    <Txt weight="semibold">{s.label}</Txt>
+                    <Txt weight="bold">{s.stars.toLocaleString()}</Txt>
+                  </View>
+                  <View style={styles.track}>
+                    <View style={[styles.fill, { width: `${Math.max(2, (s.stars / maxSource) * 100)}%` }]} />
+                  </View>
+                </View>
+              ))}
+            </View>
+
+            {w.lives.length > 0 && (
+              <>
+                <SectionHeader title="Your recent lives" />
+                <View style={styles.list}>
+                  {w.lives.map((l, i) => (
+                    <View key={l.id} style={[styles.item, i < w.lives.length - 1 && styles.line]}>
+                      <View style={{ flex: 1 }}>
+                        <Txt weight="semibold" numberOfLines={1}>
+                          {l.title ?? 'Live'}
+                        </Txt>
+                        <Txt size={12} color={colors.muted}>
+                          {new Date(l.startedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} · {dur(l.seconds)} · {l.peakViewers} viewers
+                        </Txt>
+                      </View>
+                      <Star size={15} />
+                      <Txt weight="bold">{l.stars.toLocaleString()}</Txt>
+                    </View>
+                  ))}
+                </View>
+              </>
+            )}
+
+            <SectionHeader title="Recent earnings" />
+            <History items={starsHistory} unit="stars" />
+          </>
+        )}
+      </ScrollView>
+
+      <Sheet open={cashout} onClose={() => setCashout(false)} title="Cash out">
+        <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+          <Icon name="bank" color={colors.muted} />
+          <Txt style={{ flex: 1, lineHeight: 20 }} color={colors.muted}>
+            Cashing out Stars to banks across Africa, mobile money and USDT opens soon. Your Stars are safe and keep adding up.
+          </Txt>
+        </View>
+        <Button label="Got it" size="lg" block onPress={() => setCashout(false)} />
+      </Sheet>
+    </SafeAreaView>
+  );
+}
+
+function History({ items, unit }: { items: Wallet['history']; unit: 'coins' | 'stars' }) {
+  const colors = useColors();
+  const styles = useStyles();
+  if (!items.length) {
+    return (
+      <Txt color={colors.muted} style={{ paddingHorizontal: gutter }}>
+        Nothing yet.
+      </Txt>
+    );
+  }
+  return (
+    <View style={styles.list}>
+      {items.map((t, i) => (
+        <View key={t.id} style={[styles.item, i < items.length - 1 && styles.line]}>
+          <View style={{ flex: 1 }}>
+            <Txt weight="semibold" numberOfLines={1}>
+              {t.label}
+            </Txt>
+            <Txt size={12} color={colors.muted}>
+              {t.time}
+            </Txt>
+          </View>
+          {unit === 'coins' ? <Coin size={15} /> : <Star size={15} />}
+          <Txt weight="bold" color={t.amount > 0 ? colors.success : colors.text}>
+            {t.amount > 0 ? '+' : ''}
+            {t.amount.toLocaleString()}
+          </Txt>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const useStyles = makeStyles((colors) => ({
+  screen: { flex: 1, backgroundColor: colors.bg },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  balance: { margin: gutter, padding: 18, gap: 6, borderRadius: radius.lg, backgroundColor: colors.surface },
+  packs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: gutter },
+  pack: { width: '31.5%', flexGrow: 1, padding: 12, gap: 4, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 2, borderColor: 'transparent' },
+  popular: { position: 'absolute', top: -8, right: 8, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: colors.yellow },
+  periods: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: gutter },
+  period: { width: '48%', flexGrow: 1, padding: 14, gap: 4, borderRadius: radius.md, backgroundColor: colors.surface },
+  track: { height: 8, borderRadius: 4, backgroundColor: colors.surface2, overflow: 'hidden' },
+  fill: { height: 8, borderRadius: 4, backgroundColor: STAR_COLOR },
+  list: { marginHorizontal: gutter, borderRadius: radius.md, backgroundColor: colors.surface, overflow: 'hidden' },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 12 },
+  line: { borderBottomWidth: 1, borderBottomColor: colors.line },
+}));

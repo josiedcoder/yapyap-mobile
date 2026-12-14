@@ -1,0 +1,191 @@
+import { useQuery } from '@tanstack/react-query';
+import Constants from 'expo-constants';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { ActivityIndicator, Alert, ScrollView, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { Icon, type IconName } from '@/components/icon';
+import { Button, Group, Header, ListRow, PersonAvatar, Sheet, Toggle, Txt } from '@/components/ui';
+import { api, errorMessage } from '@/lib/api';
+import { useSession } from '@/lib/session';
+import type { Person } from '@/lib/types';
+import { haptics, hapticsEnabled, setHapticsEnabled } from '@/lib/haptics';
+import { setSoundEnabled, soundEnabled } from '@/lib/sound';
+import { gutter } from '@/theme';
+import { makeStyles, themePreferences, useColors, useTheme, type ThemePreference } from '@/lib/theme';
+
+const appearanceIcons: Record<ThemePreference, IconName> = { system: 'phone', light: 'sun', dark: 'moon' };
+
+export default function SettingsScreen() {
+  const colors = useColors();
+  const styles = useStyles();
+  const { me, signedIn, signOut, requireAuth } = useSession();
+  const [blockedOpen, setBlockedOpen] = useState(false);
+  const blocked = useQuery({ queryKey: ['blocked'], enabled: blockedOpen, queryFn: () => api<{ people: Person[] }>('/me/blocked') });
+  const [hapticsOn, setHapticsOn] = useState(hapticsEnabled);
+  const [soundOn, setSoundOn] = useState(soundEnabled);
+  const { preference, setPreference } = useTheme();
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const appearance = themePreferences.find((t) => t.value === preference)!;
+
+  const logOut = () =>
+    Alert.alert('Log out?', undefined, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Log out',
+        style: 'destructive',
+        onPress: async () => {
+          haptics.warning();
+          await signOut();
+        },
+      },
+    ]);
+  const deleteAccount = () =>
+    Alert.alert(
+      'Delete your account?',
+      'Your profile, lives, messages, coins and Stars are deleted for good. This can’t be undone.',
+      [
+        { text: 'Keep my account', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await api('/me', { method: 'DELETE' });
+              await signOut();
+              Alert.alert('Account deleted', 'Sorry to see you go.');
+            } catch (e) {
+              Alert.alert('Delete account', errorMessage(e));
+            }
+          },
+        },
+      ],
+    );
+  const unblock = async (p: Person) => {
+    try {
+      await api(`/users/${p.id}/block`, { method: 'DELETE' });
+      void blocked.refetch();
+    } catch (e) {
+      Alert.alert('Unblock', errorMessage(e));
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.screen}>
+      <Header title="Settings" />
+      <ScrollView contentContainerStyle={styles.body}>
+        {signedIn && me ? (
+          <>
+            <Group title="Account">
+              <ListRow icon="user" label="Edit profile" onPress={() => router.push('/edit-profile')} />
+              <ListRow icon="mail" label="Email" note={me.email ?? 'Signed in with Apple'} />
+              <ListRow icon="crown" label="Premium" note="Coming soon" onPress={() => router.push('/premium')} last />
+            </Group>
+
+            <Group title="Money">
+              <ListRow icon="wallet" label="Coins" note={me.coins.toLocaleString()} onPress={() => router.push('/wallet')} />
+              <ListRow icon="sparkle" label="Stars and earnings" note={me.stars.toLocaleString()} onPress={() => router.push({ pathname: '/wallet', params: { tab: 'Earnings' } })} />
+              <ListRow icon="ticket" label="Tickets" onPress={() => router.push('/tickets')} last />
+            </Group>
+
+            <Group title="Privacy and safety">
+              <ListRow icon="gift" label="Gift to message me" note={me.giftToMessage ? `${me.giftToMessage} coins` : 'Off'} onPress={() => router.push('/edit-profile')} />
+              <ListRow icon="pin" label="My city" note={me.city ?? 'Not set'} onPress={() => router.push('/edit-profile')} />
+              <ListRow icon="block" label="Blocked people" onPress={() => setBlockedOpen(true)} last />
+            </Group>
+          </>
+        ) : (
+          <Group title="Account">
+            <ListRow icon="user" label="Sign up or log in" sub="Go live, send gifts, chat and earn Stars" onPress={() => requireAuth()} last />
+          </Group>
+        )}
+
+        <Group title="App">
+          <ListRow icon="bell" label="Notifications" onPress={() => router.push('/notification-settings')} />
+          <ListRow icon="moon" label="Appearance" note={appearance.label} onPress={() => setAppearanceOpen(true)} />
+          <ListRow icon="bolt" label="Haptic feedback" sub="Small taps when you press things" right={<Toggle
+                value={hapticsOn}
+                onChange={(v) => {
+                  setHapticsEnabled(v);
+                  setHapticsOn(v);
+                }}
+                label="Haptics"
+              />} />
+          <ListRow
+            icon="volume"
+            label="Game sounds"
+            sub="Hits, swings and the bell in games"
+            right={
+              <Toggle
+                value={soundOn}
+                onChange={(v) => {
+                  setSoundEnabled(v);
+                  setSoundOn(v);
+                }}
+                label="Game sounds"
+              />
+            }
+            last
+          />
+        </Group>
+
+        {signedIn && (
+          <Group>
+            <ListRow icon="logout" label="Log out" onPress={logOut} right={null} />
+            <ListRow icon="trash" label="Delete account" danger onPress={deleteAccount} right={null} last />
+          </Group>
+        )}
+
+        <View style={{ alignItems: 'center', paddingTop: 8 }}>
+          <Txt size={12} color={colors.muted}>
+            YapYap {Constants.expoConfig?.version ?? ''} · test build
+          </Txt>
+        </View>
+      </ScrollView>
+
+      <Sheet open={blockedOpen} onClose={() => setBlockedOpen(false)} title="Blocked people">
+        {blocked.isPending ? (
+          <ActivityIndicator color={colors.muted} />
+        ) : !blocked.data?.people.length ? (
+          <Txt color={colors.muted}>You haven’t blocked anyone.</Txt>
+        ) : (
+          blocked.data.people.map((p) => (
+            <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <PersonAvatar person={p} size={40} ring="transparent" />
+              <Txt weight="semibold" style={{ flex: 1 }} numberOfLines={1}>
+                {p.name}
+              </Txt>
+              <Button label="Unblock" variant="ghost" size="sm" onPress={() => void unblock(p)} />
+            </View>
+          ))
+        )}
+      </Sheet>
+
+      <Sheet open={appearanceOpen} onClose={() => setAppearanceOpen(false)} title="Appearance">
+        <Group style={{ marginTop: 8 }}>
+          {themePreferences.map((t, i) => (
+            <ListRow
+              key={t.value}
+              icon={appearanceIcons[t.value]}
+              label={t.label}
+              sub={t.note}
+              onPress={() => {
+                if (t.value !== preference) haptics.select();
+                setPreference(t.value);
+                setAppearanceOpen(false);
+              }}
+              right={t.value === preference ? <Icon name="check" color={colors.text} /> : null}
+              last={i === themePreferences.length - 1}
+            />
+          ))}
+        </Group>
+      </Sheet>
+    </SafeAreaView>
+  );
+}
+
+const useStyles = makeStyles((colors) => ({
+  screen: { flex: 1, backgroundColor: colors.bg },
+  body: { padding: gutter, gap: 22, paddingBottom: 40 },
+}));
