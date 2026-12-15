@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, Share, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import Animated, { FadeInLeft, FadeOutUp } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,8 +21,24 @@ import { AlwaysDark, makeStyles, useColors } from '@/lib/theme';
 import { BIG_GIFTS, clipOf, compact, giftEmoji, GIFTS, liveTitle, type Gift, type Gifter, type Live, type LiveDetail, type LiveMessage, type MediaGrant, type Person } from '@/lib/types';
 import { radius } from '@/theme';
 import { setViewing } from '@/lib/push';
+import { miniLive } from '@/lib/mini-live';
+import { usePictureInPicture } from '@/lib/pip';
 
 const FILL = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
+/** Pills and buttons: see-through over a full-screen video, near the surface colour on the dark background. */
+const GLASS = 'rgba(28,28,32,0.6)';
+
+/**
+ * Somewhere else in the app (a profile, the wallet): the live closes and keeps playing in the
+ * floating window over the new screen. (A screen pushed inside this full-screen modal would
+ * cover the floating window, so close it first.)
+ */
+function leaveLiveTo(href: Parameters<typeof router.push>[0]) {
+  // Opened from a link (a notification), there's nothing behind the live to go back to.
+  if (!router.canGoBack()) return router.replace(href);
+  router.back();
+  router.push(href);
+}
 
 
 type GiftEvent = { liveId: string; from: Person | null; to: { id: string; name: string }; gift: Gift; count: number; coins: number; liveStars: number };
@@ -68,6 +85,30 @@ function LiveRoomScreenBody() {
   const [giftTo, setGiftTo] = useState<string | undefined>(undefined);
   const { battle, mine } = usePk(id);
   const pkOn = !!battle && (battle.status === 'active' || battle.status === 'punishment');
+  // Android: the app shrinks into a small window when it's left during a live; show just the video then.
+  // Leaving keeps the live going in the floating window, unless it was closed (×) or ended.
+  const closing = useRef(false);
+  const close = useCallback(() => {
+    closing.current = true;
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  }, []);
+  const lastLive = useRef<Live | null>(null);
+  useEffect(() => {
+    if (d) lastLive.current = d.live;
+  }, [d]);
+  useEffect(() => {
+    if (ended) closing.current = true;
+  }, [ended]);
+  useEffect(() => {
+    miniLive.close();
+    return () => {
+      if (!closing.current && lastLive.current) miniLive.show(lastLive.current);
+    };
+  }, [id]);
+  // Closing the small window (rather than opening the app from it) stops watching, so the sound stops too.
+  const pip = usePictureInPicture(true, close);
+  const win = useWindowDimensions();
   const opponent = pkOn && battle ? battle[mine === 'a' ? 'b' : 'a'] : null;
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
@@ -197,7 +238,7 @@ function LiveRoomScreenBody() {
       if (e instanceof ApiError && e.code === 'not_enough_coins') {
         Alert.alert('Not enough coins', 'Top up your coins to send this gift.', [
           { text: 'Later', style: 'cancel' },
-          { text: 'Top up', onPress: () => (setGiftsOpen(false), router.push('/wallet')) },
+          { text: 'Top up', onPress: () => (setGiftsOpen(false), leaveLiveTo('/wallet')) },
         ]);
       } else Alert.alert('Gift', errorMessage(e));
     }
@@ -222,17 +263,41 @@ function LiveRoomScreenBody() {
   const isGroup = live.kind === 'group';
   const top = d.topGifters;
   const publish = myStage === 'on';
+  // A solo live fills the screen; PK battles and group lives keep their split layouts.
+  const full = !isGroup && !pkOn;
+
+  if (pip) {
+    return (
+      <LiveMedia grant={grant} publish={publish}>
+        <View style={[styles.screen, { justifyContent: 'center' }]}>
+          {pkOn && battle ? (
+            <PkStage battle={battle} mine={mine} height={win.height} own={<HostVideo live={live} style={StyleSheet.absoluteFill} iconSize={32} />} />
+          ) : (
+            <HostVideo live={live} style={StyleSheet.absoluteFill} iconSize={48} />
+          )}
+        </View>
+      </LiveMedia>
+    );
+  }
 
   return (
     <LiveMedia grant={grant} publish={publish}>
-      <SafeAreaView style={styles.screen}>
+      <View style={styles.screen}>
+      {full && (
+        <View style={StyleSheet.absoluteFill}>
+          <HostVideo live={live} style={StyleSheet.absoluteFill} iconSize={72} pip />
+          <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.55)', 'rgba(0,0,0,0)']} style={styles.shadeTop} />
+          <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.72)']} style={styles.shadeBottom} />
+        </View>
+      )}
+      <SafeAreaView style={{ flex: 1 }}>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
           <View style={styles.top}>
             <View style={styles.hostChip}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`${live.host.name}'s profile`}
-                onPress={() => router.push({ pathname: '/user/[id]', params: { id: live.host.id } })}
+                onPress={() => leaveLiveTo({ pathname: '/user/[id]', params: { id: live.host.id } })}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
                 <PersonAvatar person={live.host} size={34} ring="transparent" />
                 <View style={{ flexShrink: 1 }}>
@@ -261,7 +326,7 @@ function LiveRoomScreenBody() {
                   {viewers === null ? live.viewers : compact(viewers)}
                 </Txt>
               </View>
-              <Pressable accessibilityRole="button" accessibilityLabel="Leave live" onPress={() => router.back()} hitSlop={8} style={styles.close}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Leave live" onPress={close} hitSlop={8} style={styles.close}>
                 <Icon name="x" color={colors.muted} />
               </Pressable>
             </View>
@@ -277,11 +342,7 @@ function LiveRoomScreenBody() {
               battle={battle}
               mine={mine}
               height={300}
-              own={
-                <HostVideo live={live} style={StyleSheet.absoluteFill} iconSize={48}>
-                  {null}
-                </HostVideo>
-              }
+              own={<HostVideo live={live} style={StyleSheet.absoluteFill} iconSize={48} pip />}
               onTapSide={(_, host) => {
                 if (!requireAuth('send gifts')) return;
                 haptics.tap();
@@ -291,12 +352,10 @@ function LiveRoomScreenBody() {
             />
           ) : isGroup ? (
             <Seats live={live} stage={stage} meId={me?.id} myStage={myStage} onJoin={askStage} stars={stars} />
-          ) : (
-            <SoloStage live={live} stars={stars} />
-          )}
+          ) : null}
 
-          <View style={{ flex: 1 }}>
-            <ScrollView showsVerticalScrollIndicator={false} ref={scroll} style={{ flex: 1 }} contentContainerStyle={styles.chat} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
+          <View style={[{ flex: 1 }, full && { justifyContent: 'flex-end' }]}>
+            <ScrollView showsVerticalScrollIndicator={false} ref={scroll} style={full ? styles.chatOnVideo : { flex: 1 }} contentContainerStyle={styles.chat} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
               {chat.map((m) => (
                 <Message key={m.id} m={m} />
               ))}
@@ -376,6 +435,7 @@ function LiveRoomScreenBody() {
         <RankSheet open={rankOpen} onClose={() => setRankOpen(false)} gifters={top} stars={stars} />
         <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} live={live} requireAuth={requireAuth} />
       </SafeAreaView>
+      </View>
     </LiveMedia>
   );
 }
@@ -505,7 +565,7 @@ function GiftSheet({
         <Txt size={11} color={colors.muted} style={{ textAlign: 'center' }}>
           They earn Gold for every coin you send.
         </Txt>
-        <Button label="Top up coins" variant="ghost" block onPress={() => (onClose(), router.push('/wallet'))} />
+        <Button label="Top up coins" variant="ghost" block onPress={() => (onClose(), leaveLiveTo('/wallet'))} />
       </SafeAreaView>
     </Modal>
   );
@@ -527,7 +587,7 @@ function RankSheet({ open, onClose, gifters, stars }: { open: boolean; onClose: 
         <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 360 }}>
           {gifters.length === 0 && <Txt color={colors.muted}>No gifts yet. Be the first.</Txt>}
           {gifters.map((g, i) => (
-            <Pressable key={g.person.id} onPress={() => (onClose(), router.push({ pathname: '/user/[id]', params: { id: g.person.id } }))} style={styles.rankRow}>
+            <Pressable key={g.person.id} onPress={() => (onClose(), leaveLiveTo({ pathname: '/user/[id]', params: { id: g.person.id } }))} style={styles.rankRow}>
               <Txt size={15} weight="displayHeavy" color={i < 3 ? colors.yellow : colors.muted} style={{ width: 22 }}>
                 {i + 1}
               </Txt>
@@ -601,11 +661,11 @@ function RoundButton({ icon, label, primary, active, onPress }: { icon: IconName
 const SEAT_H = 118;
 
 /** The host's face: their camera, or the sample clip/photo. */
-function HostVideo({ live, style, iconSize, children }: { live: Live; style: object; iconSize: number; children: React.ReactNode }) {
-  const fallback = <Media source={live.video ? undefined : (live.host.photo ?? live.image)} clip={clipOf(live.video, live.poster)} style={StyleSheet.absoluteFill} iconSize={iconSize} />;
+function HostVideo({ live, style, iconSize, pip, children }: { live: Live; style: object; iconSize: number; pip?: boolean; children?: React.ReactNode }) {
+  const fallback = <Media source={live.video ? undefined : (live.host.photo ?? live.image)} clip={clipOf(live.video, live.poster)} pip={pip} style={StyleSheet.absoluteFill} iconSize={iconSize} />;
   return (
     <View style={[{ overflow: 'hidden', backgroundColor: '#111' }, style]}>
-      <ParticipantVideo identity={live.host.id} fallback={fallback} />
+      <ParticipantVideo identity={live.host.id} fallback={fallback} pip={pip} />
       {children}
     </View>
   );
@@ -659,18 +719,6 @@ function Seats({ live, stage, meId, myStage, onJoin, stars }: { live: Live; stag
           </Pressable>
         )}
       </View>
-    </View>
-  );
-}
-
-function SoloStage({ live, stars }: { live: Live; stars: number }) {
-  const styles = useStyles();
-  return (
-    <View style={styles.seats}>
-      <HostVideo live={live} style={{ height: 400, borderRadius: 10 }} iconSize={72}>
-        <SeatLabel name={live.host.name} mic />
-        <StarTally amount={compact(stars)} />
-      </HostVideo>
     </View>
   );
 }
@@ -731,9 +779,9 @@ function Message({ m }: { m: LiveMessage }) {
 const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: '#050506' },
   top: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingTop: 6, paddingBottom: 10 },
-  hostChip: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 4, borderRadius: radius.pill, backgroundColor: colors.surface, flexShrink: 1 },
+  hostChip: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 4, borderRadius: radius.pill, backgroundColor: GLASS, flexShrink: 1 },
   viewers: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6 },
-  countPill: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 28, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: colors.surface },
+  countPill: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 28, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: GLASS },
   close: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   meta: { flexDirection: 'row', gap: 6, paddingHorizontal: 12, paddingBottom: 10 },
   seats: { paddingHorizontal: 4, gap: 4 },
@@ -749,8 +797,11 @@ const useStyles = makeStyles((colors) => ({
   banners: { position: 'absolute', left: 8, top: 8, gap: 6 },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 4, paddingRight: 12, height: 42, borderRadius: 21, backgroundColor: 'rgba(255,159,28,0.92)', maxWidth: 300 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 8 },
-  say: { outlineWidth: 0, flex: 1, minWidth: 0, height: 44, borderRadius: radius.pill, backgroundColor: colors.surface, color: colors.text, paddingHorizontal: 16, fontSize: 14 },
-  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  say: { outlineWidth: 0, flex: 1, minWidth: 0, height: 44, borderRadius: radius.pill, backgroundColor: GLASS, color: colors.text, paddingHorizontal: 16, fontSize: 14 },
+  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: GLASS, alignItems: 'center', justifyContent: 'center' },
+  shadeTop: { position: 'absolute', top: 0, left: 0, right: 0, height: 200 },
+  shadeBottom: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 380 },
+  chatOnVideo: { flexGrow: 0, maxHeight: 260 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
   sheet: { backgroundColor: colors.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16, gap: 14 },
   sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },

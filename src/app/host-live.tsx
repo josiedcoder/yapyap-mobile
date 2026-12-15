@@ -13,6 +13,7 @@ import { PK_BLUE, PkStage, usePk } from '@/components/pk';
 import { Button, Coin, LiveBadge, Media, PersonAvatar, Sheet, Star, STAR_COLOR, Txt } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
+import { miniLive } from '@/lib/mini-live';
 import { joinLive, useSocketEvent } from '@/lib/realtime';
 import { useSession } from '@/lib/session';
 import { AlwaysDark, makeStyles, useColors } from '@/lib/theme';
@@ -29,6 +30,8 @@ type GiftEvent = { liveId: string; from: Person | null; to: { id: string; name: 
 
 /** What the host sees while live: their camera, the chat, gifts and Stars coming in, and stage requests. */
 export default function HostLiveScreen() {
+  // Going live: stop any live still playing in the floating window (camera, mic and sound).
+  useEffect(() => miniLive.close(), []);
   return (
     <AlwaysDark>
       <HostLiveScreenBody />

@@ -1,5 +1,19 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const { withAndroidManifest, AndroidConfig } = require('expo/config-plugins');
+
+/**
+ * Picture in picture resizes the window; without smallestScreenSize in configChanges Android
+ * recreates the activity, which restarts the app. (expo-video's plugin sets supportsPictureInPicture.)
+ */
+const withPipConfigChanges = (config) =>
+  withAndroidManifest(config, (c) => {
+    const activity = AndroidConfig.Manifest.getMainActivityOrThrow(c.modResults);
+    const changes = new Set((activity.$['android:configChanges'] ?? '').split('|').filter(Boolean));
+    for (const k of ['screenSize', 'smallestScreenSize', 'screenLayout', 'orientation']) changes.add(k);
+    activity.$['android:configChanges'] = [...changes].join('|');
+    return c;
+  });
 
 /**
  * app.json plus what depends on the build: the iPhone push entitlement, and Firebase for
@@ -22,5 +36,6 @@ module.exports = ({ config: expo }) => {
       ...expo.android,
       ...(firebase && { googleServicesFile: firebase }),
     },
+    plugins: [...(expo.plugins ?? []), withPipConfigChanges],
   };
 };

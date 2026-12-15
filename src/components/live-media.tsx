@@ -10,7 +10,7 @@ export function LiveMedia({ children }: { grant: MediaGrant | null; publish: boo
   return <>{children}</>;
 }
 
-export function ParticipantVideo({ fallback }: { identity: string; fallback: ReactNode; style?: ViewStyle; mirror?: boolean }) {
+export function ParticipantVideo({ fallback }: { identity: string; fallback: ReactNode; style?: ViewStyle; mirror?: boolean; pip?: boolean }) {
   return <>{fallback}</>;
 }
 

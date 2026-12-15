@@ -2,7 +2,7 @@ import { AudioSession, isTrackReference, LiveKitRoom, RoomContext, useLocalParti
 import { mediaDevices, RTCView } from '@livekit/react-native-webrtc';
 import { Track } from 'livekit-client';
 import { useContext, useEffect, useState, type ReactNode } from 'react';
-import type { ViewStyle } from 'react-native';
+import { Platform, type ViewStyle } from 'react-native';
 import type { MediaGrant } from '@/lib/types';
 
 // The media side of a live: one LiveKit room. Hosts and guests on stage publish their
@@ -55,18 +55,30 @@ const AndroidAudioPresets = {
   media: { manageAudioFocus: true, audioMode: 'normal', audioFocusMode: 'gain', audioStreamType: 'music', audioAttributesUsageType: 'media', audioAttributesContentType: 'unknown' },
 } as const;
 
+type VideoProps = {
+  identity: string;
+  fallback: ReactNode;
+  style?: ViewStyle;
+  mirror?: boolean;
+  /** The live being watched: iOS keeps it playing in picture in picture when the app goes to the background. */
+  pip?: boolean;
+};
+
 /** Someone's camera, or the fallback (their photo) until it arrives. */
-export function ParticipantVideo({ identity, fallback, style, mirror }: { identity: string; fallback: ReactNode; style?: ViewStyle; mirror?: boolean }) {
+export function ParticipantVideo(props: VideoProps) {
   const room = useContext(RoomContext);
-  if (!room) return <>{fallback}</>;
-  return <InRoomVideo identity={identity} fallback={fallback} style={style} mirror={mirror} />;
+  if (!room) return <>{props.fallback}</>;
+  return <InRoomVideo {...props} />;
 }
 
-function InRoomVideo({ identity, fallback, style, mirror }: { identity: string; fallback: ReactNode; style?: ViewStyle; mirror?: boolean }) {
+const PIP = { enabled: true, startAutomatically: true, preferredSize: { width: 9, height: 16 } };
+
+function InRoomVideo({ identity, fallback, style, mirror, pip }: VideoProps) {
   const tracks = useTracks([Track.Source.Camera], { onlySubscribed: false });
   const ref = tracks.find((t) => t.participant.identity === identity);
   if (!ref || !isTrackReference(ref) || ref.publication.isMuted || !ref.publication.track) return <>{fallback}</>;
-  return <VideoTrack trackRef={ref} style={style ?? FILL} objectFit="cover" mirror={mirror} />;
+  // Android shrinks the whole app instead (see usePictureInPicture).
+  return <VideoTrack trackRef={ref} style={style ?? FILL} objectFit="cover" mirror={mirror} iosPIP={pip && Platform.OS === 'ios' ? { ...PIP, fallbackView: fallback } : undefined} />;
 }
 
 /** The host's or a guest's own controls: mic, camera, flip. */

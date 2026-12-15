@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
 import {
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -25,6 +26,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { Icon, type IconName } from '@/components/icon';
 import { haptics, type HapticKind } from '@/lib/haptics';
 import { makeStyles, useColors } from '@/lib/theme';
+import { YapPip } from '@/lib/pip';
 import type { Img, Person } from '@/lib/types';
 import { fonts, gutter, radius, type Palette } from '@/theme';
 
@@ -56,12 +58,14 @@ type MediaProps = {
   style?: StyleProp<ViewStyle>;
   /** Dark shading at the top and bottom so white text on the photo stays readable. */
   scrim?: boolean;
+  /** The live being watched: keeps playing in picture in picture when the app goes to the background. */
+  pip?: boolean;
   iconSize?: number;
   children?: ReactNode;
 };
 
 /** A photo, a looping video, or a grey slot with a person icon when there's neither. */
-export function Media({ source, clip, style, scrim, iconSize = 40, children }: MediaProps) {
+export function Media({ source, clip, style, scrim, pip, iconSize = 40, children }: MediaProps) {
   const styles = useStyles();
   const colors = useColors();
   const image = source ?? clip?.poster;
@@ -70,7 +74,7 @@ export function Media({ source, clip, style, scrim, iconSize = 40, children }: M
       {image || clip ? (
         <>
           {image && <Image source={image} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />}
-          {clip && <LoopingVideo video={clip.video} />}
+          {clip && <LoopingVideo video={clip.video} pip={pip} />}
         </>
       ) : (
         <View style={[StyleSheet.absoluteFill, styles.center]}>
@@ -90,16 +94,27 @@ export function Media({ source, clip, style, scrim, iconSize = 40, children }: M
   );
 }
 
-function LoopingVideo({ video }: { video: number | string }) {
+function LoopingVideo({ video, pip }: { video: number | string; pip?: boolean }) {
   const player = useVideoPlayer(video, (p) => {
     p.loop = true;
     p.muted = true;
+    // iOS only starts picture in picture with an active playback audio session, which a muted
+    // player doesn't get unless it asks for the session to itself.
+    if (pip) p.audioMixingMode = 'doNotMix';
     p.play();
   });
   // On web the player can only start once the <video> element has mounted.
   useEffect(() => {
     player.play();
   }, [player]);
+  // Android pauses videos as the app leaves, picture in picture included: start it again there.
+  useEffect(() => {
+    if (!pip || !YapPip) return;
+    const sub = YapPip.addListener('onChange', (e) => {
+      if (e.active) setTimeout(() => player.play(), 300);
+    });
+    return () => sub.remove();
+  }, [pip, player]);
   return (
     <VideoView
       player={player}
@@ -108,6 +123,8 @@ function LoopingVideo({ video }: { video: number | string }) {
       contentFit="cover"
       nativeControls={false}
       pointerEvents="none"
+      allowsPictureInPicture={!!pip && Platform.OS === 'ios'}
+      startsPictureInPictureAutomatically={!!pip && Platform.OS === 'ios'}
     />
   );
 }

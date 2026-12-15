@@ -18,6 +18,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { MiniLive } from '@/components/mini-live';
 import { PushManager } from '@/components/push-manager';
 import { useAppUpdate, useRecheckOnForeground } from '@/lib/app-version';
 import { queryClient, SessionProvider, useSession } from '@/lib/session';
@@ -119,6 +120,7 @@ function Root() {
         <Stack.Screen name="notification-settings" />
       </Stack>
       <Gate />
+      <MiniLive />
     </ThemeProvider>
     </SafeAreaProvider>
   );

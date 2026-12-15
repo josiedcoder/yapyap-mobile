@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import { CameraPreview } from '@/components/live-media';
 import { api, errorMessage } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { haptics } from '@/lib/haptics';
+import { miniLive } from '@/lib/mini-live';
 import { gutter, radius } from '@/theme';
 import { AlwaysDark, makeStyles, useColors } from '@/lib/theme';
 
@@ -24,6 +25,8 @@ type Category = (typeof categories)[number];
 
 /** Sits on video and photos, so it stays dark in light mode too. */
 export default function GoLiveScreen() {
+  // Going live: stop any live still playing in the floating window (camera, mic and sound).
+  useEffect(() => miniLive.close(), []);
   return (
     <AlwaysDark>
       <GoLiveScreenBody />
