@@ -115,7 +115,7 @@ export default function UserScreen() {
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
-        <ProfilePhotos photos={p.gallery ?? (p.photos ?? [person.photo ?? person.avatar]).filter((u): u is string => !!u).map((url) => ({ url }))} height={420 + insets.top} topInset={insets.top}>
+        <ProfilePhotos photos={p.gallery ?? (p.photos ?? [person.photo ?? person.avatar]).filter((u): u is string => !!u).map((url) => ({ url }))} height={420 + insets.top}>
           <View style={styles.photoFoot}>
             {p.liveId && (
               <Pressable
@@ -342,7 +342,7 @@ const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   topBar: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between' },
   round: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
-  photoFoot: { position: 'absolute', left: gutter, right: gutter, bottom: 16, gap: 4 },
+  photoFoot: { paddingHorizontal: gutter, gap: 4 },
   livePill: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', maxWidth: '100%', height: 34, paddingLeft: 6, paddingRight: 12, marginBottom: 10, borderRadius: radius.pill, backgroundColor: 'rgba(0,0,0,0.55)' },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   body: { paddingHorizontal: gutter, paddingTop: 14, gap: 10 },

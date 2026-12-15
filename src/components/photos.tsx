@@ -40,7 +40,7 @@ function SlideVideo({ uri, active, muted, fit }: { uri: string; active: boolean;
  * Videos play muted here and with sound in the big view. Children (name, badges…) sit over
  * the bottom of every slide.
  */
-export function ProfilePhotos({ photos, height, topInset = 0, children }: { photos: Slide[]; height: number; topInset?: number; children?: ReactNode }) {
+export function ProfilePhotos({ photos, height, children }: { photos: Slide[]; height: number; children?: ReactNode }) {
   const colors = useColors();
   const { width } = useWindowDimensions();
   const [page, setPage] = useState(0);
@@ -89,35 +89,28 @@ export function ProfilePhotos({ photos, height, topInset = 0, children }: { phot
           </View>
         )}
         <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.35)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.82)']} locations={[0, 0.3, 0.5, 1]} style={StyleSheet.absoluteFill} />
-        {many && (
-          <View pointerEvents="none" style={[styles.bars, { top: topInset + 52 }]}>
-            {photos.map((_, i) => (
-              <View key={i} style={[styles.bar, { backgroundColor: i === page ? '#fff' : 'rgba(255,255,255,0.35)' }]} />
-            ))}
-          </View>
-        )}
-        <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+        {/* The name and badges, then small tiles of every slide, over the bottom of the photo. */}
+        <View pointerEvents="box-none" style={styles.foot}>
           {children}
+          {many && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.thumbs} style={{ flexGrow: 0 }}>
+              {photos.map((s, i) => (
+                <Pressable
+                  key={`${i}-${s.url}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Show ${s.video ? 'video' : 'photo'} ${i + 1}`}
+                  accessibilityState={{ selected: i === page }}
+                  onPress={() => jump(i)}
+                  style={[styles.thumb, { borderColor: i === page ? '#fff' : 'transparent', opacity: i === page ? 1 : 0.75 }]}>
+                  {s.video ? <Media clip={{ video: s.url }} style={styles.thumbInner} iconSize={12} /> : <Image source={s.url} style={styles.thumbInner} contentFit="cover" transition={120} />}
+                  {s.video && <VideoMark small />}
+                </Pressable>
+              ))}
+            </ScrollView>
+          )}
         </View>
         <PhotoViewer photos={photos} start={viewing} onClose={() => setViewing(null)} />
       </View>
-      {many && (
-        // Small tiles under the slideshow, so it's clear there's more to swipe through.
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.thumbs}>
-          {photos.map((s, i) => (
-            <Pressable
-              key={`${i}-${s.url}`}
-              accessibilityRole="button"
-              accessibilityLabel={`Show ${s.video ? 'video' : 'photo'} ${i + 1}`}
-              accessibilityState={{ selected: i === page }}
-              onPress={() => jump(i)}
-              style={[styles.thumb, { borderColor: i === page ? colors.yellow : 'transparent', opacity: i === page ? 1 : 0.7 }]}>
-              {s.video ? <Media clip={{ video: s.url }} style={styles.thumbInner} iconSize={14} /> : <Image source={s.url} style={styles.thumbInner} contentFit="cover" transition={120} />}
-              {s.video && <VideoMark small />}
-            </Pressable>
-          ))}
-        </ScrollView>
-      )}
     </View>
   );
 }
@@ -197,14 +190,13 @@ export function VideoMark({ small }: { small?: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  bars: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', gap: 4 },
-  bar: { flex: 1, height: 3, borderRadius: 2 },
   viewer: { flex: 1, backgroundColor: '#000' },
   viewerTop: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   close: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
-  thumbs: { gap: 8, paddingHorizontal: 16, paddingTop: 12 },
-  thumb: { width: 52, height: 68, borderRadius: 10, borderWidth: 2, padding: 2 },
-  thumbInner: { flex: 1, width: '100%', borderRadius: 7, overflow: 'hidden', backgroundColor: '#222' },
+  foot: { position: 'absolute', left: 0, right: 0, bottom: 14, gap: 12 },
+  thumbs: { gap: 6, paddingHorizontal: 16 },
+  thumb: { width: 40, height: 52, borderRadius: 9, borderWidth: 2, padding: 1.5 },
+  thumbInner: { flex: 1, width: '100%', borderRadius: 6, overflow: 'hidden', backgroundColor: '#222' },
   markSmall: { left: 5, bottom: 5, width: 16, height: 16, borderRadius: 8 },
   mark: { position: 'absolute', left: 6, bottom: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
 });
