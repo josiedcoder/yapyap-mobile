@@ -67,9 +67,9 @@ export function Media({ source, clip, style, scrim, iconSize = 40, children }: M
   const image = source ?? clip?.poster;
   return (
     <View style={[styles.media, style]}>
-      {image ? (
+      {image || clip ? (
         <>
-          <Image source={image} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+          {image && <Image source={image} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />}
           {clip && <LoopingVideo video={clip.video} />}
         </>
       ) : (

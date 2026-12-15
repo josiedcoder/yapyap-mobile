@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState, type ReactNode } from 'react';
+import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
+import { useEffect, useState, type ReactNode } from 'react';
 import { FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,13 +9,38 @@ import { Icon } from '@/components/icon';
 import { Txt } from '@/components/ui';
 import { useColors } from '@/lib/theme';
 
+/** One slide of a profile: a photo or a short video. */
+export type Slide = { url: string; video?: boolean };
+
 const pageOf = (e: NativeSyntheticEvent<NativeScrollEvent>, width: number) => Math.round(e.nativeEvent.contentOffset.x / Math.max(width, 1));
 
+// The player is a native object; its sound is switched on it directly.
+function setPlayerMuted(player: VideoPlayer, muted: boolean) {
+  player.muted = muted;
+}
+
+/** A looping video that plays only while it's the slide on screen. */
+function SlideVideo({ uri, active, muted, fit }: { uri: string; active: boolean; muted: boolean; fit: 'cover' | 'contain' }) {
+  const player = useVideoPlayer(uri, (p) => {
+    p.loop = true;
+    p.muted = muted;
+  });
+  useEffect(() => {
+    setPlayerMuted(player, muted);
+  }, [muted, player]);
+  useEffect(() => {
+    if (active) player.play();
+    else player.pause();
+  }, [active, player]);
+  return <VideoView player={player} style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} contentFit={fit} nativeControls={false} pointerEvents="none" />;
+}
+
 /**
- * The photos at the top of a profile: swipe through them, tap one to see it big.
- * Children (name, badges…) sit over the bottom of every photo.
+ * The photos and videos at the top of a profile: swipe through them, tap one to see it big.
+ * Videos play muted here and with sound in the big view. Children (name, badges…) sit over
+ * the bottom of every slide.
  */
-export function ProfilePhotos({ photos, height, topInset = 0, children }: { photos: string[]; height: number; topInset?: number; children?: ReactNode }) {
+export function ProfilePhotos({ photos, height, topInset = 0, children }: { photos: Slide[]; height: number; topInset?: number; children?: ReactNode }) {
   const colors = useColors();
   const { width } = useWindowDimensions();
   const [page, setPage] = useState(0);
@@ -26,7 +52,7 @@ export function ProfilePhotos({ photos, height, topInset = 0, children }: { phot
       {photos.length ? (
         <FlatList
           data={photos}
-          keyExtractor={(uri, i) => `${i}-${uri}`}
+          keyExtractor={(s, i) => `${i}-${s.url}`}
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
@@ -34,8 +60,17 @@ export function ProfilePhotos({ photos, height, topInset = 0, children }: { phot
           onScroll={Platform.OS === 'web' ? (e) => setPage(pageOf(e, width)) : undefined}
           scrollEventThrottle={64}
           renderItem={({ item, index }) => (
-            <Pressable accessibilityRole="imagebutton" accessibilityLabel={`Photo ${index + 1} of ${photos.length}. Open it bigger.`} onPress={() => setViewing(index)}>
-              <Image source={item} style={{ width, height }} contentFit="cover" transition={150} />
+            <Pressable
+              accessibilityRole="imagebutton"
+              accessibilityLabel={`${item.video ? 'Video' : 'Photo'} ${index + 1} of ${photos.length}. Open it bigger.`}
+              onPress={() => setViewing(index)}
+              style={{ width, height, backgroundColor: '#000' }}>
+              {item.video ? (
+                // Paused while the big view is open, so only one plays.
+                <SlideVideo uri={item.url} active={index === page && viewing === null} muted fit="cover" />
+              ) : (
+                <Image source={item.url} style={{ width, height }} contentFit="cover" transition={150} />
+              )}
             </Pressable>
           )}
         />
@@ -65,12 +100,14 @@ export function ProfilePhotos({ photos, height, topInset = 0, children }: { phot
   );
 }
 
-/** Photos full screen, black behind, swipe between them, pinch to zoom on iPhone. */
-export function PhotoViewer({ photos, start, onClose }: { photos: string[]; start: number | null; onClose: () => void }) {
+/** Full screen on black: swipe between slides, pinch photos to zoom on iPhone, videos play with sound. */
+export function PhotoViewer({ photos, start, onClose }: { photos: Slide[]; start: number | null; onClose: () => void }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [page, setPage] = useState(0);
+  const [muted, setMuted] = useState(false);
   const open = start !== null;
+  const current = photos[page];
 
   return (
     <Modal visible={open} animationType="fade" transparent={false} onRequestClose={onClose} onShow={() => setPage(start ?? 0)} statusBarTranslucent supportedOrientations={['portrait']}>
@@ -78,7 +115,7 @@ export function PhotoViewer({ photos, start, onClose }: { photos: string[]; star
         {open && (
           <FlatList
             data={photos}
-            keyExtractor={(uri, i) => `${i}-${uri}`}
+            keyExtractor={(s, i) => `${i}-${s.url}`}
             horizontal
             pagingEnabled
             initialScrollIndex={start}
@@ -87,31 +124,53 @@ export function PhotoViewer({ photos, start, onClose }: { photos: string[]; star
             onMomentumScrollEnd={(e) => setPage(pageOf(e, width))}
             onScroll={Platform.OS === 'web' ? (e) => setPage(pageOf(e, width)) : undefined}
             scrollEventThrottle={64}
-            renderItem={({ item }) => (
-              <ScrollView
-                style={{ width, height }}
-                contentContainerStyle={{ width, height, alignItems: 'center', justifyContent: 'center' }}
-                maximumZoomScale={4}
-                minimumZoomScale={1}
-                bouncesZoom
-                centerContent
-                showsHorizontalScrollIndicator={false}
-                showsVerticalScrollIndicator={false}>
-                <Image source={item} style={{ width, height }} contentFit="contain" transition={120} />
-              </ScrollView>
-            )}
+            renderItem={({ item, index }) =>
+              item.video ? (
+                <View style={{ width, height }}>
+                  <SlideVideo uri={item.url} active={index === page} muted={muted} fit="contain" />
+                </View>
+              ) : (
+                <ScrollView
+                  style={{ width, height }}
+                  contentContainerStyle={{ width, height, alignItems: 'center', justifyContent: 'center' }}
+                  maximumZoomScale={4}
+                  minimumZoomScale={1}
+                  bouncesZoom
+                  centerContent
+                  showsHorizontalScrollIndicator={false}
+                  showsVerticalScrollIndicator={false}>
+                  <Image source={item.url} style={{ width, height }} contentFit="contain" transition={120} />
+                </ScrollView>
+              )
+            }
           />
         )}
         <View style={[styles.viewerTop, { top: insets.top + 8 }]}>
           <Txt size={14} weight="semibold" color="#fff">
             {photos.length > 1 ? `${page + 1} / ${photos.length}` : ''}
           </Txt>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={12} onPress={onClose} style={styles.close}>
-            <Icon name="x" size={20} color="#fff" strokeWidth={2.2} />
-          </Pressable>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            {current?.video && (
+              <Pressable accessibilityRole="button" accessibilityLabel={muted ? 'Turn sound on' : 'Mute'} hitSlop={12} onPress={() => setMuted((m) => !m)} style={styles.close}>
+                <Icon name="volume" size={20} color={muted ? 'rgba(255,255,255,0.5)' : '#fff'} strokeWidth={2.2} />
+              </Pressable>
+            )}
+            <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={12} onPress={onClose} style={styles.close}>
+              <Icon name="x" size={20} color="#fff" strokeWidth={2.2} />
+            </Pressable>
+          </View>
         </View>
       </View>
     </Modal>
+  );
+}
+
+/** A small play mark for video thumbnails. */
+export function VideoMark() {
+  return (
+    <View pointerEvents="none" style={styles.mark}>
+      <Icon name="play" size={12} color="#fff" strokeWidth={2.4} />
+    </View>
   );
 }
 
@@ -121,4 +180,5 @@ const styles = StyleSheet.create({
   viewer: { flex: 1, backgroundColor: '#000' },
   viewerTop: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   close: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
+  mark: { position: 'absolute', left: 6, bottom: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
 });

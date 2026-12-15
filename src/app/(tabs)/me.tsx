@@ -6,7 +6,7 @@ import { Pressable, RefreshControl, ScrollView, Share, StyleSheet, useWindowDime
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
-import { PhotoViewer } from '@/components/photos';
+import { PhotoViewer, VideoMark, type Slide } from '@/components/photos';
 import { Button, Coin, IconButton, Media, Star, STAR_COLOR, Txt, VerifiedTick } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -127,7 +127,7 @@ function MyProfile() {
           </View>
         </View>
 
-        <PhotoStrip photos={(me.photos ?? []).map((p) => p.url)} />
+        <PhotoStrip photos={(me.photos ?? []).map((p) => ({ url: p.url, video: p.video }))} />
 
         <View style={styles.stats}>
           <Stat value={p?.followers ?? me.followers ?? '0'} label="Followers" onPress={() => router.push('/connections')} />
@@ -275,16 +275,17 @@ function MenuRow({ icon, label, note, last, to }: { icon: IconName; label: strin
 }
 
 /** Your photos, as others swipe through them. Tap one to see it big, or add more. */
-function PhotoStrip({ photos }: { photos: string[] }) {
+function PhotoStrip({ photos }: { photos: Slide[] }) {
   const colors = useColors();
   const styles = useStyles();
   const [viewing, setViewing] = useState<number | null>(null);
   return (
     <>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
-        {photos.map((uri, i) => (
-          <Pressable key={`${i}-${uri}`} accessibilityRole="imagebutton" accessibilityLabel={`Your photo ${i + 1}. Open it bigger.`} onPress={() => setViewing(i)}>
-            <Image source={uri} style={styles.stripPhoto} contentFit="cover" transition={150} />
+        {photos.map((s, i) => (
+          <Pressable key={`${i}-${s.url}`} accessibilityRole="imagebutton" accessibilityLabel={`Your ${s.video ? 'video' : 'photo'} ${i + 1}. Open it bigger.`} onPress={() => setViewing(i)}>
+            {s.video ? <Media clip={{ video: s.url }} style={styles.stripPhoto} iconSize={20} /> : <Image source={s.url} style={styles.stripPhoto} contentFit="cover" transition={150} />}
+            {s.video && <VideoMark />}
           </Pressable>
         ))}
         {photos.length < 9 && (

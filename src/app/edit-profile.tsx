@@ -6,11 +6,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GenderPicker, PlaceFields, type Gender, type Place } from '@/components/discovery';
 import { Icon } from '@/components/icon';
-import { PhotoViewer } from '@/components/photos';
+import { PhotoViewer, VideoMark } from '@/components/photos';
 import { Button, Coin, Field, Header, ListRow, Media, Sheet, Txt } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
-import { pickAndUpload, pickManyAndUpload } from '@/lib/pick';
+import { MAX_CLIP_SECONDS, pickAndUpload, pickManyAndUpload } from '@/lib/pick';
 import { queryClient, useSession } from '@/lib/session';
 import { makeStyles, useColors } from '@/lib/theme';
 import type { Me } from '@/lib/types';
@@ -19,7 +19,8 @@ import { gutter, radius } from '@/theme';
 const GIFT_GATES = [null, 10, 20, 50, 100] as const;
 const MAX_PHOTOS = 9;
 
-type Picked = { key: string; uri: string };
+type Picked = { key: string; uri: string; video?: boolean };
+const MAX_VIDEOS = 3;
 
 export default function EditProfileScreen() {
   const colors = useColors();
@@ -40,7 +41,7 @@ export default function EditProfileScreen() {
   const [languages, setLanguages] = useState(me?.languages ?? '');
   const [gate, setGate] = useState<number | null>(me?.giftToMessage ?? null);
   const [avatar, setAvatar] = useState<Picked | null>(null);
-  const [gallery, setGallery] = useState<Picked[]>(() => (me?.photos ?? []).map((p) => ({ key: p.key, uri: p.url })));
+  const [gallery, setGallery] = useState<Picked[]>(() => (me?.photos ?? []).map((p) => ({ key: p.key, uri: p.url, video: p.video })));
   const [galleryChanged, setGalleryChanged] = useState(false);
   const [uploading, setUploading] = useState<'avatar' | 'photo' | null>(null);
   const [progress, setProgress] = useState('');
@@ -72,10 +73,13 @@ export default function EditProfileScreen() {
     if (room <= 0) return;
     setUploading('photo');
     try {
-      await pickManyAndUpload('photo', room, (photo, done, total) => {
-        setGallery((g) => [...g, photo].slice(0, MAX_PHOTOS));
-        setGalleryChanged(true);
-        setProgress(done < total ? `${done + 1}/${total}` : '');
+      await pickManyAndUpload(room, {
+        videos: MAX_VIDEOS - gallery.filter((g) => g.video).length,
+        onUploaded: (item, done, total) => {
+          setGallery((g) => [...g, item].slice(0, MAX_PHOTOS));
+          setGalleryChanged(true);
+          setProgress(done < total ? `${done + 1}/${total}` : '');
+        },
       });
     } catch (e) {
       Alert.alert('Photos', errorMessage(e));
@@ -85,6 +89,8 @@ export default function EditProfileScreen() {
     }
   };
 
+  // The first photo (not video) is the one on Discover.
+  const mainIndex = gallery.findIndex((g) => !g.video);
   const makeMain = (i: number) => changeGallery([gallery[i]!, ...gallery.filter((_, j) => j !== i)]);
   const remove = (i: number) => changeGallery(gallery.filter((_, j) => j !== i));
 
@@ -154,22 +160,27 @@ export default function EditProfileScreen() {
             </Txt>
           </View>
           <Txt size={12} color={colors.muted} style={{ lineHeight: 17 }}>
-            People swipe through these on your profile. The first one shows on Discover. Tap a photo to move or remove it.
+            People swipe through these on your profile. Add up to {MAX_VIDEOS} short videos ({MAX_CLIP_SECONDS} seconds each). Your main photo shows on Discover. Tap one to move or remove it.
           </Txt>
           <View style={styles.grid}>
             {gallery.map((g, i) => (
               <View key={g.key}>
-                <Pressable accessibilityRole="button" accessibilityLabel={`Photo ${i + 1}${i === 0 ? ', main photo' : ''}. Options.`} onPress={() => setChosen(i)}>
-                  <Media source={g.uri} style={[styles.tile, { width: tile, height: tile * 1.3 }]} iconSize={22} />
+                <Pressable accessibilityRole="button" accessibilityLabel={`${g.video ? 'Video' : 'Photo'} ${i + 1}${i === mainIndex ? ', main photo' : ''}. Options.`} onPress={() => setChosen(i)}>
+                  {g.video ? (
+                    <Media clip={{ video: g.uri }} style={[styles.tile, { width: tile, height: tile * 1.3 }]} iconSize={22} />
+                  ) : (
+                    <Media source={g.uri} style={[styles.tile, { width: tile, height: tile * 1.3 }]} iconSize={22} />
+                  )}
+                  {g.video && <VideoMark />}
                 </Pressable>
-                {i === 0 && (
+                {i === mainIndex && (
                   <View pointerEvents="none" style={styles.main}>
                     <Txt size={10} weight="bold" color={colors.bg}>
                       Main
                     </Txt>
                   </View>
                 )}
-                <Pressable accessibilityRole="button" accessibilityLabel={`Remove photo ${i + 1}`} hitSlop={8} onPress={() => remove(i)} style={styles.remove}>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${g.video ? 'video' : 'photo'} ${i + 1}`} hitSlop={8} onPress={() => remove(i)} style={styles.remove}>
                   <Icon name="x" size={13} color="#fff" strokeWidth={2.6} />
                 </Pressable>
               </View>
@@ -177,7 +188,7 @@ export default function EditProfileScreen() {
             {gallery.length < MAX_PHOTOS && (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Add photos"
+                accessibilityLabel="Add photos or videos"
                 disabled={!!uploading}
                 onPress={() => void addPhotos()}
                 style={[styles.tile, styles.add, { width: tile, height: tile * 1.3 }]}>
@@ -236,10 +247,10 @@ export default function EditProfileScreen() {
             }}
             right={null}
           />
-          {chosen !== 0 && (
+          {chosen !== null && chosen !== 0 && (
             <ListRow
               icon="star"
-              label="Make main photo"
+              label={gallery[chosen]?.video ? 'Show it first' : 'Make main photo'}
               onPress={() => {
                 if (chosen !== null) makeMain(chosen);
                 setChosen(null);
@@ -260,7 +271,7 @@ export default function EditProfileScreen() {
           />
         </View>
       </Sheet>
-      <PhotoViewer photos={gallery.map((g) => g.uri)} start={viewing} onClose={() => setViewing(null)} />
+      <PhotoViewer photos={gallery.map((g) => ({ url: g.uri, video: g.video }))} start={viewing} onClose={() => setViewing(null)} />
     </SafeAreaView>
   );
 }

@@ -38,7 +38,7 @@ export type Me = Person & {
   /** Null until they choose; Discover shows them the other one. */
   gender?: 'woman' | 'man' | null;
   /** Their gallery, with the keys the API needs to keep or reorder them. */
-  photos?: { key: string; url: string }[];
+  photos?: { key: string; url: string; video?: boolean }[];
   followingCount: number;
   hasPassword: boolean;
   joined: string;
@@ -171,8 +171,10 @@ export type Notice = {
 
 export type Profile = {
   person: Person;
-  /** The gallery, first photo first. */
+  /** The gallery's photos, first photo first. */
   photos?: string[];
+  /** The whole slideshow: photos and short videos, in order. */
+  gallery?: { url: string; video: boolean }[];
   events: YapEvent[];
   houses: House[];
   bio: string;

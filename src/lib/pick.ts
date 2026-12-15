@@ -38,32 +38,64 @@ export async function pickAndUpload(kind: Kind, opts: { camera?: boolean; video?
   return { key: await upload(kind, small.uri, 'image/jpeg'), uri: small.uri, video: false };
 }
 
+/** Profile videos are kept short. */
+export const MAX_CLIP_SECONDS = 15;
+
+type Picked = { key: string; uri: string; video: boolean };
+
 /**
- * Lets the person choose several photos at once (up to `limit`), shrinks and uploads
- * each one, handing each to `onUploaded` as it lands, so a later failure keeps the
- * earlier ones. Returns what uploaded, in the order chosen.
+ * Lets the person choose several photos (and, if `videos` is above 0, up to that many short
+ * videos) at once, shrinks photos and uploads each one, handing each to `onUploaded` as it
+ * lands, so a later failure keeps the earlier ones. Videos over 15 seconds are left out with
+ * a note. Returns what uploaded, in the order chosen.
  */
-export async function pickManyAndUpload(kind: Kind, limit: number, onUploaded?: (photo: { key: string; uri: string }, done: number, total: number) => void) {
+export async function pickManyAndUpload(limit: number, opts: { videos?: number; onUploaded?: (item: Picked, done: number, total: number) => void } = {}) {
   const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!perm.granted) {
     Alert.alert('Permission needed', 'Allow photo access in Settings to choose pictures.');
     return [];
   }
+  const videoRoom = opts.videos ?? 0;
   const result = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: ['images'],
+    mediaTypes: videoRoom > 0 ? ['images', 'videos'] : ['images'],
     allowsMultipleSelection: limit > 1,
     selectionLimit: limit,
     orderedSelection: true,
+    videoMaxDuration: MAX_CLIP_SECONDS,
     quality: 0.85,
   });
   if (result.canceled) return [];
-  const assets = result.assets.slice(0, limit);
-  const done: { key: string; uri: string }[] = [];
+  let videosLeft = videoRoom;
+  let tooLong = 0;
+  let tooMany = 0;
+  const assets = result.assets.slice(0, limit).filter((a) => {
+    if (a.type !== 'video') return true;
+    // Duration is in milliseconds; allow a little slack for rounding.
+    if ((a.duration ?? 0) > MAX_CLIP_SECONDS * 1000 + 500) return (tooLong++, false);
+    if (videosLeft <= 0) return (tooMany++, false);
+    videosLeft--;
+    return true;
+  });
+  if (tooLong || tooMany) {
+    Alert.alert(
+      tooLong ? 'Keep videos short' : 'That’s enough videos',
+      [tooLong && `Videos can be up to ${MAX_CLIP_SECONDS} seconds, so ${tooLong === 1 ? 'one was' : `${tooLong} were`} left out. Trim it in Photos and try again.`, tooMany && `You can have ${videoRoom === 0 ? 'no more' : `up to ${videoRoom} more`} videos.`]
+        .filter(Boolean)
+        .join(' '),
+    );
+  }
+  const done: Picked[] = [];
   for (const asset of assets) {
-    const small = await manipulateAsync(asset.uri, [{ resize: { width: Math.min(asset.width || 1080, 1440) } }], { compress: 0.82, format: SaveFormat.JPEG });
-    const photo = { key: await upload(kind, small.uri, 'image/jpeg'), uri: small.uri };
-    done.push(photo);
-    onUploaded?.(photo, done.length, assets.length);
+    let item: Picked;
+    if (asset.type === 'video') {
+      const type = asset.mimeType ?? (asset.uri.toLowerCase().endsWith('.mov') ? 'video/quicktime' : 'video/mp4');
+      item = { key: await upload('clip', asset.uri, type), uri: asset.uri, video: true };
+    } else {
+      const small = await manipulateAsync(asset.uri, [{ resize: { width: Math.min(asset.width || 1080, 1440) } }], { compress: 0.82, format: SaveFormat.JPEG });
+      item = { key: await upload('photo', small.uri, 'image/jpeg'), uri: small.uri, video: false };
+    }
+    done.push(item);
+    opts.onUploaded?.(item, done.length, assets.length);
   }
   return done;
 }
