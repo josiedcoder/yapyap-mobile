@@ -1,12 +1,12 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
-import { Txt } from '@/components/ui';
+import { Media, Txt } from '@/components/ui';
 import { useColors } from '@/lib/theme';
 
 /** One slide of a profile: a photo or a short video. */
@@ -45,57 +45,79 @@ export function ProfilePhotos({ photos, height, topInset = 0, children }: { phot
   const { width } = useWindowDimensions();
   const [page, setPage] = useState(0);
   const [viewing, setViewing] = useState<number | null>(null);
+  const list = useRef<FlatList<Slide>>(null);
   const many = photos.length > 1;
 
+  const jump = (i: number) => {
+    setPage(i);
+    list.current?.scrollToOffset({ offset: i * width, animated: true });
+  };
+
   return (
-    <View style={{ height, backgroundColor: colors.surface }}>
-      {photos.length ? (
-        <FlatList
-          data={photos}
-          keyExtractor={(s, i) => `${i}-${s.url}`}
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          onMomentumScrollEnd={(e) => setPage(pageOf(e, width))}
-          onScroll={Platform.OS === 'web' ? (e) => setPage(pageOf(e, width)) : undefined}
-          scrollEventThrottle={64}
-          renderItem={({ item, index }) => (
-            <Pressable
-              accessibilityRole="imagebutton"
-              accessibilityLabel={`${item.video ? 'Video' : 'Photo'} ${index + 1} of ${photos.length}. Open it bigger.`}
-              onPress={() => setViewing(index)}
-              style={{ width, height, backgroundColor: '#000' }}>
-              {item.video ? (
-                // Paused while the big view is open, so only one plays.
-                <SlideVideo uri={item.url} active={index === page && viewing === null} muted fit="cover" />
-              ) : (
-                <Image source={item.url} style={{ width, height }} contentFit="cover" transition={150} />
-              )}
-            </Pressable>
-          )}
-        />
-      ) : (
-        <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
-          <Icon name="user" size={80} color={colors.placeholderIcon} strokeWidth={1.2} />
+    <View>
+      <View style={{ height, backgroundColor: colors.surface }}>
+        {photos.length ? (
+          <FlatList
+            ref={list}
+            data={photos}
+            getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
+            keyExtractor={(s, i) => `${i}-${s.url}`}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={(e) => setPage(pageOf(e, width))}
+            onScroll={Platform.OS === 'web' ? (e) => setPage(pageOf(e, width)) : undefined}
+            scrollEventThrottle={64}
+            renderItem={({ item, index }) => (
+              <Pressable
+                accessibilityRole="imagebutton"
+                accessibilityLabel={`${item.video ? 'Video' : 'Photo'} ${index + 1} of ${photos.length}. Open it bigger.`}
+                onPress={() => setViewing(index)}
+                style={{ width, height, backgroundColor: '#000' }}>
+                {item.video ? (
+                  // Paused while the big view is open, so only one plays.
+                  <SlideVideo uri={item.url} active={index === page && viewing === null} muted fit="cover" />
+                ) : (
+                  <Image source={item.url} style={{ width, height }} contentFit="cover" transition={150} />
+                )}
+              </Pressable>
+            )}
+          />
+        ) : (
+          <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+            <Icon name="user" size={80} color={colors.placeholderIcon} strokeWidth={1.2} />
+          </View>
+        )}
+        <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.35)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.82)']} locations={[0, 0.3, 0.5, 1]} style={StyleSheet.absoluteFill} />
+        {many && (
+          <View pointerEvents="none" style={[styles.bars, { top: topInset + 52 }]}>
+            {photos.map((_, i) => (
+              <View key={i} style={[styles.bar, { backgroundColor: i === page ? '#fff' : 'rgba(255,255,255,0.35)' }]} />
+            ))}
+          </View>
+        )}
+        <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+          {children}
         </View>
-      )}
-      <LinearGradient
-        pointerEvents="none"
-        colors={['rgba(0,0,0,0.35)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.82)']}
-        locations={[0, 0.3, 0.5, 1]}
-        style={StyleSheet.absoluteFill}
-      />
-      {many && (
-        <View pointerEvents="none" style={[styles.bars, { top: topInset + 52 }]}>
-          {photos.map((_, i) => (
-            <View key={i} style={[styles.bar, { backgroundColor: i === page ? '#fff' : 'rgba(255,255,255,0.35)' }]} />
-          ))}
-        </View>
-      )}
-      <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-        {children}
+        <PhotoViewer photos={photos} start={viewing} onClose={() => setViewing(null)} />
       </View>
-      <PhotoViewer photos={photos} start={viewing} onClose={() => setViewing(null)} />
+      {many && (
+        // Small tiles under the slideshow, so it's clear there's more to swipe through.
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.thumbs}>
+          {photos.map((s, i) => (
+            <Pressable
+              key={`${i}-${s.url}`}
+              accessibilityRole="button"
+              accessibilityLabel={`Show ${s.video ? 'video' : 'photo'} ${i + 1}`}
+              accessibilityState={{ selected: i === page }}
+              onPress={() => jump(i)}
+              style={[styles.thumb, { borderColor: i === page ? colors.yellow : 'transparent', opacity: i === page ? 1 : 0.7 }]}>
+              {s.video ? <Media clip={{ video: s.url }} style={styles.thumbInner} iconSize={14} /> : <Image source={s.url} style={styles.thumbInner} contentFit="cover" transition={120} />}
+              {s.video && <VideoMark small />}
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
     </View>
   );
 }
@@ -166,10 +188,10 @@ export function PhotoViewer({ photos, start, onClose }: { photos: Slide[]; start
 }
 
 /** A small play mark for video thumbnails. */
-export function VideoMark() {
+export function VideoMark({ small }: { small?: boolean }) {
   return (
-    <View pointerEvents="none" style={styles.mark}>
-      <Icon name="play" size={12} color="#fff" strokeWidth={2.4} />
+    <View pointerEvents="none" style={[styles.mark, small && styles.markSmall]}>
+      <Icon name="play" size={small ? 9 : 12} color="#fff" strokeWidth={2.4} />
     </View>
   );
 }
@@ -180,5 +202,9 @@ const styles = StyleSheet.create({
   viewer: { flex: 1, backgroundColor: '#000' },
   viewerTop: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   close: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
+  thumbs: { gap: 8, paddingHorizontal: 16, paddingTop: 12 },
+  thumb: { width: 52, height: 68, borderRadius: 10, borderWidth: 2, padding: 2 },
+  thumbInner: { flex: 1, width: '100%', borderRadius: 7, overflow: 'hidden', backgroundColor: '#222' },
+  markSmall: { left: 5, bottom: 5, width: 16, height: 16, borderRadius: 8 },
   mark: { position: 'absolute', left: 6, bottom: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
 });
