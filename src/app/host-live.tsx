@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { GiftFX, type GiftShow } from '@/components/gift-fx';
 import { Icon, type IconName } from '@/components/icon';
 import { LiveMedia, ParticipantVideo, useLocalControls } from '@/components/live-media';
+import { PK_BLUE, PkStage, usePk } from '@/components/pk';
 import { Button, Coin, LiveBadge, Media, PersonAvatar, Sheet, Star, STAR_COLOR, Txt } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
@@ -78,6 +79,11 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
   const [draft, setDraft] = useState('');
   const [ending, setEnding] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [pkOpen, setPkOpen] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const { battle, mine, refetch: refetchPk } = usePk(id);
+  const pkOn = !!battle && (battle.status === 'active' || battle.status === 'punishment');
+  const invite = battle?.status === 'invited' ? battle : null;
   const seen = useRef(new Set<string>());
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
@@ -126,6 +132,39 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
     if (BIG_GIFTS.has(g.gift.id)) setShows((q) => [...q, { key, gift: g.gift, from: g.from, count: g.count }].slice(0, 12));
   });
 
+  useSocketEvent<{ liveId: string }>('pk:nomatch', (e) => {
+    if (e.liveId !== id) return;
+    setSearching(false);
+    Alert.alert('PK', 'Nobody is free for a PK right now. Try again in a bit.');
+  });
+  // A match found while searching ends the search.
+  if (searching && battle) setSearching(false);
+
+  const pkCall = async (path: string, body?: object, method: 'POST' | 'DELETE' = 'POST') => {
+    try {
+      haptics.press();
+      const r = await api<{ waiting?: boolean } | undefined>(path, { method, body });
+      void refetchPk();
+      return r;
+    } catch (e) {
+      Alert.alert('PK', errorMessage(e));
+      return undefined;
+    }
+  };
+  const randomMatch = async () => {
+    setPkOpen(false);
+    const r = await pkCall('/pk/random', { liveId: id });
+    if (r?.waiting) setSearching(true);
+  };
+  const inviteHost = async (liveId: string) => {
+    setPkOpen(false);
+    await pkCall('/pk/invite', { liveId: id, opponent: liveId });
+  };
+  const stopSearching = async () => {
+    setSearching(false);
+    await pkCall('/pk/random', { liveId: id }, 'DELETE');
+  };
+
   const send = async () => {
     const text = draft.trim();
     if (!text) return;
@@ -167,7 +206,7 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
 
   return (
     <View style={styles.screen}>
-      <View style={StyleSheet.absoluteFill}>{me && <ParticipantVideo identity={me.id} mirror={controls.front} fallback={fallback} />}</View>
+      {!pkOn && <View style={StyleSheet.absoluteFill}>{me && <ParticipantVideo identity={me.id} mirror={controls.front} fallback={fallback} />}</View>}
 
       <SafeAreaView style={{ flex: 1 }}>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
@@ -202,6 +241,71 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
               </Txt>
             </Pressable>
           </View>
+
+          {pkOn && battle && (
+            <View style={{ marginTop: 10 }}>
+              <PkStage
+                battle={battle}
+                mine={mine}
+                height={280}
+                own={me ? <ParticipantVideo identity={me.id} mirror={controls.front} fallback={<Media source={me.photo ?? me.avatar} style={StyleSheet.absoluteFill} iconSize={48} />} /> : null}
+              />
+              <View style={styles.pkActions}>
+                {battle.status === 'punishment' && <Button label="Rematch" size="sm" onPress={() => void pkCall(`/pk/${battle.id}/rematch`)} />}
+                <Button
+                  label={battle.status === 'punishment' ? 'Done' : 'Leave PK'}
+                  size="sm"
+                  variant="ghost"
+                  onPress={() =>
+                    battle.status === 'punishment'
+                      ? void pkCall(`/pk/${battle.id}/leave`)
+                      : Alert.alert('Leave the PK?', `${battle[mine === 'a' ? 'b' : 'a'].live.host.name} wins if you leave now.`, [
+                          { text: 'Stay', style: 'cancel' },
+                          { text: 'Leave', style: 'destructive', onPress: () => void pkCall(`/pk/${battle.id}/leave`) },
+                        ])
+                  }
+                />
+              </View>
+            </View>
+          )}
+
+          {invite && (
+            <View style={styles.requests}>
+              {mine === 'b' ? (
+                <View style={styles.request}>
+                  <PersonAvatar person={invite.a.live.host} size={32} ring={PK_BLUE} />
+                  <Txt weight="semibold" style={{ flex: 1 }}>
+                    {invite.a.live.host.name} wants a PK with you
+                  </Txt>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Decline the PK" onPress={() => void pkCall(`/pk/${invite.id}/decline`)} style={styles.small}>
+                    <Icon name="x" size={16} />
+                  </Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Accept the PK" onPress={() => void pkCall(`/pk/${invite.id}/accept`)} style={[styles.small, { backgroundColor: colors.text }]}>
+                    <Icon name="check" size={16} color={colors.bg} strokeWidth={2.6} />
+                  </Pressable>
+                </View>
+              ) : (
+                <View style={styles.request}>
+                  <ActivityIndicator color={colors.white} />
+                  <Txt weight="semibold" style={{ flex: 1 }}>
+                    Waiting for {invite.b.live.host.name} to accept…
+                  </Txt>
+                  <Button label="Cancel" size="sm" variant="ghost" onPress={() => void pkCall(`/pk/${invite.id}/decline`)} />
+                </View>
+              )}
+            </View>
+          )}
+          {searching && !battle && (
+            <View style={styles.requests}>
+              <View style={styles.request}>
+                <ActivityIndicator color={colors.white} />
+                <Txt weight="semibold" style={{ flex: 1 }}>
+                  Finding someone to battle…
+                </Txt>
+                <Button label="Cancel" size="sm" variant="ghost" onPress={() => void stopSearching()} />
+              </View>
+            </View>
+          )}
 
           <View style={styles.middle}>
             <View style={{ flex: 1 }}>
@@ -244,6 +348,7 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
               <Tool icon={controls.micOn ? 'mic' : 'mic-off'} label={controls.micOn ? 'Mute' : 'Unmute'} onPress={controls.toggleMic} on={!controls.micOn} />
               <Tool icon="flip" label="Flip" onPress={() => void controls.flip()} />
               <Tool icon="video" label={controls.camOn ? 'Camera' : 'Camera off'} onPress={controls.toggleCamera} on={!controls.camOn} />
+              {!battle && !searching && <Tool icon="swords" label="PK" onPress={() => setPkOpen(true)} />}
             </View>
           </View>
 
@@ -311,6 +416,8 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
 
       <GiftFX show={shows[0] ?? null} onDone={() => setShows((q) => q.slice(1))} />
 
+      <PkSheet open={pkOpen} onClose={() => setPkOpen(false)} onRandom={() => void randomMatch()} onInvite={(l) => void inviteHost(l)} />
+
       <Sheet open={ending} onClose={() => setEnding(false)} title="End your live?">
         <Txt color={colors.muted}>
           {viewers} {viewers === 1 ? 'person is' : 'people are'} watching, and you’ve earned {stars.toLocaleString()} Gold so far.
@@ -319,6 +426,42 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
         <Button label="Keep going" variant="ghost" size="lg" block onPress={() => setEnding(false)} />
       </Sheet>
     </View>
+  );
+}
+
+type PkCandidate = { id: string; title: string | null; host: Person; viewers: number; wins: number };
+
+/** Start a PK: a random match, or a host who's live right now. */
+function PkSheet({ open, onClose, onRandom, onInvite }: { open: boolean; onClose: () => void; onRandom: () => void; onInvite: (liveId: string) => void }) {
+  const colors = useColors();
+  const styles = useStyles();
+  const list = useQuery({ queryKey: ['pk-candidates'], queryFn: () => api<{ lives: PkCandidate[] }>('/pk/candidates'), enabled: open });
+  return (
+    <Sheet open={open} onClose={onClose} title="PK battle">
+      <Txt color={colors.muted}>Five minutes, side by side. Gifts in either live count for that host. The loser takes a one-minute punishment.</Txt>
+      <Button label="Random match" icon="swords" size="lg" block onPress={onRandom} />
+      <Txt size={12} weight="bold" color={colors.muted}>
+        OR INVITE SOMEONE WHO’S LIVE
+      </Txt>
+      <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 300 }} contentContainerStyle={{ gap: 10 }}>
+        {list.isPending && <ActivityIndicator color={colors.muted} />}
+        {list.data?.lives.length === 0 && <Txt color={colors.muted}>Nobody else is live right now.</Txt>}
+        {list.data?.lives.map((l) => (
+          <View key={l.id} style={styles.request}>
+            <PersonAvatar person={l.host} size={40} ring="transparent" />
+            <View style={{ flex: 1 }}>
+              <Txt weight="semibold" numberOfLines={1}>
+                {l.host.name}
+              </Txt>
+              <Txt size={12} color={colors.muted} numberOfLines={1}>
+                {[l.title, `${compact(l.viewers)} watching`, l.wins ? `${l.wins} PK wins` : null].filter(Boolean).join(' · ')}
+              </Txt>
+            </View>
+            <Button label="Invite" size="sm" variant="ghost" onPress={() => onInvite(l.id)} />
+          </View>
+        ))}
+      </ScrollView>
+    </Sheet>
   );
 }
 
@@ -439,5 +582,6 @@ const useStyles = makeStyles((colors) => ({
   earned: { flexDirection: 'row', alignItems: 'center', gap: 12, alignSelf: 'stretch', padding: 16, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: STAR_COLOR },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 4, paddingRight: 12, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,159,28,0.92)', alignSelf: 'flex-start', maxWidth: 260 },
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 12, alignSelf: 'stretch' },
+  pkActions: { flexDirection: 'row', justifyContent: 'center', gap: 8, paddingTop: 2 },
   stat: { width: '48%', flexGrow: 1, padding: 14, gap: 4, borderRadius: radius.md, backgroundColor: colors.surface },
 }));

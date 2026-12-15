@@ -62,6 +62,8 @@ export type Live = {
   isNew: boolean;
   following: boolean;
   demo: boolean;
+  /** In a PK battle right now. */
+  pk?: boolean;
   startedAt: string;
   status: 'live' | 'ended';
 };
@@ -175,6 +177,8 @@ export type Profile = {
   photos?: string[];
   /** The whole slideshow: photos and short videos, in order. */
   gallery?: { url: string; video: boolean }[];
+  /** PK battles won, and the current winning streak. */
+  pk?: { wins: number; streak: number };
   events: YapEvent[];
   houses: House[];
   bio: string;

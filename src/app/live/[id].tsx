@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { GiftFX, type GiftShow } from '@/components/gift-fx';
 import { Icon, type IconName } from '@/components/icon';
 import { LiveMedia, ParticipantVideo } from '@/components/live-media';
+import { PkStage, usePk } from '@/components/pk';
 import { AvatarStack, Button, Coin, CoinBalance, Media, PersonAvatar, Star, StarCount, Txt } from '@/components/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
@@ -63,6 +64,11 @@ function LiveRoomScreenBody() {
   // Big gifts play one at a time, full screen, in the order they arrive.
   const [shows, setShows] = useState<GiftShow[]>([]);
   const [loaded, setLoaded] = useState<LiveDetail | null>(null);
+  // In a PK the gift sheet opens on whichever host was tapped.
+  const [giftTo, setGiftTo] = useState<string | undefined>(undefined);
+  const { battle, mine } = usePk(id);
+  const pkOn = !!battle && (battle.status === 'active' || battle.status === 'punishment');
+  const opponent = pkOn && battle ? battle[mine === 'a' ? 'b' : 'a'] : null;
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   // Each fresh load of the room resets local state; the socket keeps it current after.
@@ -174,10 +180,18 @@ function LiveRoomScreenBody() {
   }
 
   const sendGift = async (gift: Gift, count: number, to: string) => {
+    // The PK opponent's gifts go to their own live, where they count for their side.
+    const toOpponent = opponent && to === opponent.live.host.id ? opponent : null;
     try {
-      await api(`/lives/${id}/gifts`, { method: 'POST', body: { giftId: gift.id, count, to } });
+      if (toOpponent) await api(`/lives/${toOpponent.live.id}/gifts`, { method: 'POST', body: { giftId: gift.id, count } });
+      else await api(`/lives/${id}/gifts`, { method: 'POST', body: { giftId: gift.id, count, to } });
       haptics.success();
       setGiftsOpen(false);
+      if (toOpponent) {
+        const key = `${Date.now()}-${Math.random()}`;
+        addMessage({ id: key, kind: 'system', text: `You sent ${count > 1 ? `${count} ` : 'a '}${gift.name}${count > 1 ? 's' : ''} to ${toOpponent.live.host.name}`, user: null });
+        if (BIG_GIFTS.has(gift.id)) setShows((q) => [...q, { key, gift, from: null, count }].slice(0, 12));
+      }
     } catch (e) {
       haptics.error();
       if (e instanceof ApiError && e.code === 'not_enough_coins') {
@@ -258,7 +272,24 @@ function LiveRoomScreenBody() {
             {top[0] && <MetaPill icon="trophy" label={`Top gifter: ${top[0].person.name}`} onPress={() => setRankOpen(true)} />}
           </View>
 
-          {isGroup ? (
+          {pkOn && battle ? (
+            <PkStage
+              battle={battle}
+              mine={mine}
+              height={300}
+              own={
+                <HostVideo live={live} style={StyleSheet.absoluteFill} iconSize={48}>
+                  {null}
+                </HostVideo>
+              }
+              onTapSide={(_, host) => {
+                if (!requireAuth('send gifts')) return;
+                haptics.tap();
+                setGiftTo(host.id);
+                setGiftsOpen(true);
+              }}
+            />
+          ) : isGroup ? (
             <Seats live={live} stage={stage} meId={me?.id} myStage={myStage} onJoin={askStage} stars={stars} />
           ) : (
             <SoloStage live={live} stars={stars} />
@@ -321,6 +352,7 @@ function LiveRoomScreenBody() {
               onPress={() => {
                 if (!requireAuth('send gifts')) return;
                 haptics.tap();
+                setGiftTo(undefined);
                 setGiftsOpen(true);
               }}
             />
@@ -336,6 +368,8 @@ function LiveRoomScreenBody() {
           coins={me?.coins ?? 0}
           host={live.host}
           stage={stage}
+          opponent={opponent?.live.host ?? null}
+          preset={giftTo}
           onClose={() => setGiftsOpen(false)}
           onSend={sendGift}
         />
@@ -369,6 +403,8 @@ function GiftSheet({
   coins,
   host,
   stage,
+  opponent,
+  preset,
   onClose,
   onSend,
 }: {
@@ -376,6 +412,10 @@ function GiftSheet({
   coins: number;
   host: Person;
   stage: Person[];
+  /** The other host in a PK battle. */
+  opponent?: Person | null;
+  /** Who's picked when the sheet opens. */
+  preset?: string;
   onClose: () => void;
   onSend: (gift: Gift, count: number, to: string) => void;
 }) {
@@ -385,7 +425,12 @@ function GiftSheet({
   const [count, setCount] = useState(1);
   const [to, setTo] = useState(host.id);
   const [busy, setBusy] = useState(false);
-  const recipients = [host, ...stage.filter((p) => p.id !== host.id)];
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setTo(preset ?? host.id);
+  }
+  const recipients = [host, ...stage.filter((p) => p.id !== host.id), ...(opponent ? [opponent] : [])];
   const total = chosen.coins * count;
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
@@ -403,7 +448,7 @@ function GiftSheet({
               <Pressable key={p.id} onPress={() => (haptics.select(), setTo(p.id))} style={[styles.recipient, to === p.id && { borderColor: colors.yellow }]}>
                 <PersonAvatar person={p} size={24} ring="transparent" />
                 <Txt size={12} weight="semibold">
-                  {p.id === host.id ? `${p.name} · Host` : p.name}
+                  {p.id === host.id ? `${p.name} · Host` : p.id === opponent?.id ? `${p.name} · PK` : p.name}
                 </Txt>
               </Pressable>
             ))}

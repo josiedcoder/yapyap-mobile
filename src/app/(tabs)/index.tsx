@@ -156,6 +156,13 @@ function TileTop({ live }: { live: Live }) {
     <>
       <View style={styles.topLeft}>
         <LiveBadge />
+        {live.pk && (
+          <View style={styles.pk}>
+            <Txt size={10} weight="displayHeavy" color="#fff" style={{ fontStyle: 'italic', letterSpacing: 0.4 }}>
+              PK
+            </Txt>
+          </View>
+        )}
         {live.starCount > 0 && (
           <View style={styles.stars}>
             <Star size={13} />
@@ -275,6 +282,7 @@ const useStyles = makeStyles((colors) => ({
   topLeft: { position: 'absolute', top: 10, left: 10, alignItems: 'flex-start', gap: 5 },
   topRight: { position: 'absolute', top: 10, right: 10 },
   stars: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 20, paddingHorizontal: 6, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.5)' },
+  pk: { height: 20, paddingHorizontal: 7, borderRadius: 6, justifyContent: 'center', backgroundColor: '#2F7BFF' },
   bottom: { position: 'absolute', left: TILE_PAD, right: TILE_PAD, bottom: TILE_PAD },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   empty: { width: '100%', paddingVertical: 60, alignItems: 'center' },

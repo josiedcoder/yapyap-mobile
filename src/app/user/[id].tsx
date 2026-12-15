@@ -144,6 +144,7 @@ export default function UserScreen() {
               </Txt>
               {!!person.level && <Tag>Lv {person.level}</Tag>}
               {p.followsYou && <Tag>Follows you</Tag>}
+              {!!p.pk?.wins && <Tag>{p.pk.streak > 1 ? `🔥 ${p.pk.streak} PK wins in a row` : `${p.pk.wins} PK win${p.pk.wins === 1 ? '' : 's'}`}</Tag>}
             </View>
           </View>
         </ProfilePhotos>

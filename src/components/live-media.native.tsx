@@ -17,21 +17,24 @@ export function LiveMedia({
   grant,
   publish,
   onDisconnected,
+  nested,
   children,
 }: {
   grant: MediaGrant | null;
   publish: boolean;
   onDisconnected?: () => void;
+  /** A second room inside a live (the PK opponent): the outer room owns the audio session. */
+  nested?: boolean;
   children: ReactNode;
 }) {
   useEffect(() => {
-    if (!grant) return;
+    if (!grant || nested) return;
     void AudioSession.configureAudio({
       android: { audioTypeOptions: publish ? AndroidAudioPresets.communication : AndroidAudioPresets.media },
       ios: { defaultOutput: 'speaker' },
     }).then(() => AudioSession.startAudioSession());
     return () => void AudioSession.stopAudioSession();
-  }, [grant, publish]);
+  }, [grant, publish, nested]);
   if (!grant) return <>{children}</>;
   return (
     <LiveKitRoom

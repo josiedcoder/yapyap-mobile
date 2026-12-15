@@ -6,7 +6,7 @@ import type { MediaGrant } from '@/lib/types';
 
 export const liveMediaSupported = false;
 
-export function LiveMedia({ children }: { grant: MediaGrant | null; publish: boolean; onDisconnected?: () => void; children: ReactNode }) {
+export function LiveMedia({ children }: { grant: MediaGrant | null; publish: boolean; onDisconnected?: () => void; nested?: boolean; children: ReactNode }) {
   return <>{children}</>;
 }
 
