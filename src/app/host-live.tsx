@@ -6,6 +6,7 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import Animated, { FadeInLeft, FadeOutUp } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { GiftFX, type GiftShow } from '@/components/gift-fx';
 import { Icon, type IconName } from '@/components/icon';
 import { LiveMedia, ParticipantVideo, useLocalControls } from '@/components/live-media';
 import { Button, Coin, LiveBadge, Media, PersonAvatar, Sheet, Star, STAR_COLOR, Txt } from '@/components/ui';
@@ -14,7 +15,7 @@ import { haptics } from '@/lib/haptics';
 import { joinLive, useSocketEvent } from '@/lib/realtime';
 import { useSession } from '@/lib/session';
 import { AlwaysDark, makeStyles, useColors } from '@/lib/theme';
-import { compact, giftEmoji, type Gift, type LiveDetail, type LiveMessage, type LiveSummary, type MediaGrant, type Person } from '@/lib/types';
+import { BIG_GIFTS, compact, giftEmoji, type Gift, type LiveDetail, type LiveMessage, type LiveSummary, type MediaGrant, type Person } from '@/lib/types';
 import { gutter, radius } from '@/theme';
 
 const clock = (s: number) => {
@@ -73,6 +74,7 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
   const [requests, setRequests] = useState<Person[]>([]);
   const [guests, setGuests] = useState<Person[]>([]);
   const [banners, setBanners] = useState<(GiftEvent & { key: string })[]>([]);
+  const [shows, setShows] = useState<GiftShow[]>([]);
   const [draft, setDraft] = useState('');
   const [ending, setEnding] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -116,8 +118,12 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
     setStars(g.liveStars);
     const key = `${Date.now()}-${Math.random()}`;
     add({ id: key, kind: 'gift', text: `sent ${g.count > 1 ? `${g.count} ` : 'a '}${g.gift.name}${g.count > 1 ? 's' : ''}`, user: g.from });
-    setBanners((b) => [...b.slice(-2), { ...g, key }]);
-    setTimeout(() => setBanners((b) => b.filter((x) => x.key !== key)), 3800);
+    // Big gifts get the full-screen show instead of the small bubble.
+    if (!BIG_GIFTS.has(g.gift.id)) {
+      setBanners((b) => [...b.slice(-2), { ...g, key }]);
+      setTimeout(() => setBanners((b) => b.filter((x) => x.key !== key)), 3800);
+    }
+    if (BIG_GIFTS.has(g.gift.id)) setShows((q) => [...q, { key, gift: g.gift, from: g.from, count: g.count }].slice(0, 12));
   });
 
   const send = async () => {
@@ -302,6 +308,8 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
+
+      <GiftFX show={shows[0] ?? null} onDone={() => setShows((q) => q.slice(1))} />
 
       <Sheet open={ending} onClose={() => setEnding(false)} title="End your live?">
         <Txt color={colors.muted}>

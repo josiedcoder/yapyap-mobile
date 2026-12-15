@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { HiddenNotice } from '@/components/discovery';
+import { defaultShow, GenderPrompt, HiddenNotice, type Show } from '@/components/discovery';
 import { Icon } from '@/components/icon';
 import { PlaceFilter, type PlaceQuery } from '@/components/place-filter';
 import { Button, DarkPill, Empty, IconButton, Media, PersonAvatar, ScreenTitle, Txt, VerifiedTick } from '@/components/ui';
@@ -32,12 +32,15 @@ export default function DiscoverScreen() {
   const follows = useFollows();
   const { me } = useSession();
   const [from, setFrom] = useState<PlaceQuery>({});
+  // Null follows the default (the other gender) until they pick in the filter.
+  const [picked, setPicked] = useState<Show | null>(null);
+  const show = picked ?? defaultShow(me?.gender);
   const [pulled, setPulled] = useState(false);
   const stories = useQuery({ queryKey: ['discover'], queryFn: () => api<{ stories: StoryRailItem[] }>('/discover') });
   const people = useInfiniteQuery({
     // Your town decides the order, so changing it starts the list again.
-    queryKey: ['discover-people', me?.id, me?.town, me?.city, from.country, from.city],
-    queryFn: ({ pageParam }) => api<Page>(`/discover/people?${new URLSearchParams({ offset: String(pageParam), ...(from.country && { country: from.country }), ...(from.city && { city: from.city }) })}`),
+    queryKey: ['discover-people', me?.id, me?.town, me?.city, from.country, from.city, show],
+    queryFn: ({ pageParam }) => api<Page>(`/discover/people?${new URLSearchParams({ offset: String(pageParam), show, ...(from.country && { country: from.country }), ...(from.city && { city: from.city }) })}`),
     initialPageParam: 0,
     getNextPageParam: (last) => last.next,
   });
@@ -69,8 +72,9 @@ export default function DiscoverScreen() {
         ListHeaderComponent={
           <View style={{ paddingBottom: 4 }}>
             <StoryRail items={stories.data?.stories ?? []} />
+            <GenderPrompt />
             <HiddenNotice />
-            <PlaceFilter value={from} onChange={setFrom} />
+            <PlaceFilter value={from} onChange={setFrom} show={show} onShow={setPicked} />
           </View>
         }
         ListEmptyComponent={

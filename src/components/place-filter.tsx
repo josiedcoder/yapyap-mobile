@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { Button, ListRow, Sheet, Txt } from '@/components/ui';
+import type { Show } from '@/components/discovery';
 import { countryName, flagOf } from '@/data/countries';
 import { api } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
@@ -19,14 +20,15 @@ type Country = { code: string; people: number; cities: { name: string; people: n
 const same = (a: PlaceQuery, b: PlaceQuery) => a.country === b.country && a.city?.toLowerCase() === b.city?.toLowerCase();
 
 /** Everywhere, your own city, or any other country or city that has people in it. */
-export function PlaceFilter({ value, onChange }: { value: PlaceQuery; onChange: (v: PlaceQuery) => void }) {
+export function PlaceFilter({ value, onChange, show, onShow }: { value: PlaceQuery; onChange: (v: PlaceQuery) => void; show: Show; onShow: (s: Show) => void }) {
   const colors = useColors();
   const styles = useStyles();
   const { me } = useSession();
   const [open, setOpen] = useState(false);
+  const [showOpen, setShowOpen] = useState(false);
   /** The country whose cities are listed. */
   const [inside, setInside] = useState<string | null>(null);
-  const places = useQuery({ queryKey: ['discover-places', me?.id], queryFn: () => api<{ countries: Country[] }>('/discover/places'), enabled: open });
+  const places = useQuery({ queryKey: ['discover-places', me?.id, show], queryFn: () => api<{ countries: Country[] }>(`/discover/places?show=${show}`), enabled: open });
 
   const mine: PlaceQuery | null = me?.city ? { country: me.country ?? undefined, city: me.city } : null;
   const everywhere = !value.country && !value.city;
@@ -44,6 +46,8 @@ export function PlaceFilter({ value, onChange }: { value: PlaceQuery; onChange: 
   return (
     <>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        <Chip icon="users" label={SHOW_LABEL[show]} on={false} chevron onPress={() => setShowOpen(true)} />
+        <View style={styles.divider} />
         <Chip icon="globe" label="Everywhere" on={everywhere} onPress={() => pick({})} />
         {mine && <Chip icon="pin" label={me!.city!} on={atMine} onPress={() => pick(mine)} />}
         <Chip
@@ -56,6 +60,24 @@ export function PlaceFilter({ value, onChange }: { value: PlaceQuery; onChange: 
           }}
         />
       </ScrollView>
+
+      <Sheet open={showOpen} onClose={() => setShowOpen(false)} title="Show me">
+        <View style={styles.group}>
+          {(['women', 'men', 'everyone'] as const).map((s, i) => (
+            <ListRow
+              key={s}
+              label={SHOW_LABEL[s]}
+              right={show === s ? <Icon name="check" color={colors.text} /> : null}
+              onPress={() => {
+                haptics.select();
+                onShow(s);
+                setShowOpen(false);
+              }}
+              last={i === 2}
+            />
+          ))}
+        </View>
+      </Sheet>
 
       <Sheet open={open} onClose={() => setOpen(false)} title={country ? countryName(country.code)! : 'See people from'}>
         {places.isPending ? (
@@ -93,7 +115,9 @@ export function PlaceFilter({ value, onChange }: { value: PlaceQuery; onChange: 
   );
 }
 
-function Chip({ icon, label, on, onPress }: { icon: IconName; label: string; on: boolean; onPress: () => void }) {
+const SHOW_LABEL: Record<Show, string> = { women: 'Women', men: 'Men', everyone: 'Everyone' };
+
+function Chip({ icon, label, on, onPress, chevron }: { icon: IconName; label: string; on: boolean; onPress: () => void; chevron?: boolean }) {
   const colors = useColors();
   const styles = useStyles();
   return (
@@ -102,11 +126,18 @@ function Chip({ icon, label, on, onPress }: { icon: IconName; label: string; on:
       <Txt size={13} weight="semibold" color={on ? colors.bg : colors.text}>
         {label}
       </Txt>
+      {chevron && (
+        <View style={{ transform: [{ rotate: '90deg' }] }}>
+          <Icon name="chevron" size={13} color={colors.muted} strokeWidth={2.4} />
+        </View>
+      )}
     </Pressable>
   );
 }
 
 const useStyles = makeStyles((colors) => ({
   chips: { gap: 8, paddingHorizontal: gutter, paddingVertical: 8 },
+  divider: { width: 1, height: 20, alignSelf: 'center', backgroundColor: colors.line },
+  group: { borderRadius: radius.md, backgroundColor: colors.surface, overflow: 'hidden' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.surface },
 }));

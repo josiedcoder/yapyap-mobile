@@ -35,6 +35,8 @@ export type Me = Person & {
   profileDone: boolean;
   /** Shown to others on Discover. */
   discoverable?: boolean;
+  /** Null until they choose; Discover shows them the other one. */
+  gender?: 'woman' | 'man' | null;
   /** Their gallery, with the keys the API needs to keep or reorder them. */
   photos?: { key: string; url: string }[];
   followingCount: number;
@@ -212,14 +214,33 @@ export type Wallet = {
 };
 
 export type Gift = { id: string; name: string; coins: number };
-export const giftEmoji: Record<string, string> = { rose: '🌹', clap: '👏', mic: '🎤', fire: '🔥', crown: '👑', rocket: '🚀' };
+export const giftEmoji: Record<string, string> = {
+  rose: '🌹',
+  clap: '👏',
+  mic: '🎤',
+  fire: '🔥',
+  crown: '👑',
+  drum: '🪘',
+  rocket: '🚀',
+  car: '🏎️',
+  lion: '🦁',
+  jet: '✈️',
+  palace: '🏰',
+};
+/** Gifts that play a full-screen animation with sound. */
+export const BIG_GIFTS = new Set(['crown', 'drum', 'rocket', 'car', 'lion', 'jet', 'palace']);
 export const GIFTS: Gift[] = [
   { id: 'rose', name: 'Rose', coins: 1 },
   { id: 'clap', name: 'Applause', coins: 5 },
   { id: 'mic', name: 'Microphone', coins: 20 },
   { id: 'fire', name: 'Fire', coins: 50 },
   { id: 'crown', name: 'Crown', coins: 199 },
+  { id: 'drum', name: 'Talking Drum', coins: 299 },
   { id: 'rocket', name: 'Rocket', coins: 999 },
+  { id: 'car', name: 'Sports Car', coins: 1999 },
+  { id: 'lion', name: 'King Lion', coins: 2999 },
+  { id: 'jet', name: 'Private Jet', coins: 4999 },
+  { id: 'palace', name: 'Gold Palace', coins: 9999 },
 ];
 
 /** 12400 → "12.4K". */

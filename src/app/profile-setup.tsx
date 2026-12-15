@@ -5,7 +5,7 @@ import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { PlaceFields, type Place } from '@/components/discovery';
+import { GenderPicker, PlaceFields, type Gender, type Place } from '@/components/discovery';
 import { Icon } from '@/components/icon';
 import { Button, Field, Group, ListRow, Media, Toggle, Txt } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
@@ -25,6 +25,7 @@ export default function ProfileSetupScreen() {
   const qc = useQueryClient();
   const { me } = useSession();
   const [step, setStep] = useState(0);
+  const [gender, setGender] = useState<Gender | null>(me?.gender ?? null);
   const [photo, setPhoto] = useState<{ key: string; uri: string } | null>(null);
   const [uploading, setUploading] = useState(false);
   const [name, setName] = useState(me?.name ?? '');
@@ -70,6 +71,7 @@ export default function ProfileSetupScreen() {
         name: name.trim(),
         handle: handle.trim().toLowerCase().replace(/^@/, ''),
         job: job.trim() || null,
+        ...(gender && { gender }),
         ...(photo && { avatar: photo.key }),
       });
       if (saved) setStep(1);
@@ -120,6 +122,7 @@ export default function ProfileSetupScreen() {
               </Pressable>
               <Field label="Name" value={name} onChangeText={setName} placeholder="Your name" maxLength={60} />
               <Field label="Username" value={handle} onChangeText={setHandle} placeholder="e.g. nkechi.vibes" autoCapitalize="none" maxLength={30} hint="Letters, numbers, dots and underscores" />
+              <GenderPicker value={gender} onChange={setGender} />
               <Field label="What do you do?" value={job} onChangeText={setJob} placeholder="e.g. Nurse, DJ, Student" maxLength={60} />
             </>
           ) : step === 1 ? (
@@ -183,7 +186,7 @@ export default function ProfileSetupScreen() {
             size="lg"
             block
             haptic={step === 2 ? 'success' : 'tap'}
-            disabled={step === 0 ? !name.trim() || handle.trim().length < 3 || saving || uploading : step === 1 ? saving : picked.size < 1}
+            disabled={step === 0 ? !name.trim() || handle.trim().length < 3 || !gender || saving || uploading : step === 1 ? saving : picked.size < 1}
             onPress={next}
           />
         </View>

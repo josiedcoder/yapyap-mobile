@@ -3,9 +3,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import Animated, { FadeInLeft, FadeOutUp, ZoomIn, ZoomOut } from 'react-native-reanimated';
+import Animated, { FadeInLeft, FadeOutUp } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { GiftFX, type GiftShow } from '@/components/gift-fx';
 import { Icon, type IconName } from '@/components/icon';
 import { LiveMedia, ParticipantVideo } from '@/components/live-media';
 import { AvatarStack, Button, Coin, CoinBalance, Media, PersonAvatar, Star, StarCount, Txt } from '@/components/ui';
@@ -15,7 +16,7 @@ import { report } from '@/lib/report';
 import { joinLive, useSocketEvent } from '@/lib/realtime';
 import { useSession } from '@/lib/session';
 import { AlwaysDark, makeStyles, useColors } from '@/lib/theme';
-import { clipOf, compact, giftEmoji, GIFTS, liveTitle, type Gift, type Gifter, type Live, type LiveDetail, type LiveMessage, type MediaGrant, type Person } from '@/lib/types';
+import { BIG_GIFTS, clipOf, compact, giftEmoji, GIFTS, liveTitle, type Gift, type Gifter, type Live, type LiveDetail, type LiveMessage, type MediaGrant, type Person } from '@/lib/types';
 import { radius } from '@/theme';
 import { setViewing } from '@/lib/push';
 
@@ -59,7 +60,8 @@ function LiveRoomScreenBody() {
   const [ended, setEnded] = useState(false);
   const [grant, setGrant] = useState<MediaGrant | null>(null);
   const [banners, setBanners] = useState<(GiftEvent & { key: string })[]>([]);
-  const [big, setBig] = useState<(GiftEvent & { key: string }) | null>(null);
+  // Big gifts play one at a time, full screen, in the order they arrive.
+  const [shows, setShows] = useState<GiftShow[]>([]);
   const [loaded, setLoaded] = useState<LiveDetail | null>(null);
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
@@ -101,12 +103,12 @@ function LiveRoomScreenBody() {
     setStars(g.liveStars);
     const key = `${Date.now()}-${Math.random()}`;
     addMessage({ id: key, kind: 'gift', text: `sent ${g.count > 1 ? `${g.count} ` : 'a '}${g.gift.name}${g.count > 1 ? 's' : ''}`, user: g.from });
-    setBanners((b) => [...b.slice(-2), { ...g, key }]);
-    setTimeout(() => setBanners((b) => b.filter((x) => x.key !== key)), 3800);
-    if (g.coins >= 199) {
-      setBig({ ...g, key });
-      setTimeout(() => setBig((x) => (x?.key === key ? null : x)), 2600);
+    // Big gifts get the full-screen show instead of the small bubble.
+    if (!BIG_GIFTS.has(g.gift.id)) {
+      setBanners((b) => [...b.slice(-2), { ...g, key }]);
+      setTimeout(() => setBanners((b) => b.filter((x) => x.key !== key)), 3800);
     }
+    if (BIG_GIFTS.has(g.gift.id)) setShows((q) => [...q, { key, gift: g.gift, from: g.from, count: g.count }].slice(0, 12));
     void qc.invalidateQueries({ queryKey: ['live', id] });
   });
   useSocketEvent<{ liveId: string; viewers: number }>('live:viewers', (v) => v.liveId === id && setViewers(v.viewers));
@@ -325,16 +327,7 @@ function LiveRoomScreenBody() {
           </View>
         </KeyboardAvoidingView>
 
-        {big && (
-          <Animated.View pointerEvents="none" entering={ZoomIn.springify().damping(10)} exiting={ZoomOut} style={styles.bigGift}>
-            <Txt size={110}>{giftEmoji[big.gift.id]}</Txt>
-            <Txt size={18} weight="displayHeavy" color="#fff" style={styles.shadowText}>
-              {big.from?.name} sent {big.count > 1 ? `${big.count} ` : 'a '}
-              {big.gift.name}
-              {big.count > 1 ? 's' : ''}!
-            </Txt>
-          </Animated.View>
-        )}
+        <GiftFX show={shows[0] ?? null} onDone={() => setShows((q) => q.slice(1))} />
 
         {ended && <EndedOverlay live={live} following={following} onFollow={toggleFollow} isHost={d.isHost} />}
 
@@ -416,7 +409,7 @@ function GiftSheet({
             ))}
           </ScrollView>
         )}
-        <View style={styles.giftGrid}>
+        <ScrollView style={{ maxHeight: 290 }} contentContainerStyle={styles.giftGrid} showsVerticalScrollIndicator={false}>
           {GIFTS.map((g) => {
             const on = g.id === chosen.id;
             return (
@@ -426,10 +419,15 @@ function GiftSheet({
                 accessibilityLabel={`${g.name}, ${g.coins} coins`}
                 onPress={() => (haptics.select(), setChosen(g))}
                 style={[styles.gift, on && { backgroundColor: colors.surface2, borderColor: colors.yellow }]}>
-                <Txt size={34}>{giftEmoji[g.id]}</Txt>
-                <Txt size={13} weight="semibold">
+                <Txt size={30}>{giftEmoji[g.id]}</Txt>
+                <Txt size={12} weight="semibold" numberOfLines={1}>
                   {g.name}
                 </Txt>
+                {BIG_GIFTS.has(g.id) && (
+                  <View style={styles.fxBadge} accessibilityLabel="Plays an animation with sound">
+                    <Txt size={10}>✨</Txt>
+                  </View>
+                )}
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <Coin size={13} />
                   <Txt size={12} color={colors.muted}>
@@ -439,7 +437,7 @@ function GiftSheet({
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           {[1, 5, 10, 99].map((n) => (
             <Pressable key={n} onPress={() => (haptics.select(), setCount(n))} style={[styles.countChip, count === n && { backgroundColor: colors.text }]}>
@@ -705,7 +703,6 @@ const useStyles = makeStyles((colors) => ({
   msg: { alignSelf: 'flex-start', maxWidth: '88%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 4, paddingRight: 10, paddingVertical: 4, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.08)' },
   banners: { position: 'absolute', left: 8, top: 8, gap: 6 },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 4, paddingRight: 12, height: 42, borderRadius: 21, backgroundColor: 'rgba(255,159,28,0.92)', maxWidth: 300 },
-  bigGift: { position: 'absolute', top: '28%', left: 0, right: 0, alignItems: 'center', gap: 4 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 8 },
   say: { outlineWidth: 0, flex: 1, minWidth: 0, height: 44, borderRadius: radius.pill, backgroundColor: colors.surface, color: colors.text, paddingHorizontal: 16, fontSize: 14 },
   round: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
@@ -714,7 +711,8 @@ const useStyles = makeStyles((colors) => ({
   sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   recipient: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingLeft: 4, paddingRight: 12, borderRadius: 18, borderWidth: 2, borderColor: 'transparent', backgroundColor: colors.surface },
   giftGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 8 },
-  gift: { width: '33.33%', alignItems: 'center', gap: 4, paddingVertical: 10, borderRadius: radius.md, borderWidth: 2, borderColor: 'transparent' },
+  gift: { width: '25%', alignItems: 'center', gap: 3, paddingVertical: 8, borderRadius: radius.md, borderWidth: 2, borderColor: 'transparent' },
+  fxBadge: { position: 'absolute', top: 4, right: 6, paddingHorizontal: 4, borderRadius: radius.pill, backgroundColor: 'rgba(255,201,60,0.18)' },
   countChip: { height: 34, paddingHorizontal: 12, borderRadius: 17, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   rankRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
   ended: { ...FILL, backgroundColor: 'rgba(5,5,6,0.94)', alignItems: 'center', justifyContent: 'center', gap: 14, padding: 32 },

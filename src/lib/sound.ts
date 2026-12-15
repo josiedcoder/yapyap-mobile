@@ -17,11 +17,22 @@ const files = {
   bell: require('../../assets/sounds/bell.wav'),
   horn: require('../../assets/sounds/horn.wav'),
   skid: require('../../assets/sounds/skid.wav'),
+  // Big gifts (scripts/make_gift_sfx.py, converted to .m4a).
+  'gift-crown': require('../../assets/sounds/gift-crown.m4a'),
+  'gift-drum': require('../../assets/sounds/gift-drum.m4a'),
+  'gift-rocket': require('../../assets/sounds/gift-rocket.m4a'),
+  'gift-car': require('../../assets/sounds/gift-car.m4a'),
+  'gift-lion': require('../../assets/sounds/gift-lion.m4a'),
+  'gift-jet': require('../../assets/sounds/gift-jet.m4a'),
+  'gift-palace': require('../../assets/sounds/gift-palace.m4a'),
 } as const;
 
 export type SoundName = keyof typeof files;
 
 const POOL = 3;
+// In a live, LiveKit owns the phone's audio session. Keeping it active stops expo-audio
+// switching it off after a gift sound ends, which would cut the stream's sound.
+const make = (name: SoundName) => createAudioPlayer(files[name], { keepAudioSessionActive: name.startsWith('gift-') });
 const MIN_GAP_MS = 55;
 const pools: Partial<Record<SoundName, { players: AudioPlayer[]; next: number; lastAt: number }>> = {};
 
@@ -44,7 +55,7 @@ export function playSound(name: SoundName, volume = 1) {
   try {
     let pool = pools[name];
     if (!pool) {
-      pool = { players: Array.from({ length: POOL }, () => createAudioPlayer(files[name])), next: 0, lastAt: 0 };
+      pool = { players: Array.from({ length: name.startsWith('gift-') ? 1 : POOL }, () => make(name)), next: 0, lastAt: 0 };
       pools[name] = pool;
     }
     const at = Date.now();
@@ -63,6 +74,6 @@ export function playSound(name: SoundName, volume = 1) {
 /** Load the players ahead of time so the first hit isn't late. */
 export function preloadSounds(names: SoundName[]) {
   for (const n of names) {
-    if (!pools[n]) pools[n] = { players: Array.from({ length: POOL }, () => createAudioPlayer(files[n])), next: 0, lastAt: 0 };
+    if (!pools[n]) pools[n] = { players: Array.from({ length: n.startsWith('gift-') ? 1 : POOL }, () => make(n)), next: 0, lastAt: 0 };
   }
 }

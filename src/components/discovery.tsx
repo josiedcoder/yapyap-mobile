@@ -65,6 +65,75 @@ export function HiddenNotice() {
   );
 }
 
+export type Gender = 'woman' | 'man';
+
+/** Woman or Man, as two big buttons. */
+export function GenderPicker({ value, onChange }: { value: Gender | null; onChange: (g: Gender) => void }) {
+  const colors = useColors();
+  const styles = useStyles();
+  return (
+    <View style={{ gap: 8 }}>
+      <Txt size={12} weight="semibold" color={colors.muted}>
+        I am a
+      </Txt>
+      <View style={{ flexDirection: 'row', gap: 8 }} accessibilityRole="radiogroup">
+        {(['woman', 'man'] as const).map((g) => {
+          const on = value === g;
+          return (
+            <Pressable
+              key={g}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              onPress={() => {
+                haptics.select();
+                onChange(g);
+              }}
+              style={[styles.gender, on && { backgroundColor: colors.text, borderColor: colors.text }]}>
+              <Txt weight="bold" color={on ? colors.bg : colors.text}>
+                {g === 'woman' ? 'Woman' : 'Man'}
+              </Txt>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+/** Who Discover shows. */
+export type Show = 'women' | 'men' | 'everyone';
+/** The other gender, or everyone for people who haven't said. */
+export const defaultShow = (gender?: string | null): Show => (gender === 'man' ? 'women' : gender === 'woman' ? 'men' : 'everyone');
+
+/** On Discover, for accounts from before we asked: one tap to choose. */
+export function GenderPrompt() {
+  const colors = useColors();
+  const styles = useStyles();
+  const qc = useQueryClient();
+  const { me } = useSession();
+  const save = useMutation({
+    mutationFn: (gender: Gender) => api<Me>('/me', { method: 'PATCH', body: { gender } }),
+    onSuccess: (updated) => {
+      haptics.success();
+      qc.setQueryData(['me'], updated);
+    },
+    onError: (e) => Alert.alert('Discover', errorMessage(e)),
+  });
+  // Undefined means an older API; only ask when it says there's no answer yet.
+  if (!me || me.gender !== null) return null;
+  return (
+    <View style={[styles.notice, { flexDirection: 'column', alignItems: 'stretch' }]}>
+      <View style={{ gap: 2 }}>
+        <Txt weight="bold">Who are you?</Txt>
+        <Txt size={12} color={colors.muted} style={{ lineHeight: 17 }}>
+          So Discover can show you the right people, and show you to them.
+        </Txt>
+      </View>
+      <GenderPicker value={save.variables ?? null} onChange={(g) => save.mutate(g)} />
+    </View>
+  );
+}
+
 export type Place = { town: string; city: string; country: string | null };
 
 /** Town, city and country, put in by hand or filled from the phone's location. */
@@ -155,5 +224,6 @@ function CountryField({ value, onChange }: { value: string | null; onChange: (co
 
 const useStyles = makeStyles((colors) => ({
   select: { flexDirection: 'row', alignItems: 'center', height: 46, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  gender: { flex: 1, height: 48, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   notice: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: gutter, marginVertical: 8, padding: 14, borderRadius: radius.md, backgroundColor: colors.surface },
 }));
