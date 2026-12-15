@@ -76,7 +76,7 @@ export default function WalletScreen() {
     <SafeAreaView style={styles.screen}>
       <Header title="Wallet" />
       <UnderlineTabs options={tabs} value={tab} onChange={setTab} />
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
         {tab === 'Coins' ? (
           <>
             <View style={styles.balance}>

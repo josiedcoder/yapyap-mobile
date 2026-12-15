@@ -114,7 +114,7 @@ export default function UserScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         <ProfilePhotos photos={p.gallery ?? (p.photos ?? [person.photo ?? person.avatar]).filter((u): u is string => !!u).map((url) => ({ url }))} height={420 + insets.top}>
           <View style={styles.photoFoot}>
             {p.liveId && (

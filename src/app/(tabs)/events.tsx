@@ -42,7 +42,7 @@ export default function EventsScreen() {
       </ScreenTitle>
       <Chips options={eventFilters} value={filter} onChange={setFilter} />
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 24 }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
         {query.isPending && <CardSkeleton style={{ paddingTop: 8 }} />}
         {fe && (
           <Pressable accessible={false} accessibilityLabel={fe.title} onPress={() => openEvent(fe.id)} style={styles.hero}>

@@ -102,7 +102,7 @@ export default function CreateEventScreen() {
     <SafeAreaView style={styles.screen}>
       <Header title="New event" />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <KeyboardAwareScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" bottomOffset={104}>
+        <KeyboardAwareScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" bottomOffset={104}>
           <Pressable accessibilityRole="button" accessibilityLabel={cover ? 'Change cover photo' : 'Add a cover photo'} onPress={pickCover} disabled={uploading}>
             {cover ? (
               <Media source={cover.uri} style={styles.cover}>
@@ -160,7 +160,7 @@ export default function CreateEventScreen() {
             <Txt size={12} weight="semibold" color={colors.muted}>
               Day
             </Txt>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+            <ScrollView showsVerticalScrollIndicator={false} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
               {days.map((d, i) => {
                 const on = dayKey(d) === dayKey(day);
                 return (
@@ -181,7 +181,7 @@ export default function CreateEventScreen() {
             <Txt size={12} weight="semibold" color={colors.muted} style={{ marginTop: 4 }}>
               Starts at
             </Txt>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+            <ScrollView showsVerticalScrollIndicator={false} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
               {TIMES.map((m) => {
                 const on = m === time;
                 return (

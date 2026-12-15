@@ -180,7 +180,7 @@ export default function HouseScreen() {
       </View>
 
       {!canRead ? (
-        <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
           <Media source={h.cover} scrim style={{ height: 220 }}>
             <View style={{ position: 'absolute', left: gutter, right: gutter, bottom: 14, gap: 4 }}>
               <Txt size={26} weight="display" color={colors.white}>
@@ -287,7 +287,7 @@ export default function HouseScreen() {
               </Txt>
             </Pressable>
           )}
-          <ScrollView ref={scroll} contentContainerStyle={styles.feed} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}>
+          <ScrollView showsVerticalScrollIndicator={false} ref={scroll} contentContainerStyle={styles.feed} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}>
             {postsQuery.isPending && <ChatSkeleton />}
             {posts.map((p) => (
               <Post key={p.id} p={p} mine={p.kind !== 'system' && !!p.by && p.by.id === me?.id} onVote={(i) => void vote(p.id, i)} />

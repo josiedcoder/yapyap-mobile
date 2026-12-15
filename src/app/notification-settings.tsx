@@ -49,7 +49,7 @@ export default function NotificationSettingsScreen() {
   return (
     <SafeAreaView style={styles.screen}>
       <Header title="Notifications" />
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
         {!isPushSupported ? (
           <Txt color={colors.muted}>Notifications work in the YapLive app on your phone.</Txt>
         ) : !signedIn ? (

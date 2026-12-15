@@ -70,7 +70,7 @@ export default function NotificationsScreen() {
         <IconButton name="settings" label="Notification settings" onPress={() => router.push('/notification-settings')} />
       </Header>
       <Chips options={filters} value={filter} onChange={setFilter} />
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
         {!signedIn && (
           <View style={{ padding: gutter, gap: 12, marginTop: 40 }}>
             <Empty icon="bell" title="Never miss a live" note="Sign up to hear when people you follow go live, follow you or send gifts." />

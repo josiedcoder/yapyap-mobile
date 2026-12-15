@@ -115,7 +115,7 @@ export default function EventScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 140 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 140 }}>
         <Media source={e.image} scrim style={{ height: 300 + insets.top }}>
           <View style={styles.heroFoot}>
             <DarkPill icon={e.online ? 'globe' : 'pin'}>{e.online ? 'Online event' : 'In person'}</DarkPill>

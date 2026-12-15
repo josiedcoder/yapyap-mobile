@@ -60,7 +60,7 @@ export default function DiscoverScreen() {
         <IconButton name="search" label="Search people" onPress={() => router.push('/search')} />
       </ScreenTitle>
 
-      <FlatList
+      <FlatList showsVerticalScrollIndicator={false}
         data={list}
         numColumns={2}
         keyExtractor={(f) => f.person.id}
@@ -131,7 +131,7 @@ function StoryRail({ items }: { items: StoryRailItem[] }) {
   const { signedIn, requireAuth, me } = useSession();
   const myStory = items.find((s) => s.mine);
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stories}>
+    <ScrollView showsVerticalScrollIndicator={false} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stories}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={myStory ? 'Your story' : 'Add to your story'}

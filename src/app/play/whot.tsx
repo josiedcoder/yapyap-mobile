@@ -239,7 +239,7 @@ function WhotTable() {
               <Button label="Go to market" variant={anyPlayable ? 'ghost' : 'primary'} size="sm" haptic={false} onPress={market} />
             )}
           </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hand}>
+          <ScrollView showsVerticalScrollIndicator={false} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hand}>
             {hand.map((c) => {
               const ok = myTurn && canPlay(game, c);
               return (

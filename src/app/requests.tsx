@@ -37,7 +37,7 @@ export default function RequestsScreen() {
       {query.isPending ? (
         <ListSkeleton />
       ) : (
-        <FlatList
+        <FlatList showsVerticalScrollIndicator={false}
           data={list}
           keyExtractor={(c) => c.id}
           contentContainerStyle={{ padding: gutter, gap: 10, paddingBottom: 40 }}

@@ -464,7 +464,7 @@ function Setup({ onStart }: { onStart: () => void }) {
       <LinearGradient colors={['#3A1D4A', '#0D0D0F']} style={StyleSheet.absoluteFill} />
       <SafeAreaView style={{ flex: 1 }}>
         <GameTop title="Arena Fighter" subtitle="Host vs host · demo" />
-        <ScrollView contentContainerStyle={styles.setup}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.setup}>
           <View style={styles.setupFighters}>
             <Fighter joints={solve(specs.jab)} look={looks.blaze} size={190} expression="attack" />
             <Fighter joints={solve(specs.kick)} look={looks.storm} size={190} flip expression="attack" />

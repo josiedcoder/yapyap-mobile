@@ -33,7 +33,7 @@ function GuestMe() {
         </Txt>
         <IconButton name="settings" label="Settings" onPress={() => router.push('/settings')} />
       </View>
-      <ScrollView contentContainerStyle={{ padding: gutter, gap: 16 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: gutter, gap: 16 }}>
         <View style={[styles.wallet, { flexDirection: 'column', alignItems: 'flex-start', marginHorizontal: 0 }]}>
           <Txt size={22} weight="display">
             You’re looking around
@@ -81,7 +81,7 @@ function MyProfile() {
         <IconButton name="settings" label="Settings" onPress={() => router.push('/settings')} />
       </View>
 
-      <ScrollView
+      <ScrollView showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 32 }}
         refreshControl={
           <RefreshControl
@@ -281,7 +281,7 @@ function PhotoStrip({ photos }: { photos: Slide[] }) {
   const [viewing, setViewing] = useState<number | null>(null);
   return (
     <>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+      <ScrollView showsVerticalScrollIndicator={false} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
         {photos.map((s, i) => (
           <Pressable key={`${i}-${s.url}`} accessibilityRole="imagebutton" accessibilityLabel={`Your ${s.video ? 'video' : 'photo'} ${i + 1}. Open it bigger.`} onPress={() => setViewing(i)}>
             {s.video ? <Media clip={{ video: s.url }} style={styles.stripPhoto} iconSize={20} /> : <Image source={s.url} style={styles.stripPhoto} contentFit="cover" transition={150} />}

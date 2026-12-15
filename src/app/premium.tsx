@@ -24,7 +24,7 @@ export default function PremiumScreen() {
           <Icon name="x" />
         </Pressable>
       </View>
-      <ScrollView contentContainerStyle={{ padding: gutter, gap: 18, paddingBottom: 24 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: gutter, gap: 18, paddingBottom: 24 }}>
         <View style={{ alignItems: 'center', gap: 8 }}>
           <View style={styles.badge}>
             <Icon name="crown" size={30} color={colors.onYellow} />

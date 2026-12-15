@@ -101,7 +101,7 @@ export default function SearchScreen() {
 
       {searching && <UnderlineTabs options={searchScopes} value={scope} onChange={setScope} scroll />}
 
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 40 }}>
+      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 40 }}>
         {!searching ? (
           <>
             {recent.length > 0 && (

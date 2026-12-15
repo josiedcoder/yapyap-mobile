@@ -30,7 +30,7 @@ export default function GamesScreen() {
       </ScreenTitle>
       <Chips options={gameFilters} value={filter} onChange={setFilter} />
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
         <View style={styles.hero}>
           <View style={styles.heroIcon} pointerEvents="none">
             <GameLogo id="trivia" size={84} />
@@ -83,7 +83,7 @@ export default function GamesScreen() {
             <Txt size={13} color={colors.muted} style={styles.cozyNote}>
               Relaxed solo games. Go live while you play and let people drop in, chat and send gifts.
             </Txt>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.cozyScroll} contentContainerStyle={styles.cozyRow}>
+            <ScrollView showsVerticalScrollIndicator={false} horizontal showsHorizontalScrollIndicator={false} style={styles.cozyScroll} contentContainerStyle={styles.cozyRow}>
               {cozy.map((g) => (
                 <Pressable key={g.id} accessibilityRole="button" accessibilityLabel={`${g.name}, coming soon`} onPress={() => openGame(g.id)} style={styles.cozy}>
                   <GameLogo id={g.id} size={56} />

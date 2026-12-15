@@ -85,7 +85,7 @@ export default function HousesScreen() {
       </Header>
       <UnderlineTabs options={tabs} value={tab} onChange={setTab} />
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
         {query.isPending ? (
           <ListSkeleton rows={6} square style={{ paddingTop: 12 }} />
         ) : tab === 'Your houses' ? (

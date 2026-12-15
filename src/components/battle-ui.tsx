@@ -109,7 +109,7 @@ export function GiftTray({
           </Txt>
         </Pressable>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={styles.paidRow}>
+      <ScrollView showsVerticalScrollIndicator={false} horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={styles.paidRow}>
         {paid.map((p) => (
           <Pressable key={p.key} accessibilityRole="button" accessibilityLabel={`${p.gift}, ${p.coins} coins, ${p.effect}`} onPress={() => onSend(p.key)} disabled={disabled} style={[styles.paid, p.tier === 'big' && styles.paidBig]}>
             <Txt size={13} weight="bold" color={palette.white} numberOfLines={1}>

@@ -57,7 +57,7 @@ export function ProfilePhotos({ photos, height, children }: { photos: Slide[]; h
     <View>
       <View style={{ height, backgroundColor: colors.surface }}>
         {photos.length ? (
-          <FlatList
+          <FlatList showsVerticalScrollIndicator={false}
             ref={list}
             data={photos}
             getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
@@ -93,7 +93,7 @@ export function ProfilePhotos({ photos, height, children }: { photos: Slide[]; h
         <View pointerEvents="box-none" style={styles.foot}>
           {children}
           {many && (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.thumbs} style={{ flexGrow: 0 }}>
+            <ScrollView showsVerticalScrollIndicator={false} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.thumbs} style={{ flexGrow: 0 }}>
               {photos.map((s, i) => (
                 <Pressable
                   key={`${i}-${s.url}`}

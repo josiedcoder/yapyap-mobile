@@ -61,7 +61,7 @@ export default function HomeScreen() {
         <IconButton name="chat" label="Messages" dot={!!badges?.messages} onPress={() => requireAuth('message people') && router.push('/messages')} />
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabsScroll} contentContainerStyle={styles.tabs}>
+      <ScrollView showsVerticalScrollIndicator={false} horizontal showsHorizontalScrollIndicator={false} style={styles.tabsScroll} contentContainerStyle={styles.tabs}>
         {liveTabs.map((t) => {
           const on = t === tab;
           return (
@@ -80,7 +80,7 @@ export default function HomeScreen() {
         })}
       </ScrollView>
 
-      <ScrollView
+      <ScrollView showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.grid}
         refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
         {!query.isLoading &&

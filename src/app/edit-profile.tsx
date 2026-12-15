@@ -134,7 +134,7 @@ export default function EditProfileScreen() {
       <Header title="Edit profile">
         <Button label={saving ? 'Saving…' : 'Save'} size="sm" disabled={saving || !!uploading || name.trim().length < 1 || handle.trim().length < 3} onPress={save} style={{ marginRight: 8 }} />
       </Header>
-      <KeyboardAwareScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" bottomOffset={24}>
+      <KeyboardAwareScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" bottomOffset={24}>
         <Pressable accessibilityRole="button" accessibilityLabel="Change profile picture" onPress={() => void pickAvatar()} style={{ alignItems: 'center', gap: 8, alignSelf: 'center' }}>
           <View>
             {face ? <Media source={face} style={styles.face} /> : <View style={[styles.face, styles.empty]} />}

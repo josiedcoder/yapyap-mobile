@@ -269,7 +269,7 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
             </View>
           )}
 
-          <ScrollView ref={scroll} style={styles.chat} contentContainerStyle={{ gap: 6, justifyContent: 'flex-end', flexGrow: 1 }} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
+          <ScrollView showsVerticalScrollIndicator={false} ref={scroll} style={styles.chat} contentContainerStyle={{ gap: 6, justifyContent: 'flex-end', flexGrow: 1 }} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
             {chat.map((m) =>
               m.kind === 'system' || m.kind === 'join' ? (
                 <Txt key={m.id} size={12} color="rgba(255,255,255,0.75)">
@@ -329,7 +329,7 @@ function Summary({ summary }: { summary: LiveSummary }) {
   const { me } = useSession();
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.bg }]}>
-      <ScrollView contentContainerStyle={styles.summary}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.summary}>
         {me && <PersonAvatar person={me} size={84} ring="transparent" />}
         <Txt size={26} weight="display">
           Live ended

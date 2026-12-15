@@ -41,7 +41,7 @@ export default function VisitorsScreen() {
       {query.isPending ? (
         <ListSkeleton />
       ) : (
-        <FlatList
+        <FlatList showsVerticalScrollIndicator={false}
           data={visits}
           keyExtractor={(v) => v.person.id}
           contentContainerStyle={{ paddingBottom: 40 }}

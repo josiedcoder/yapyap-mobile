@@ -48,7 +48,7 @@ export default function EmailAuthScreen() {
     <SafeAreaView style={styles.screen}>
       <Header onBack={() => router.back()} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <KeyboardAwareScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" bottomOffset={164}>
+        <KeyboardAwareScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" bottomOffset={164}>
           <Txt size={28} weight="display" style={{ letterSpacing: -0.5 }}>
             {signup ? 'Create your account' : 'Welcome back'}
           </Txt>

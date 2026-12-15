@@ -96,7 +96,7 @@ export default function ProfileSetupScreen() {
         ))}
       </View>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <KeyboardAwareScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" bottomOffset={114}>
+        <KeyboardAwareScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" bottomOffset={114}>
           {step === 0 ? (
             <>
               <Txt size={28} weight="display" style={{ letterSpacing: -0.5 }}>

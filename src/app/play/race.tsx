@@ -472,7 +472,7 @@ function Setup({ mine, setMine, onStart }: { mine: VehicleKind; setMine: (k: Veh
       <LinearGradient colors={['#2B1B4A', '#0D0D0F']} style={StyleSheet.absoluteFill} />
       <SafeAreaView style={{ flex: 1 }}>
         <GameTop title="Street Race" subtitle="Host vs host · demo" />
-        <ScrollView contentContainerStyle={styles.setup}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.setup}>
           <View style={{ height: 120, justifyContent: 'flex-end' }}>
             <Vehicle kind={mine} width={220} plate={sideColors[0]} flame={0.5} t={0} />
           </View>

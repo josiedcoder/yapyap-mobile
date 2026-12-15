@@ -44,7 +44,7 @@ export default function RankingsScreen() {
       {query.isPending ? (
         <ListSkeleton rows={9} />
       ) : (
-        <FlatList
+        <FlatList showsVerticalScrollIndicator={false}
           data={rest}
           keyExtractor={(r) => r.person.id}
           contentContainerStyle={{ paddingBottom: mine ? 100 : 40 }}

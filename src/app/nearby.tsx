@@ -44,7 +44,7 @@ export default function NearbyScreen() {
   return (
     <SafeAreaView style={styles.screen}>
       <Header title="People near you" subtitle={`People in ${city}`} />
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         <View style={styles.map}>
           {Array.from({ length: 6 }, (_, i) => (
             <View key={`h${i}`} style={[styles.roadH, { top: `${(i + 1) * 15}%`, height: i % 2 ? 1 : 3, transform: [{ rotate: `${i % 2 ? -4 : 3}deg` }] }]} />

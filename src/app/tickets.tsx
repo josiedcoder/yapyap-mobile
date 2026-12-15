@@ -45,7 +45,7 @@ export default function TicketsScreen() {
   return (
     <SafeAreaView style={styles.screen}>
       <Header title="My events and tickets" />
-      <ScrollView
+      <ScrollView showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 40 }}
         refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => (void query.refetch(), void hostingQuery.refetch())} tintColor={colors.muted} />}>
         {hosting.length > 0 && (

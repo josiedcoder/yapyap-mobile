@@ -45,7 +45,7 @@ export function PlaceFilter({ value, onChange, show, onShow }: { value: PlaceQue
 
   return (
     <>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+      <ScrollView showsVerticalScrollIndicator={false} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         <Chip icon="users" label={SHOW_LABEL[show]} on={false} chevron onPress={() => setShowOpen(true)} />
         <View style={styles.divider} />
         <Chip icon="globe" label="Everywhere" on={everywhere} onPress={() => pick({})} />
@@ -88,7 +88,7 @@ export function PlaceFilter({ value, onChange, show, onShow }: { value: PlaceQue
             <Button label="Try again" variant="ghost" size="sm" onPress={() => void places.refetch()} />
           </View>
         ) : country ? (
-          <ScrollView style={{ maxHeight: 420 }}>
+          <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 420 }}>
             <ListRow icon="back" label="All countries" onPress={() => setInside(null)} right={null} />
             <ListRow label={`All of ${countryName(country.code)}`} note={String(country.people)} right={check({ country: country.code })} onPress={() => pick({ country: country.code })} last={!country.cities.length} />
             {country.cities.map((c, i) => (
@@ -103,7 +103,7 @@ export function PlaceFilter({ value, onChange, show, onShow }: { value: PlaceQue
             ))}
           </ScrollView>
         ) : (
-          <ScrollView style={{ maxHeight: 420 }}>
+          <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 420 }}>
             <ListRow icon="globe" label="Everywhere" right={check({})} onPress={() => pick({})} last={!places.data.countries.length} />
             {places.data.countries.map((c, i) => (
               <ListRow key={c.code} label={`${flagOf(c.code)}  ${countryName(c.code)}`} note={String(c.people)} onPress={() => setInside(c.code)} last={i === places.data.countries.length - 1} />

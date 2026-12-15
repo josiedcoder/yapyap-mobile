@@ -94,7 +94,7 @@ export default function GameScreen() {
       <Header>
         <CoinBalance amount="1,250" />
       </Header>
-      <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
         <View style={styles.hero}>
           <GameLogo id={game.id} size={96} />
           <Txt size={28} weight="display" style={{ letterSpacing: -0.5 }}>
@@ -237,7 +237,7 @@ export default function GameScreen() {
         <Txt size={13} color={colors.muted}>
           Pick up to 3. They get a notification and a link to your room.
         </Txt>
-        <ScrollView style={{ maxHeight: 320 }}>
+        <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 320 }}>
           {followingList.slice(0, 7).map((p) => {
             const on = invited.has(p.id);
             return (

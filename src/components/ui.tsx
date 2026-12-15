@@ -369,7 +369,7 @@ export function Chips<T extends string>({
   const styles = useStyles();
   const colors = useColors();
   return (
-    <ScrollView
+    <ScrollView showsVerticalScrollIndicator={false}
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={[styles.chips, style]}
@@ -481,7 +481,7 @@ export function UnderlineTabs<T extends string>({ options, value, onChange, scro
   });
   if (scroll) {
     return (
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.utabsScroll} contentContainerStyle={styles.utabsInner}>
+      <ScrollView showsVerticalScrollIndicator={false} horizontal showsHorizontalScrollIndicator={false} style={styles.utabsScroll} contentContainerStyle={styles.utabsInner}>
         {items}
       </ScrollView>
     );

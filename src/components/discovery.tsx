@@ -198,7 +198,7 @@ function CountryField({ value, onChange }: { value: string | null; onChange: (co
       </Pressable>
       <Sheet open={open} onClose={close} title="Country">
         <Field label="Search" value={query} onChangeText={setQuery} placeholder="e.g. Nigeria" autoCorrect={false} />
-        <FlatList
+        <FlatList showsVerticalScrollIndicator={false}
           data={found}
           keyExtractor={([code]) => code}
           keyboardShouldPersistTaps="handled"

@@ -265,7 +265,7 @@ function LiveRoomScreenBody() {
           )}
 
           <View style={{ flex: 1 }}>
-            <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={styles.chat} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
+            <ScrollView showsVerticalScrollIndicator={false} ref={scroll} style={{ flex: 1 }} contentContainerStyle={styles.chat} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
               {chat.map((m) => (
                 <Message key={m.id} m={m} />
               ))}
@@ -398,7 +398,7 @@ function GiftSheet({
           <CoinBalance amount={coins.toLocaleString()} />
         </View>
         {recipients.length > 1 && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          <ScrollView showsVerticalScrollIndicator={false} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             {recipients.map((p) => (
               <Pressable key={p.id} onPress={() => (haptics.select(), setTo(p.id))} style={[styles.recipient, to === p.id && { borderColor: colors.yellow }]}>
                 <PersonAvatar person={p} size={24} ring="transparent" />
@@ -479,7 +479,7 @@ function RankSheet({ open, onClose, gifters, stars }: { open: boolean; onClose: 
           </Txt>
           <StarCount amount={compact(stars)} />
         </View>
-        <ScrollView style={{ maxHeight: 360 }}>
+        <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 360 }}>
           {gifters.length === 0 && <Txt color={colors.muted}>No gifts yet. Be the first.</Txt>}
           {gifters.map((g, i) => (
             <Pressable key={g.person.id} onPress={() => (onClose(), router.push({ pathname: '/user/[id]', params: { id: g.person.id } }))} style={styles.rankRow}>

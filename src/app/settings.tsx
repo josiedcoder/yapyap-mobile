@@ -78,7 +78,7 @@ export default function SettingsScreen() {
   return (
     <SafeAreaView style={styles.screen}>
       <Header title="Settings" />
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
         {signedIn && me ? (
           <>
             <Group title="Account">

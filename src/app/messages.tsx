@@ -51,7 +51,7 @@ export default function MessagesScreen() {
       ) : query.isPending ? (
         <ListSkeleton rows={8} style={{ paddingTop: 12 }} />
       ) : (
-        <FlatList
+        <FlatList showsVerticalScrollIndicator={false}
           data={list}
           keyExtractor={(c) => c.id}
           contentContainerStyle={{ paddingBottom: 32 }}
@@ -60,7 +60,7 @@ export default function MessagesScreen() {
           ListHeaderComponent={
             <>
               {online.length > 0 && (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.onlineRow}>
+                <ScrollView showsVerticalScrollIndicator={false} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.onlineRow}>
                   {online.map((c) => (
                     <Pressable key={c.id} accessibilityRole="button" onPress={() => open(c.id)} style={styles.onlineItem}>
                       <View>

@@ -222,7 +222,7 @@ export default function ChatScreen() {
       </View>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <ScrollView ref={scroll} contentContainerStyle={styles.thread} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}>
+        <ScrollView showsVerticalScrollIndicator={false} ref={scroll} contentContainerStyle={styles.thread} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}>
           <View style={styles.intro}>
             <PersonAvatar person={p} size={72} ring="transparent" />
             <Txt size={18} weight="display">

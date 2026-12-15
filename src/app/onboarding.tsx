@@ -129,7 +129,7 @@ function Onboarding() {
           )}
         </View>
 
-        <Animated.ScrollView
+        <Animated.ScrollView showsVerticalScrollIndicator={false}
           ref={list}
           horizontal
           pagingEnabled

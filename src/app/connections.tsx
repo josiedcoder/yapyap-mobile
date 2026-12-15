@@ -69,7 +69,7 @@ export default function ConnectionsScreen() {
       ) : query.isPending ? (
         <ListSkeleton />
       ) : (
-        <FlatList
+        <FlatList showsVerticalScrollIndicator={false}
           data={rows}
           keyExtractor={(r) => r.person.id}
           contentContainerStyle={{ paddingBottom: 40 }}
