@@ -94,14 +94,32 @@ async function deviceToken() {
   }
 }
 
-async function send(token: string) {
-  if (registered === token) return;
-  await api('/me/push-token', {
+let sending: { token: string; done: Promise<void> } | null = null;
+
+/** One request per token: calls while it's on its way wait for that one. */
+function send(token: string): Promise<void> {
+  if (registered === token) return Promise.resolve();
+  if (sending?.token === token) return sending.done;
+  const done = api('/me/push-token', {
     method: 'PUT',
     // Our builds are all signed for Apple's production push service (the API falls back to the sandbox).
     body: { token, platform: Platform.OS, sandbox: false },
-  });
-  registered = token;
+  })
+    .then(() => {
+      registered = token;
+    })
+    .finally(() => {
+      if (sending?.done === done) sending = null;
+    });
+  sending = { token, done };
+  return done;
+}
+
+/** The system handed us a new token (the push token listener): register that one, without asking again. */
+export async function pushTokenChanged(token: unknown) {
+  if (typeof token !== 'string' || !token.trim()) return;
+  if ((await pushPermission()) !== 'granted') return;
+  await send(token.trim()).catch(() => {});
 }
 
 export async function pushPermission(): Promise<'granted' | 'denied' | 'undetermined'> {
@@ -115,10 +133,18 @@ export async function pushPermission(): Promise<'granted' | 'denied' | 'undeterm
 }
 
 /** Signed in with permission: makes sure the API has this phone's token. Quiet when it can't. */
-export async function syncPushToken() {
-  if ((await pushPermission()) !== 'granted') return;
-  const token = await deviceToken();
-  if (token) await send(token).catch(() => {});
+// Asking iOS for the token makes the token listener fire too, so this must not run from
+// the listener (that loops), and only one runs at a time.
+let syncing: Promise<void> | null = null;
+export function syncPushToken(): Promise<void> {
+  syncing ??= (async () => {
+    if ((await pushPermission()) !== 'granted') return;
+    const token = await deviceToken();
+    if (token) await send(token).catch(() => {});
+  })().finally(() => {
+    syncing = null;
+  });
+  return syncing;
 }
 
 /**

@@ -11,6 +11,7 @@ import {
   Notifications,
   openFromNotification,
   shouldAskForPush,
+  pushTokenChanged,
   syncPushToken,
 } from '@/lib/push';
 import { useSession } from '@/lib/session';
@@ -38,7 +39,7 @@ export function PushManager({ blocked }: { blocked: boolean }) {
     if (!isPushSupported || !signedIn) return;
     void syncPushToken();
     const app = AppState.addEventListener('change', (s) => s === 'active' && void syncPushToken());
-    const token = Notifications.addPushTokenListener(() => void syncPushToken());
+    const token = Notifications.addPushTokenListener((t) => void pushTokenChanged(t.data));
     return () => {
       app.remove();
       token.remove();
