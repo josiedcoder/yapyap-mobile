@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Image } from 'expo-image';
 import { router, type Href } from 'expo-router';
 import { Pressable, RefreshControl, ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
+import { PhotoViewer } from '@/components/photos';
 import { Button, Coin, IconButton, Media, Star, STAR_COLOR, Txt, VerifiedTick } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -37,7 +39,7 @@ function GuestMe() {
             You’re looking around
           </Txt>
           <Txt color={colors.muted} style={{ lineHeight: 20 }}>
-            Create a free account to chat in lives, send gifts, follow people, go live and earn Stars.
+            Create a free account to chat in lives, send gifts, follow people, go live and earn Gold.
           </Txt>
           <Button label="Sign up free" size="lg" block style={{ marginTop: 6 }} onPress={() => requireAuth()} />
           <Button label="I already have an account" variant="ghost" block onPress={() => router.push({ pathname: '/sign-in', params: { mode: 'signin' } })} />
@@ -117,7 +119,7 @@ function MyProfile() {
           )}
           <View style={styles.badges}>
             <LevelChip label={`Lv ${me.level ?? 1}`} note="Gifting" color={colors.yellow} />
-            <LevelChip label={`Charm ${me.charm ?? 1}`} note="Stars" color={STAR_COLOR} />
+            <LevelChip label={`Charm ${me.charm ?? 1}`} note="Gold" color={STAR_COLOR} />
           </View>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
             <Button label="Edit profile" variant="ghost" size="sm" onPress={() => router.push('/edit-profile')} />
@@ -125,12 +127,14 @@ function MyProfile() {
           </View>
         </View>
 
+        <PhotoStrip photos={(me.photos ?? []).map((p) => p.url)} />
+
         <View style={styles.stats}>
           <Stat value={p?.followers ?? me.followers ?? '0'} label="Followers" onPress={() => router.push('/connections')} />
           <View style={styles.divider} />
           <Stat value={compact(me.followingCount)} label="Following" onPress={() => router.push({ pathname: '/connections', params: { tab: 'following' } })} />
           <View style={styles.divider} />
-          <Stat value={compact(me.starsTotal ?? 0)} label="Stars earned" onPress={() => router.push({ pathname: '/wallet', params: { tab: 'Earnings' } })} />
+          <Stat value={compact(me.starsTotal ?? 0)} label="Gold earned" onPress={() => router.push({ pathname: '/wallet', params: { tab: 'Earnings' } })} />
         </View>
 
         <View style={styles.wallet}>
@@ -148,7 +152,7 @@ function MyProfile() {
           <View style={[styles.divider, { height: 44 }]} />
           <Pressable style={{ flex: 1, gap: 4, paddingLeft: 12 }} onPress={() => router.push({ pathname: '/wallet', params: { tab: 'Earnings' } })}>
             <Txt size={12} weight="semibold" color={colors.muted}>
-              Stars to cash out
+              Gold to cash out
             </Txt>
             <View style={styles.row}>
               <Star size={22} />
@@ -210,7 +214,7 @@ function MyProfile() {
         </View>
 
         <View style={styles.menu}>
-          <MenuRow icon="wallet" label="Wallet and earnings" note={w ? `${compact(w.earnings.month)} Stars this month` : undefined} to="/wallet" />
+          <MenuRow icon="wallet" label="Wallet and earnings" note={w ? `${compact(w.earnings.month)} Gold this month` : undefined} to="/wallet" />
           <MenuRow icon="calendar" label="My events and tickets" note={upcoming ? `${upcoming} upcoming` : undefined} to="/tickets" />
           <MenuRow icon="house" label="Houses" to="/houses" />
           <MenuRow icon="trophy" label="Rankings" to="/rankings" />
@@ -270,7 +274,37 @@ function MenuRow({ icon, label, note, last, to }: { icon: IconName; label: strin
   );
 }
 
+/** Your photos, as others swipe through them. Tap one to see it big, or add more. */
+function PhotoStrip({ photos }: { photos: string[] }) {
+  const colors = useColors();
+  const styles = useStyles();
+  const [viewing, setViewing] = useState<number | null>(null);
+  return (
+    <>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+        {photos.map((uri, i) => (
+          <Pressable key={`${i}-${uri}`} accessibilityRole="imagebutton" accessibilityLabel={`Your photo ${i + 1}. Open it bigger.`} onPress={() => setViewing(i)}>
+            <Image source={uri} style={styles.stripPhoto} contentFit="cover" transition={150} />
+          </Pressable>
+        ))}
+        {photos.length < 9 && (
+          <Pressable accessibilityRole="button" accessibilityLabel="Add photos" onPress={() => router.push('/edit-profile')} style={[styles.stripPhoto, styles.stripAdd]}>
+            <Icon name="plus" size={20} color={colors.muted} />
+            <Txt size={11} weight="semibold" color={colors.muted}>
+              {photos.length ? 'Add' : 'Add photos'}
+            </Txt>
+          </Pressable>
+        )}
+      </ScrollView>
+      <PhotoViewer photos={photos} start={viewing} onClose={() => setViewing(null)} />
+    </>
+  );
+}
+
 const useStyles = makeStyles((colors) => ({
+  strip: { gap: 8, paddingHorizontal: gutter, paddingTop: 18 },
+  stripPhoto: { width: 76, height: 100, borderRadius: radius.md, backgroundColor: colors.surface },
+  stripAdd: { alignItems: 'center', justifyContent: 'center', gap: 4 },
   screen: { flex: 1, backgroundColor: colors.bg },
   top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingTop: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },

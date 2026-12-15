@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { Button, Coin, Header, SectionHeader, Sheet, Star, STAR_COLOR, Txt, UnderlineTabs } from '@/components/ui';
+import { WalletSkeleton } from '@/components/skeleton';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { makeStyles, useColors } from '@/lib/theme';
@@ -56,9 +57,13 @@ export default function WalletScreen() {
     return (
       <SafeAreaView style={styles.screen}>
         <Header title="Wallet" />
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          {query.isError ? <Txt color={colors.muted}>{errorMessage(query.error)}</Txt> : <ActivityIndicator color={colors.muted} />}
-        </View>
+        {query.isError ? (
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+            <Txt color={colors.muted}>{errorMessage(query.error)}</Txt>
+          </View>
+        ) : (
+          <WalletSkeleton />
+        )}
       </SafeAreaView>
     );
   }
@@ -145,7 +150,7 @@ export default function WalletScreen() {
           <>
             <View style={[styles.balance, { borderColor: STAR_COLOR, borderWidth: 1 }]}>
               <Txt size={12} weight="semibold" color={colors.muted}>
-                Stars to cash out
+                Gold to cash out
               </Txt>
               <View style={styles.row}>
                 <Star size={28} />
@@ -154,10 +159,13 @@ export default function WalletScreen() {
                 </Txt>
               </View>
               <Txt size={13} color={colors.muted}>
-                ≈ ₦{Math.round(w.stars * w.starValue).toLocaleString()} · {w.starsTotal.toLocaleString()} Stars earned all time
+                ≈ ₦{Math.round(w.stars * w.starValue).toLocaleString()} · {w.starsTotal.toLocaleString()} Gold earned all time
               </Txt>
               <Button label="Cash out" size="md" style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={() => setCashout(true)} />
             </View>
+            <Txt size={12} color={colors.muted} style={{ paddingHorizontal: gutter, marginTop: 10, lineHeight: 17 }}>
+              Every coin someone spends on you earns you 1 Gold. You keep {Math.round((w.creatorShare ?? 0.6) * 100)}% of what gifts are worth, about ₦{w.starValue.toFixed(2)} per Gold.
+            </Txt>
 
             <SectionHeader title="What you’ve earned" />
             <View style={styles.periods}>
@@ -226,7 +234,7 @@ export default function WalletScreen() {
         <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
           <Icon name="bank" color={colors.muted} />
           <Txt style={{ flex: 1, lineHeight: 20 }} color={colors.muted}>
-            Cashing out Stars to banks across Africa, mobile money and USDT opens soon. Your Stars are safe and keep adding up.
+            Cashing out Gold to banks across Africa, mobile money and USDT opens soon. Your Gold is safe and keeps adding up.
           </Txt>
         </View>
         <Button label="Got it" size="lg" block onPress={() => setCashout(false)} />

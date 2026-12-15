@@ -35,6 +35,8 @@ export type Me = Person & {
   profileDone: boolean;
   /** Shown to others on Discover. */
   discoverable?: boolean;
+  /** Their gallery, with the keys the API needs to keep or reorder them. */
+  photos?: { key: string; url: string }[];
   followingCount: number;
   hasPassword: boolean;
   joined: string;
@@ -167,6 +169,8 @@ export type Notice = {
 
 export type Profile = {
   person: Person;
+  /** The gallery, first photo first. */
+  photos?: string[];
   events: YapEvent[];
   houses: House[];
   bio: string;
@@ -189,7 +193,10 @@ export type Wallet = {
   coins: number;
   stars: number;
   starsTotal: number;
+  /** Naira per Gold when cashed out. */
   starValue: number;
+  /** The share of a gift's worth the creator keeps, e.g. 0.6. */
+  creatorShare?: number;
   testTopup: boolean;
   packs: { id: string; coins: number; price: string; bonus?: number; popular?: boolean }[];
   earnings: {

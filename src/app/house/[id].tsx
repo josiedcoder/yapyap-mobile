@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { AvatarStack, Button, Coin, Empty, Field, Header, IconButton, ListRow, LiveBadge, Media, PersonAvatar, Sheet, Txt, VerifiedTick } from '@/components/ui';
+import { ChatSkeleton, DetailSkeleton } from '@/components/skeleton';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { pickAndUpload } from '@/lib/pick';
@@ -56,9 +57,13 @@ export default function HouseScreen() {
     return (
       <SafeAreaView style={styles.screen}>
         <Header />
-        <View style={{ flex: 1, justifyContent: 'center' }}>
-          {houseQuery.isError ? <Empty icon="house" title="Can’t open this house" note={errorMessage(houseQuery.error)} /> : <ActivityIndicator color={colors.muted} />}
-        </View>
+        {houseQuery.isError ? (
+          <View style={{ flex: 1, justifyContent: 'center' }}>
+            <Empty icon="house" title="Can’t open this house" note={errorMessage(houseQuery.error)} />
+          </View>
+        ) : (
+          <DetailSkeleton cover={180} />
+        )}
       </SafeAreaView>
     );
   }
@@ -237,7 +242,7 @@ export default function HouseScreen() {
             )}
             {h.access === 'paid' && (
               <Txt size={12} color={colors.muted} style={{ textAlign: 'center' }}>
-                30 days of membership. {h.host.name} earns Stars from it. You have {(me?.coins ?? 0).toLocaleString()} coins.
+                30 days of membership. {h.host.name} earns Gold from it. You have {(me?.coins ?? 0).toLocaleString()} coins.
               </Txt>
             )}
           </View>
@@ -283,7 +288,7 @@ export default function HouseScreen() {
             </Pressable>
           )}
           <ScrollView ref={scroll} contentContainerStyle={styles.feed} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}>
-            {postsQuery.isPending && <ActivityIndicator color={colors.muted} />}
+            {postsQuery.isPending && <ChatSkeleton />}
             {posts.map((p) => (
               <Post key={p.id} p={p} mine={p.kind !== 'system' && !!p.by && p.by.id === me?.id} onVote={(i) => void vote(p.id, i)} />
             ))}

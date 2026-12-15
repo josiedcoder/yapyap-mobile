@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { Button, DarkPill, Empty, Header, Media, SectionHeader, Txt } from '@/components/ui';
+import { ListSkeleton } from '@/components/skeleton';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import type { YapEvent } from '@/lib/types';
@@ -69,7 +70,7 @@ export default function TicketsScreen() {
           </>
         )}
         <SectionHeader title="Upcoming" />
-        {query.isPending && <ActivityIndicator color={colors.muted} style={{ marginTop: 20 }} />}
+        {query.isPending && <ListSkeleton rows={3} square style={{ paddingTop: 4 }} />}
         {!query.isPending && !upcoming.length && (
           <View style={{ paddingHorizontal: gutter, gap: 12 }}>
             <Empty icon="ticket" title="No tickets yet" note="RSVP to an event and your ticket shows up here." />

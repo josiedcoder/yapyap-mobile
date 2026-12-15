@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
 import { AvatarStack, Button, Chips, Coin, DarkPill, IconButton, Media, PersonAvatar, ScreenTitle, SectionHeader, Txt } from '@/components/ui';
+import { CardSkeleton } from '@/components/skeleton';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import type { YapEvent } from '@/lib/types';
@@ -42,7 +43,7 @@ export default function EventsScreen() {
       <Chips options={eventFilters} value={filter} onChange={setFilter} />
 
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
-        {query.isPending && <ActivityIndicator color={colors.muted} style={{ marginTop: 40 }} />}
+        {query.isPending && <CardSkeleton style={{ paddingTop: 8 }} />}
         {fe && (
           <Pressable accessible={false} accessibilityLabel={fe.title} onPress={() => openEvent(fe.id)} style={styles.hero}>
             <Media source={fe.image} style={{ height: 190 }}>

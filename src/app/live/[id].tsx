@@ -460,7 +460,7 @@ function GiftSheet({
           />
         </View>
         <Txt size={11} color={colors.muted} style={{ textAlign: 'center' }}>
-          They earn a Star for every coin you send.
+          They earn Gold for every coin you send.
         </Txt>
         <Button label="Top up coins" variant="ghost" block onPress={() => (onClose(), router.push('/wallet'))} />
       </SafeAreaView>

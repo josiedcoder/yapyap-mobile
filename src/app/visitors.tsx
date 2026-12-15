@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Empty, Header, PersonAvatar, Txt, VerifiedTick } from '@/components/ui';
+import { ListSkeleton } from '@/components/skeleton';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { makeStyles, useColors } from '@/lib/theme';
@@ -38,7 +39,7 @@ export default function VisitorsScreen() {
     <SafeAreaView style={styles.screen}>
       <Header title="Profile visitors" subtitle="Who checked you out" />
       {query.isPending ? (
-        <ActivityIndicator color={colors.muted} style={{ marginTop: 40 }} />
+        <ListSkeleton />
       ) : (
         <FlatList
           data={visits}

@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { ActivityIndicator, Alert, FlatList, Pressable, View } from 'react-native';
+import { Alert, FlatList, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Empty, Header, PersonAvatar, Txt, VerifiedTick } from '@/components/ui';
+import { ListSkeleton } from '@/components/skeleton';
 import { api, errorMessage } from '@/lib/api';
 import { makeStyles, useColors } from '@/lib/theme';
 import type { Conversation } from '@/lib/types';
@@ -34,7 +35,7 @@ export default function RequestsScreen() {
     <SafeAreaView style={styles.screen}>
       <Header title="Message requests" subtitle="From people you don't follow" />
       {query.isPending ? (
-        <ActivityIndicator color={colors.muted} style={{ marginTop: 40 }} />
+        <ListSkeleton />
       ) : (
         <FlatList
           data={list}

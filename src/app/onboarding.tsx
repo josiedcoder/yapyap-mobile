@@ -46,9 +46,9 @@ const pages: Page[] = [
   {
     key: 'gifts',
     clip: clips.tundeLive,
-    kicker: 'Coins & Stars',
-    title: 'Send gifts. Earn Stars.',
-    body: 'Fans send gifts with Coins. Every gift you receive becomes Stars you can see grow, live, as you stream.',
+    kicker: 'Coins & Gold',
+    title: 'Send gifts. Earn Gold.',
+    body: 'Fans send gifts with Coins. Every gift you receive becomes Gold you can watch grow, live, as you stream.',
     phone: (active) => <GiftsPhone active={active} />,
   },
   {

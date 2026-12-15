@@ -227,7 +227,7 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
                       <Txt size={12} weight="bold" color="#fff" numberOfLines={1}>
                         {b.from?.name ?? 'Someone'}
                       </Txt>
-                      <Txt size={11} color="rgba(255,255,255,0.9)">+{b.coins.toLocaleString()} Stars</Txt>
+                      <Txt size={11} color="rgba(255,255,255,0.9)">+{b.coins.toLocaleString()} Gold</Txt>
                     </View>
                     <Txt size={24}>{giftEmoji[b.gift.id] ?? '🎁'}</Txt>
                   </Animated.View>
@@ -305,7 +305,7 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
 
       <Sheet open={ending} onClose={() => setEnding(false)} title="End your live?">
         <Txt color={colors.muted}>
-          {viewers} {viewers === 1 ? 'person is' : 'people are'} watching, and you’ve earned {stars.toLocaleString()} Stars so far.
+          {viewers} {viewers === 1 ? 'person is' : 'people are'} watching, and you’ve earned {stars.toLocaleString()} Gold so far.
         </Txt>
         <Button label={busy ? 'Ending…' : 'End live'} size="lg" block disabled={busy} onPress={end} />
         <Button label="Keep going" variant="ghost" size="lg" block onPress={() => setEnding(false)} />
@@ -334,7 +334,7 @@ function Summary({ summary }: { summary: LiveSummary }) {
               {summary.stars.toLocaleString()}
             </Txt>
             <Txt size={12} color={colors.muted}>
-              Stars earned{summary.starsValue ? ` · about ₦${summary.starsValue.toLocaleString()}` : ''}
+              Gold earned{summary.starsValue ? ` · about ₦${summary.starsValue.toLocaleString()}` : ''}
             </Txt>
           </View>
         </View>

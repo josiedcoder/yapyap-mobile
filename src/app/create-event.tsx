@@ -204,7 +204,7 @@ export default function CreateEventScreen() {
             <ListRow
               icon="ticket"
               label="Paid event"
-              sub={paid ? (kind === 'online' ? 'Tickets in coins. You earn 1 Star per coin.' : 'People pay you at the door') : 'Anyone can RSVP for free'}
+              sub={paid ? (kind === 'online' ? 'Tickets in coins. You earn Gold for every coin.' : 'People pay you at the door') : 'Anyone can RSVP for free'}
               right={<Toggle value={paid} onChange={setPaid} label="Paid event" />}
               last
             />

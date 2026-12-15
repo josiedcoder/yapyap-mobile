@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
 import { AvatarStack, Button, Coin, DarkPill, Empty, Field, Header, IconButton, Media, Sheet, Txt, UnderlineTabs } from '@/components/ui';
+import { ListSkeleton } from '@/components/skeleton';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { pickAndUpload } from '@/lib/pick';
@@ -86,7 +87,7 @@ export default function HousesScreen() {
 
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
         {query.isPending ? (
-          <ActivityIndicator color={colors.muted} style={{ marginTop: 40 }} />
+          <ListSkeleton rows={6} square style={{ paddingTop: 12 }} />
         ) : tab === 'Your houses' ? (
           <View style={{ paddingTop: 6 }}>
             {!mine.length && <Empty icon="house" title="No houses yet" note="Join a house from Discover, or start your own." />}

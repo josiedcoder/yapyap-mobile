@@ -14,7 +14,7 @@ export type PushCategory = 'lives' | 'messages' | 'gifts' | 'follows' | 'events'
 export const pushCategories: { key: PushCategory; label: string; note: string }[] = [
   { key: 'lives', label: 'Lives', note: 'When people you follow go live, and stage invites' },
   { key: 'messages', label: 'Messages', note: 'New messages and message requests' },
-  { key: 'gifts', label: 'Gifts and Stars', note: 'Gifts you get in chats, and Stars you earn' },
+  { key: 'gifts', label: 'Gifts and Gold', note: 'Gifts you get in chats, and Gold you earn' },
   { key: 'follows', label: 'New followers', note: 'When someone follows you' },
   { key: 'events', label: 'Events', note: 'New events, tickets sold, and reminders before they start' },
   { key: 'houses', label: 'Houses', note: 'Join requests, new members and house lives' },
@@ -73,7 +73,7 @@ async function ensureChannels() {
   await Promise.all([
     Notifications.setNotificationChannelAsync('lives', { ...base, name: 'Lives', description: 'People you follow going live, stage invites', importance: AndroidImportance.MAX }),
     Notifications.setNotificationChannelAsync('messages', { ...base, name: 'Messages', description: 'New messages and requests', importance: AndroidImportance.MAX }),
-    Notifications.setNotificationChannelAsync('gifts', { ...base, name: 'Gifts and Stars', description: 'Gifts and earnings' }),
+    Notifications.setNotificationChannelAsync('gifts', { ...base, name: 'Gifts and Gold', description: 'Gifts and earnings' }),
     Notifications.setNotificationChannelAsync('activity', { ...base, name: 'Activity', description: 'Followers, events and houses' }),
   ]).catch(() => {});
 }

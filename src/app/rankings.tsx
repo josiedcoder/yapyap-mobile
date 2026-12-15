@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
+import { FlatList, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Chips, Coin, Empty, Header, PersonAvatar, Star, Txt, UnderlineTabs, VerifiedTick } from '@/components/ui';
+import { ListSkeleton } from '@/components/skeleton';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { makeStyles, useColors } from '@/lib/theme';
@@ -37,11 +38,11 @@ export default function RankingsScreen() {
 
   return (
     <SafeAreaView style={styles.screen}>
-      <Header title="Rankings" subtitle={t === 'hosts' ? 'Stars earned from gifts' : 'Coins spent on gifts'} />
+      <Header title="Rankings" subtitle={t === 'hosts' ? 'Gold earned from gifts' : 'Coins spent on gifts'} />
       <UnderlineTabs options={types} value={type} onChange={setType} />
       <Chips options={periods} value={period} onChange={setPeriod} />
       {query.isPending ? (
-        <ActivityIndicator color={colors.muted} style={{ marginTop: 40 }} />
+        <ListSkeleton rows={9} />
       ) : (
         <FlatList
           data={rest}

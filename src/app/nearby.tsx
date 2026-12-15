@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { HiddenNotice } from '@/components/discovery';
 import { Icon } from '@/components/icon';
 import { Button, Chips, Empty, Header, Media, PersonAvatar, Txt, VerifiedTick } from '@/components/ui';
+import { ListSkeleton } from '@/components/skeleton';
 import { api } from '@/lib/api';
 import { useFollows } from '@/lib/follow';
 import { useMePerson } from '@/lib/session';
@@ -85,7 +86,7 @@ export default function NearbyScreen() {
         <HiddenNotice />
         <Chips options={filters} value={filter} onChange={setFilter} />
 
-        {query.isPending && <ActivityIndicator color={colors.muted} style={{ marginTop: 30 }} />}
+        {query.isPending && <ListSkeleton rows={6} square />}
         {!query.isPending && !list.length && <Empty icon="user" title="No one here yet" note={filter === 'All' ? `Nobody else lists ${city} yet.` : 'Try another filter.'} />}
         <View style={{ gap: 8, paddingHorizontal: gutter }}>
           {list.map(({ person: p, distance, isFollowing }) => {

@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, TextInput, View } from 'react-native';
+import { Alert, FlatList, Pressable, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { Button, Empty, Header, PersonAvatar, Txt, UnderlineTabs, VerifiedTick } from '@/components/ui';
+import { ListSkeleton } from '@/components/skeleton';
 import { api, errorMessage } from '@/lib/api';
 import { openChat } from '@/lib/chat';
 import { haptics } from '@/lib/haptics';
@@ -66,7 +67,7 @@ export default function ConnectionsScreen() {
       {!userId ? (
         <Empty icon="user" title="Sign in to see your people" />
       ) : query.isPending ? (
-        <ActivityIndicator color={colors.muted} style={{ marginTop: 40 }} />
+        <ListSkeleton />
       ) : (
         <FlatList
           data={rows}

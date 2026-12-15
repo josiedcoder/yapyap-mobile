@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { Button, Coin, Empty, IconButton, ListRow, Media, PersonAvatar, Sheet, Txt, VerifiedTick } from '@/components/ui';
+import { ChatSkeleton } from '@/components/skeleton';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { pickAndUpload } from '@/lib/pick';
@@ -81,9 +82,13 @@ export default function ChatScreen() {
             <Icon name="back" />
           </Pressable>
         </View>
-        <View style={{ flex: 1, justifyContent: 'center' }}>
-          {query.isError ? <Empty icon="chat" title="Can’t open this chat" note={errorMessage(query.error)} /> : <ActivityIndicator color={colors.muted} />}
-        </View>
+        {query.isError ? (
+          <View style={{ flex: 1, justifyContent: 'center' }}>
+            <Empty icon="chat" title="Can’t open this chat" note={errorMessage(query.error)} />
+          </View>
+        ) : (
+          <ChatSkeleton />
+        )}
       </SafeAreaView>
     );
   }
@@ -269,7 +274,7 @@ export default function ChatScreen() {
               <View style={styles.gate}>
                 <Coin size={20} />
                 <Txt size={13} style={{ flex: 1, lineHeight: 18 }}>
-                  {p.name} asks for a gift of {need}+ coins to start a chat. It goes to them as Stars.
+                  {p.name} asks for a gift of {need}+ coins to start a chat. It goes to them as Gold.
                 </Txt>
               </View>
             )}

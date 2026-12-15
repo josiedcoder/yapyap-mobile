@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { Button, Empty, IconButton, PersonAvatar, SectionHeader, Txt, VerifiedTick } from '@/components/ui';
+import { ListSkeleton } from '@/components/skeleton';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { makeStyles, useColors } from '@/lib/theme';
@@ -48,7 +49,7 @@ export default function MessagesScreen() {
           <Button label="Sign up" size="lg" block onPress={() => requireAuth('send messages')} />
         </View>
       ) : query.isPending ? (
-        <ActivityIndicator color={colors.muted} style={{ marginTop: 40 }} />
+        <ListSkeleton rows={8} style={{ paddingTop: 12 }} />
       ) : (
         <FlatList
           data={list}

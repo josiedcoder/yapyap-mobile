@@ -4,6 +4,7 @@ import { ActivityIndicator, AppState, Linking, ScrollView, View } from 'react-na
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Group, Header, ListRow, Toggle, Txt } from '@/components/ui';
+import { SettingsSkeleton } from '@/components/skeleton';
 import { api } from '@/lib/api';
 import { enablePush, isPushSupported, pushCategories, pushPermission, type PushCategory } from '@/lib/push';
 import { useSession } from '@/lib/session';
@@ -84,8 +85,8 @@ export default function NotificationSettingsScreen() {
 
             <Group title="Tell me about">
               {settings.isPending ? (
-                <View style={{ padding: 20 }}>
-                  <ActivityIndicator color={colors.muted} />
+                <View style={{ padding: 16 }}>
+                  <SettingsSkeleton />
                 </View>
               ) : (
                 pushCategories.map((c, i) => (

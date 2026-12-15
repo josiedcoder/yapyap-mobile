@@ -2,12 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, View } from 'react-native';
+import { Alert, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useDiscoverable } from '@/components/discovery';
 import { Icon, type IconName } from '@/components/icon';
 import { Button, Group, Header, ListRow, PersonAvatar, Sheet, Toggle, Txt } from '@/components/ui';
+import { ListSkeleton } from '@/components/skeleton';
 import { api, errorMessage } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { placeOf } from '@/lib/place';
@@ -47,7 +48,7 @@ export default function SettingsScreen() {
   const deleteAccount = () =>
     Alert.alert(
       'Delete your account?',
-      'Your profile, lives, messages, coins and Stars are deleted for good. This can’t be undone.',
+      'Your profile, lives, messages, coins and Gold are deleted for good. This can’t be undone.',
       [
         { text: 'Keep my account', style: 'cancel' },
         {
@@ -88,7 +89,7 @@ export default function SettingsScreen() {
 
             <Group title="Money">
               <ListRow icon="wallet" label="Coins" note={me.coins.toLocaleString()} onPress={() => router.push('/wallet')} />
-              <ListRow icon="sparkle" label="Stars and earnings" note={me.stars.toLocaleString()} onPress={() => router.push({ pathname: '/wallet', params: { tab: 'Earnings' } })} />
+              <ListRow icon="sparkle" label="Gold and earnings" note={me.stars.toLocaleString()} onPress={() => router.push({ pathname: '/wallet', params: { tab: 'Earnings' } })} />
               <ListRow icon="ticket" label="Tickets" onPress={() => router.push('/tickets')} last />
             </Group>
 
@@ -108,7 +109,7 @@ export default function SettingsScreen() {
           </>
         ) : (
           <Group title="Account">
-            <ListRow icon="user" label="Sign up or log in" sub="Go live, send gifts, chat and earn Stars" onPress={() => requireAuth()} last />
+            <ListRow icon="user" label="Sign up or log in" sub="Go live, send gifts, chat and earn Gold" onPress={() => requireAuth()} last />
           </Group>
         )}
 
@@ -157,7 +158,7 @@ export default function SettingsScreen() {
 
       <Sheet open={blockedOpen} onClose={() => setBlockedOpen(false)} title="Blocked people">
         {blocked.isPending ? (
-          <ActivityIndicator color={colors.muted} />
+          <ListSkeleton rows={3} style={{ paddingHorizontal: 0 }} />
         ) : !blocked.data?.people.length ? (
           <Txt color={colors.muted}>You haven’t blocked anyone.</Txt>
         ) : (

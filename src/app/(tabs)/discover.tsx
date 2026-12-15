@@ -8,6 +8,7 @@ import { HiddenNotice } from '@/components/discovery';
 import { Icon } from '@/components/icon';
 import { PlaceFilter, type PlaceQuery } from '@/components/place-filter';
 import { Button, DarkPill, Empty, IconButton, Media, PersonAvatar, ScreenTitle, Txt, VerifiedTick } from '@/components/ui';
+import { GridSkeleton } from '@/components/skeleton';
 import { api } from '@/lib/api';
 import { useFollows } from '@/lib/follow';
 import { placeOf } from '@/lib/place';
@@ -74,7 +75,7 @@ export default function DiscoverScreen() {
         }
         ListEmptyComponent={
           people.isPending ? (
-            <ActivityIndicator color={colors.muted} style={{ marginVertical: 40 }} />
+            <GridSkeleton count={6} aspect={1.35} style={{ paddingTop: 4 }} />
           ) : people.isError ? (
             <View style={{ alignItems: 'center' }}>
               <Empty icon="user" title="Couldn’t load people" note="Check your connection and try again." />

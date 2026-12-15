@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
 import { AvatarStack, Button, Coin, DarkPill, Empty, Header, Media, PersonAvatar, Sheet, Txt, VerifiedTick } from '@/components/ui';
+import { DetailSkeleton } from '@/components/skeleton';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { report } from '@/lib/report';
@@ -31,9 +32,13 @@ export default function EventScreen() {
     return (
       <SafeAreaView style={styles.screen}>
         <Header />
-        <View style={{ flex: 1, justifyContent: 'center' }}>
-          {query.isError ? <Empty icon="calendar" title="Can’t open this event" note={errorMessage(query.error)} /> : <ActivityIndicator color={colors.muted} />}
-        </View>
+        {query.isError ? (
+          <View style={{ flex: 1, justifyContent: 'center' }}>
+            <Empty icon="calendar" title="Can’t open this event" note={errorMessage(query.error)} />
+          </View>
+        ) : (
+          <DetailSkeleton cover={240} />
+        )}
       </SafeAreaView>
     );
   }
@@ -126,7 +131,7 @@ export default function EventScreen() {
           <Info
             icon="ticket"
             title={free ? 'Free' : e.coins ? `${e.coins} coins` : e.price!}
-            note={free ? 'Just RSVP' : e.coins ? `Paid in coins, goes to ${e.host.name} as Stars` : 'Paid at the door'}
+            note={free ? 'Just RSVP' : e.coins ? `Paid in coins, goes to ${e.host.name} as Gold` : 'Paid at the door'}
           />
           {have && e.ticketCode && <Info icon="check" title={`Ticket ${e.ticketCode}`} note="Show this code at the door" />}
 
@@ -230,7 +235,7 @@ export default function EventScreen() {
         </View>
         <Button label={busy ? 'Paying…' : 'Pay with coins'} size="lg" block disabled={busy} onPress={rsvp} />
         <Txt size={12} color={colors.muted} style={{ textAlign: 'center' }}>
-          You have {(me?.coins ?? 0).toLocaleString()} coins. {e.host.name} gets {e.coins} Stars.
+          You have {(me?.coins ?? 0).toLocaleString()} coins. {e.host.name} gets {e.coins} Gold.
         </Txt>
       </Sheet>
     </View>

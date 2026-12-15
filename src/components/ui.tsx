@@ -235,13 +235,18 @@ export function Coin({ size = 18, inverted }: { size?: number; inverted?: boolea
   );
 }
 
-/** Stars: what people earn from gifts, tickets and houses (coins are what they buy). */
+/**
+ * Gold: what people earn from gifts, tickets and houses (coins are what they buy).
+ * In code it's still "stars", the name it had first.
+ */
 export const STAR_COLOR = '#FF9F1C';
 export function Star({ size = 18 }: { size?: number }) {
+  // A gold bar on an amber disc.
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Circle cx={12} cy={12} r={12} fill={STAR_COLOR} />
-      <Path d="M12 5.2l2.05 4.16 4.6.67-3.33 3.24.79 4.58L12 15.7l-4.11 2.15.79-4.58-3.33-3.24 4.6-.67z" fill="#fff" />
+      <Path d="M8.6 7.6h6.8a.8.8 0 0 1 .76.55l2.2 7.2a.8.8 0 0 1-.77 1.05H6.41a.8.8 0 0 1-.77-1.05l2.2-7.2a.8.8 0 0 1 .76-.55z" fill="#fff" />
+      <Path d="M9.6 9.4h4.8" stroke={STAR_COLOR} strokeWidth={1.3} strokeLinecap="round" />
     </Svg>
   );
 }

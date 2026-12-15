@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
 import { Button, Chips, Empty, Header, IconButton, Media, PersonAvatar, Txt } from '@/components/ui';
+import { ListSkeleton } from '@/components/skeleton';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import type { Notice } from '@/lib/types';
@@ -76,7 +77,7 @@ export default function NotificationsScreen() {
             <Button label="Sign up" size="lg" block onPress={() => requireAuth()} />
           </View>
         )}
-        {signedIn && query.isPending && <ActivityIndicator color={colors.muted} style={{ marginTop: 40 }} />}
+        {signedIn && query.isPending && <ListSkeleton rows={8} style={{ paddingTop: 16 }} />}
         {signedIn && !query.isPending && !list.length && <Empty icon="bell" title="Nothing here yet" note="Follows, gifts and lives from people you follow show up here." />}
         {days.map((d) => {
           const items = list.filter((n) => n.day === d);

@@ -1,11 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, Share, useWindowDimensions, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Share, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
+import { ProfilePhotos } from '@/components/photos';
 import { Button, Coin, Empty, Header, LiveBadge, ListRow, Media, Sheet, Star, Tag, Txt, UnderlineTabs, VerifiedTick } from '@/components/ui';
+import { DetailSkeleton } from '@/components/skeleton';
 import { api, errorMessage } from '@/lib/api';
 import { openChat } from '@/lib/chat';
 import { haptics } from '@/lib/haptics';
@@ -37,12 +39,23 @@ export default function UserScreen() {
   if (!p) {
     return (
       <View style={styles.screen}>
-        <View style={{ paddingTop: insets.top }}>
-          <Header />
-        </View>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-          {query.isError ? <Empty icon="user" title="Can’t open this profile" note={errorMessage(query.error)} /> : <ActivityIndicator color={colors.muted} />}
-        </View>
+        {query.isError ? (
+          <>
+            <View style={{ paddingTop: insets.top }}>
+              <Header />
+            </View>
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+              <Empty icon="user" title="Can’t open this profile" note={errorMessage(query.error)} />
+            </View>
+          </>
+        ) : (
+          <>
+            <DetailSkeleton cover={420 + insets.top} />
+            <View style={{ position: 'absolute', left: 0, right: 0, top: insets.top }}>
+              <Header />
+            </View>
+          </>
+        )}
       </View>
     );
   }
@@ -102,7 +115,7 @@ export default function UserScreen() {
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
-        <Media source={person.photo ?? person.avatar} scrim style={{ height: 380 + insets.top }} iconSize={80}>
+        <ProfilePhotos photos={p.photos ?? [person.photo ?? person.avatar].filter((u): u is string => !!u)} height={420 + insets.top} topInset={insets.top}>
           <View style={styles.photoFoot}>
             {p.liveId && (
               <Pressable
@@ -133,7 +146,7 @@ export default function UserScreen() {
               {p.followsYou && <Tag>Follows you</Tag>}
             </View>
           </View>
-        </Media>
+        </ProfilePhotos>
 
         <View style={styles.body}>
           <View style={styles.facts}>
@@ -153,7 +166,7 @@ export default function UserScreen() {
           <View style={styles.stats}>
             <Stat value={p.followers} label="Followers" onPress={() => router.push({ pathname: '/connections', params: { id: person.id, tab: 'Followers' } })} />
             <Stat value={p.following} label="Following" onPress={() => router.push({ pathname: '/connections', params: { id: person.id, tab: 'Following' } })} />
-            <Stat value={p.starsEarned} label="Stars earned" star />
+            <Stat value={p.starsEarned} label="Gold earned" star />
           </View>
 
           {p.isMe ? (

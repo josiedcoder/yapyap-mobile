@@ -37,3 +37,33 @@ export async function pickAndUpload(kind: Kind, opts: { camera?: boolean; video?
   });
   return { key: await upload(kind, small.uri, 'image/jpeg'), uri: small.uri, video: false };
 }
+
+/**
+ * Lets the person choose several photos at once (up to `limit`), shrinks and uploads
+ * each one, handing each to `onUploaded` as it lands, so a later failure keeps the
+ * earlier ones. Returns what uploaded, in the order chosen.
+ */
+export async function pickManyAndUpload(kind: Kind, limit: number, onUploaded?: (photo: { key: string; uri: string }, done: number, total: number) => void) {
+  const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (!perm.granted) {
+    Alert.alert('Permission needed', 'Allow photo access in Settings to choose pictures.');
+    return [];
+  }
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images'],
+    allowsMultipleSelection: limit > 1,
+    selectionLimit: limit,
+    orderedSelection: true,
+    quality: 0.85,
+  });
+  if (result.canceled) return [];
+  const assets = result.assets.slice(0, limit);
+  const done: { key: string; uri: string }[] = [];
+  for (const asset of assets) {
+    const small = await manipulateAsync(asset.uri, [{ resize: { width: Math.min(asset.width || 1080, 1440) } }], { compress: 0.82, format: SaveFormat.JPEG });
+    const photo = { key: await upload(kind, small.uri, 'image/jpeg'), uri: small.uri };
+    done.push(photo);
+    onUploaded?.(photo, done.length, assets.length);
+  }
+  return done;
+}
