@@ -1,21 +1,21 @@
 {
   "expo": {
-    "name": "YapYap",
+    "name": "YapLive",
     "slug": "yapyap",
     "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "yapyap",
+    "scheme": "yaplive",
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/images/icon.png",
-      "bundleIdentifier": "com.yapyapapp.app",
+      "bundleIdentifier": "com.yap.live",
       "usesAppleSignIn": true,
       "supportsTablet": false,
       "infoPlist": {
-        "NSCameraUsageDescription": "YapYap uses your camera when you go live, join someone on stage or post a story.",
-        "NSMicrophoneUsageDescription": "YapYap uses your microphone when you go live or join someone on stage.",
-        "NSPhotoLibraryUsageDescription": "YapYap lets you pick photos for your profile, stories, events and chats.",
+        "NSCameraUsageDescription": "YapLive uses your camera when you go live, join someone on stage or post a story.",
+        "NSMicrophoneUsageDescription": "YapLive uses your microphone when you go live or join someone on stage.",
+        "NSPhotoLibraryUsageDescription": "YapLive lets you pick photos for your profile, stories, events and chats.",
         "ITSAppUsesNonExemptEncryption": false,
         "UIBackgroundModes": [
           "audio"
@@ -38,7 +38,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.yapyapapp.app",
+      "package": "com.yap.live",
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",
@@ -69,7 +69,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "YapYap uses your microphone when you go live or join someone on stage.",
+          "microphonePermission": "YapLive uses your microphone when you go live or join someone on stage.",
           "recordAudioAndroid": true,
           "enableBackgroundPlayback": false
         }
@@ -90,11 +90,21 @@
       [
         "@config-plugins/react-native-webrtc",
         {
-          "cameraPermission": "YapYap uses your camera when you go live, join someone on stage or post a story.",
-          "microphonePermission": "YapYap uses your microphone when you go live or join someone on stage."
+          "cameraPermission": "YapLive uses your camera when you go live, join someone on stage or post a story.",
+          "microphonePermission": "YapLive uses your microphone when you go live or join someone on stage."
         }
       ],
       "expo-apple-authentication",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "YapLive uses your location to fill in your town. Only the town's name is saved, never your exact location.",
+          "locationAlwaysPermission": false,
+          "locationAlwaysAndWhenInUsePermission": false,
+          "motionUsagePermission": false,
+          "locationFullAccuracyPermission": false
+        }
+      ],
       "expo-image-picker",
       "expo-asset",
       "expo-status-bar",

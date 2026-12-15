@@ -552,7 +552,7 @@ export function profileFor(p: Person): Profile {
   const fallback: Moment[] = [p.photo, scenes.cafe, scenes.mountain, scenes.blueRoom].filter((x): x is number => !!x).map((image) => ({ image }));
   return {
     handle: `@${p.id}${p.verified ? '' : '.yap'}`,
-    bio: bios[p.id] ?? `${p.job ?? 'On YapYap'} from ${p.city ?? 'somewhere lovely'}. Say hi in my lives.`,
+    bio: bios[p.id] ?? `${p.job ?? 'On YapLive'} from ${p.city ?? 'somewhere lovely'}. Say hi in my lives.`,
     following: p.verified ? '214' : '486',
     likes: p.verified ? '1.2M' : '38K',
     joined: p.verified ? 'Joined March 2025' : 'Joined August 2026',
@@ -592,7 +592,7 @@ export const houses: House[] = [
   { id: 'glow-gang', name: 'Glow Gang', cover: scenes.mirror, about: 'Makeup tips, product drops and weekly tutorials with Adaeze. Members get the masterclass replay.', access: 'paid', coins: 300, members: '1.2K', faces: [P('adaeze'), P('zainab'), P('imani')], host: P('adaeze'), online: 38, joined: true, unread: 12, last: 'Poll: which look for Saturday?', tags: ['Beauty'] },
   { id: 'afrobeats-heads', name: 'Afrobeats Heads', cover: scenes.blueRoom, about: 'New music, hot takes and listening parties every Saturday.', access: 'free', members: '22K', faces: [P('amara'), P('chidi'), P('thandi'), P('jabari')], host: P('amara'), online: 610, joined: true, last: 'DJ Amara: tracklist for Saturday is up', tags: ['Music'] },
   { id: 'ludo-kings', name: 'Ludo Kings', cover: photos.boys, about: 'Tournaments, rematches and trash talk. Weekly prizes in coins.', access: 'free', members: '5.1K', faces: [P('chidi'), P('kofi'), P('efua')], host: P('chidi'), online: 87, joined: true, last: 'Kofi: rematch at 9?', tags: ['Games'] },
-  { id: 'creators-circle', name: 'Creators Circle', cover: scenes.camera, about: 'For creators growing on YapYap. Ask to join and tell us what you make.', access: 'private', members: '640', faces: [P('kwame'), P('ama'), P('bisi')], host: P('kwame'), online: 21, tags: ['Creators'] },
+  { id: 'creators-circle', name: 'Creators Circle', cover: scenes.camera, about: 'For creators growing on YapLive. Ask to join and tell us what you make.', access: 'private', members: '640', faces: [P('kwame'), P('ama'), P('bisi')], host: P('kwame'), online: 21, tags: ['Creators'] },
   { id: 'naija-banter', name: 'Football Banter', cover: photos.squad, about: 'Match threads, predictions and watch parties.', access: 'free', members: '14K', faces: [P('emeka'), P('kojo'), P('olu')], host: P('emeka'), online: 330, tags: ['Sports'] },
   { id: 'soft-life', name: 'Soft Life Travel', cover: scenes.beach, about: 'Weekend trips, beach days and travel deals across Africa.', access: 'paid', coins: 150, members: '2.3K', faces: [P('bisi'), P('fatou'), P('sade')], host: P('bisi'), online: 44, tags: ['Travel'] },
   { id: 'nairobi-hikers', name: 'Nairobi Hikers', cover: scenes.mountain, about: 'Sunrise hikes around Nairobi. Private so we can share meeting points safely.', access: 'private', members: '390', faces: [P('wanjiru'), P('jabari')], host: P('wanjiru'), online: 9, tags: ['Outdoors'] },

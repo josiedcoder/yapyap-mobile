@@ -12,6 +12,7 @@ import { haptics } from '@/lib/haptics';
 import { report } from '@/lib/report';
 import { useSession } from '@/lib/session';
 import { makeStyles, useColors } from '@/lib/theme';
+import { placeOf } from '@/lib/place';
 import { clipOf, type Profile } from '@/lib/types';
 import { gutter, radius } from '@/theme';
 
@@ -70,7 +71,7 @@ export default function UserScreen() {
   };
   const share = () => {
     setMenu(false);
-    void Share.share({ message: `${person.name} (@${person.handle}) is on YapYap. Come watch their lives.` });
+    void Share.share({ message: `${person.name} (@${person.handle}) is on YapLive. Come watch their lives.` });
   };
   const block = () => {
     setMenu(false);
@@ -138,7 +139,7 @@ export default function UserScreen() {
           <View style={styles.facts}>
             {!!person.job && <Fact icon="sparkle" text={person.job} />}
             {!!person.nationality && <Fact icon="globe" text={person.nationality} />}
-            {!!person.city && <Fact icon="pin" text={person.city} />}
+            {!!placeOf(person) && <Fact icon="pin" text={placeOf(person)!} />}
           </View>
           {!!p.bio && (
             <Txt size={14} style={{ lineHeight: 20 }}>

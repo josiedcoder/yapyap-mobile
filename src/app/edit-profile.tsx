@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PlaceFields, type Place } from '@/components/discovery';
 import { Icon } from '@/components/icon';
 import { Button, Coin, Field, Header, Media, Txt } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
@@ -26,7 +27,7 @@ export default function EditProfileScreen() {
   const [handle, setHandle] = useState(me?.handle ?? '');
   const [job, setJob] = useState(me?.job ?? '');
   const [bio, setBio] = useState(me?.bio ?? '');
-  const [city, setCity] = useState(me?.city ?? '');
+  const [place, setPlace] = useState<Place>({ town: me?.town ?? '', city: me?.city ?? '', country: me?.country ?? null });
   const [nationality, setNationality] = useState(me?.nationality ?? '');
   const [languages, setLanguages] = useState(me?.languages ?? '');
   const [gate, setGate] = useState<number | null>(me?.giftToMessage ?? null);
@@ -59,7 +60,9 @@ export default function EditProfileScreen() {
           handle: handle.trim().replace(/^@/, '').toLowerCase(),
           job: job.trim() || null,
           bio: bio.trim(),
-          city: city.trim() || null,
+          city: place.city.trim() || null,
+          town: place.town.trim() || null,
+          country: place.country,
           nationality: nationality.trim() || null,
           languages: languages.trim() || null,
           giftToMessage: gate,
@@ -122,7 +125,10 @@ export default function EditProfileScreen() {
           <Field label="Username" value={handle} onChangeText={setHandle} autoCapitalize="none" autoCorrect={false} maxLength={30} hint={`@${handle.replace(/^@/, '').toLowerCase()}`} />
           <Field label="Profession" value={job} onChangeText={setJob} placeholder="What do you do?" maxLength={60} />
           <Field label="Bio" value={bio} onChangeText={setBio} multiline maxLength={300} hint={`${bio.length}/300`} />
-          <Field label="City" value={city} onChangeText={setCity} placeholder="e.g. Lagos" maxLength={60} hint="Shown on your profile and used for People near you" />
+          <PlaceFields value={place} onChange={setPlace} />
+          <Txt size={12} color={colors.muted} style={{ marginTop: -8, lineHeight: 17 }}>
+            {me.discoverable === false ? 'You’re hidden on Discover, so only your city shows on your profile.' : 'Shown on your profile and on Discover. Never your exact location.'}
+          </Txt>
           <Field label="Nationality" value={nationality} onChangeText={setNationality} placeholder="e.g. Nigerian" maxLength={60} />
           <Field label="Languages" value={languages} onChangeText={setLanguages} placeholder="e.g. English, Igbo, Pidgin" maxLength={120} />
 

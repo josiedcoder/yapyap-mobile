@@ -20,6 +20,7 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GameLogo } from '@/components/game-logo';
+import { Logo } from '@/components/logo';
 import { Icon } from '@/components/icon';
 import { Coin, LiveBadge, Media, Star, STAR_COLOR, Txt, type Clip } from '@/components/ui';
 import { clips, photos, scenes } from '@/data/sample';
@@ -70,8 +71,8 @@ const pages: Page[] = [
     key: 'discover',
     clip: clips.amaDance,
     kicker: 'Discover',
-    title: 'Stories from across Africa',
-    body: 'Catch stories, follow creators and see who’s live near you, from Lagos to Nairobi.',
+    title: 'Meet people near you',
+    body: 'See who’s in your town and across Africa, follow them and catch their stories. You choose if people can see you.',
     phone: (active) => <DiscoverPhone active={active} />,
   },
 ];
@@ -118,16 +119,7 @@ function Onboarding() {
 
       <SafeAreaView style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: gutter, height: 48 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <View style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center' }}>
-              <Txt size={18} weight="displayHeavy" color={colors.onYellow}>
-                Y
-              </Txt>
-            </View>
-            <Txt size={20} weight="displayHeavy" color="#fff" style={{ letterSpacing: -0.5 }}>
-              YapYap
-            </Txt>
-          </View>
+          <Logo size={30} text={20} color="#fff" />
           {!last && (
             <Pressable accessibilityRole="button" onPress={done} hitSlop={12}>
               <Txt weight="semibold" color="rgba(255,255,255,0.8)">
@@ -470,10 +462,10 @@ function HousesPhone({ active }: { active: boolean }) {
 function DiscoverPhone({ active }: { active: boolean }) {
   const ring = [photos.yemi, photos.fatou, photos.adaeze, photos.kofi];
   const tiles = [
-    { src: scenes.beach, h: 92 },
-    { src: photos.thandi, h: 120 },
-    { src: photos.besties, h: 110 },
-    { src: scenes.mirror, h: 84 },
+    { src: photos.zainab, h: 106, town: 'Wuse' },
+    { src: photos.thandi, h: 106, town: 'Sandton' },
+    { src: photos.tolu, h: 100, town: 'Lekki' },
+    { src: photos.kwame, h: 100, town: 'Osu' },
   ];
   return (
     <View style={{ flex: 1, paddingTop: 30, paddingHorizontal: 8, gap: 8 }}>
@@ -492,6 +484,12 @@ function DiscoverPhone({ active }: { active: boolean }) {
               .map((t, i) => (
                 <Pop key={i} active={active} delay={600 + (col + i * 2) * 180} style={{ height: t.h, borderRadius: 10, overflow: 'hidden' }}>
                   <Media source={t.src} style={{ flex: 1, borderRadius: 10 }} />
+                  <View style={{ position: 'absolute', left: 5, top: 5, flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 5, height: 15, borderRadius: 4, backgroundColor: 'rgba(0,0,0,0.6)' }}>
+                    <Icon name="pin" size={8} color="#fff" strokeWidth={2.4} />
+                    <Txt size={8} weight="bold" color="#fff">
+                      {t.town}
+                    </Txt>
+                  </View>
                 </Pop>
               ))}
           </View>

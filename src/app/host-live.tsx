@@ -295,7 +295,7 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Share your live"
-              onPress={() => void Share.share({ message: `I'm live on YapYap! Come and watch.` })}
+              onPress={() => void Share.share({ message: `I'm live on YapLive! Come and watch.` })}
               style={styles.round}>
               <Icon name="share" color={colors.white} />
             </Pressable>

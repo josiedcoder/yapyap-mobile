@@ -3,7 +3,7 @@ import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
-/** The YapYap API. EXPO_PUBLIC_API_URL overrides app.json's extra.apiUrl (local dev). */
+/** The YapLive API. EXPO_PUBLIC_API_URL overrides app.json's extra.apiUrl (local dev). */
 export const API_URL: string =
   process.env.EXPO_PUBLIC_API_URL ?? (Constants.expoConfig?.extra?.apiUrl as string) ?? 'https://yapyap-api.fanzyapp.com';
 
@@ -108,7 +108,7 @@ export async function api<T = unknown>(path: string, { method = 'GET', body }: O
       if (await refresh()) res = await send();
     }
   } catch {
-    throw new ApiError(0, 'offline', "Can't reach YapYap. Check your connection.");
+    throw new ApiError(0, 'offline', "Can't reach YapLive. Check your connection.");
   }
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));

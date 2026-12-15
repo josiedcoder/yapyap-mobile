@@ -4,7 +4,7 @@
  */
 module.exports = {
   type: 'notification-service',
-  name: 'YapYapNotificationService',
+  name: 'YapLiveNotificationService',
   bundleIdentifier: '.notificationservice',
   deploymentTarget: '16.4',
   frameworks: ['UserNotifications', 'Intents'],

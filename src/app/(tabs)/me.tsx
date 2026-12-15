@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { postStory } from '@/lib/stories';
 import { makeStyles, useColors } from '@/lib/theme';
+import { placeOf } from '@/lib/place';
 import { clipOf, compact, type Person, type Profile, type Wallet } from '@/lib/types';
 import { gutter, radius } from '@/theme';
 
@@ -73,7 +74,7 @@ function MyProfile() {
         <Txt size={15} weight="bold" style={{ flex: 1, paddingLeft: 8 }}>
           @{me.handle}
         </Txt>
-        <IconButton name="share" label="Share profile" onPress={() => void Share.share({ message: `Find me on YapYap: @${me.handle}` })} />
+        <IconButton name="share" label="Share profile" onPress={() => void Share.share({ message: `Find me on YapLive: @${me.handle}` })} />
         <IconButton name="trophy" label="Rankings" onPress={() => router.push('/rankings')} />
         <IconButton name="settings" label="Settings" onPress={() => router.push('/settings')} />
       </View>
@@ -104,9 +105,9 @@ function MyProfile() {
             </Txt>
             {me.verified && <VerifiedTick size={18} />}
           </View>
-          {!!(me.job || me.city) && (
+          {!!(me.job || placeOf(me)) && (
             <Txt size={13} color={colors.muted}>
-              {[me.job, me.nationality, me.city].filter(Boolean).join(' · ')}
+              {[me.job, me.nationality, placeOf(me)].filter(Boolean).join(' · ')}
             </Txt>
           )}
           {!!me.bio && (

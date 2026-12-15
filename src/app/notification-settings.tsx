@@ -50,7 +50,7 @@ export default function NotificationSettingsScreen() {
       <Header title="Notifications" />
       <ScrollView contentContainerStyle={styles.body}>
         {!isPushSupported ? (
-          <Txt color={colors.muted}>Notifications work in the YapYap app on your phone.</Txt>
+          <Txt color={colors.muted}>Notifications work in the YapLive app on your phone.</Txt>
         ) : !signedIn ? (
           <View style={{ gap: 12 }}>
             <Txt color={colors.muted}>Sign up to get notified when people you follow go live, message you or send gifts.</Txt>

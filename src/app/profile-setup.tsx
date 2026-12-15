@@ -5,8 +5,9 @@ import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PlaceFields, type Place } from '@/components/discovery';
 import { Icon } from '@/components/icon';
-import { Button, Field, Media, Txt } from '@/components/ui';
+import { Button, Field, Group, ListRow, Media, Toggle, Txt } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { pickAndUpload } from '@/lib/pick';
@@ -17,7 +18,7 @@ import { gutter, radius } from '@/theme';
 
 const interests = ['Music', 'Comedy', 'Dance', 'Games', 'Food', 'Fashion', 'Beauty', 'Sports', 'Travel', 'Talk shows', 'Faith', 'Tech'];
 
-/** After signing up: photo, name, username, city and what they're into. */
+/** After signing up: photo and name, then Discover (town, shown or hidden), then what they're into. */
 export default function ProfileSetupScreen() {
   const colors = useColors();
   const styles = useStyles();
@@ -29,7 +30,8 @@ export default function ProfileSetupScreen() {
   const [name, setName] = useState(me?.name ?? '');
   const [handle, setHandle] = useState(me?.handle ?? '');
   const [job, setJob] = useState(me?.job ?? '');
-  const [city, setCity] = useState(me?.city ?? '');
+  const [place, setPlace] = useState<Place>({ town: me?.town ?? '', city: me?.city ?? '', country: me?.country ?? null });
+  const [showMe, setShowMe] = useState(true);
   const [picked, setPicked] = useState<Set<string>>(new Set(['Music', 'Comedy']));
   const [saving, setSaving] = useState(false);
 
@@ -45,19 +47,12 @@ export default function ProfileSetupScreen() {
     }
   };
 
-  const save = async () => {
+  const save = async (body: Record<string, unknown>) => {
     setSaving(true);
     try {
       const updated = await api<Me>('/me', {
         method: 'PATCH',
-        body: {
-          name: name.trim(),
-          handle: handle.trim().toLowerCase().replace(/^@/, ''),
-          job: job.trim() || null,
-          city: city.trim() || null,
-          ...(photo && { avatar: photo.key }),
-          profileDone: true,
-        },
+        body,
       });
       qc.setQueryData(['me'], updated);
       return true;
@@ -71,7 +66,17 @@ export default function ProfileSetupScreen() {
 
   const next = async () => {
     if (step === 0) {
-      if (await save()) setStep(1);
+      const saved = await save({
+        name: name.trim(),
+        handle: handle.trim().toLowerCase().replace(/^@/, ''),
+        job: job.trim() || null,
+        ...(photo && { avatar: photo.key }),
+      });
+      if (saved) setStep(1);
+      return;
+    }
+    if (step === 1) {
+      if (await save({ town: place.town.trim() || null, city: place.city.trim() || null, country: place.country, discoverable: showMe, profileDone: true })) setStep(2);
       return;
     }
     haptics.success();
@@ -84,7 +89,7 @@ export default function ProfileSetupScreen() {
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.progress}>
-        {[0, 1].map((i) => (
+        {[0, 1, 2].map((i) => (
           <View key={i} style={[styles.dash, i <= step && { backgroundColor: colors.text }]} />
         ))}
       </View>
@@ -116,7 +121,26 @@ export default function ProfileSetupScreen() {
               <Field label="Name" value={name} onChangeText={setName} placeholder="Your name" maxLength={60} />
               <Field label="Username" value={handle} onChangeText={setHandle} placeholder="e.g. nkechi.vibes" autoCapitalize="none" maxLength={30} hint="Letters, numbers, dots and underscores" />
               <Field label="What do you do?" value={job} onChangeText={setJob} placeholder="e.g. Nurse, DJ, Student" maxLength={60} />
-              <Field label="City" value={city} onChangeText={setCity} placeholder="e.g. Lagos" maxLength={60} hint="People in your city see you under Nearby" />
+            </>
+          ) : step === 1 ? (
+            <>
+              <Txt size={28} weight="display" style={{ letterSpacing: -0.5 }}>
+                Get discovered
+              </Txt>
+              <Txt color={colors.muted}>Discover is where people find new friends and creators near them.</Txt>
+              <Group>
+                <ListRow
+                  icon="eye"
+                  label="Show me on Discover"
+                  sub={showMe ? 'People can find you and see your town' : 'You’re hidden. People can still find you by name.'}
+                  right={<Toggle value={showMe} onChange={setShowMe} label="Show me on Discover" />}
+                  last
+                />
+              </Group>
+              <PlaceFields value={place} onChange={setPlace} />
+              <Txt size={12} color={colors.muted} style={{ lineHeight: 17 }}>
+                We only show the name of your town, never your exact location. You can change this any time in Settings.
+              </Txt>
             </>
           ) : (
             <>
@@ -155,11 +179,11 @@ export default function ProfileSetupScreen() {
         </KeyboardAwareScrollView>
         <View style={styles.footer}>
           <Button
-            label={step === 0 ? (saving ? 'Saving…' : 'Next') : 'Start yapping'}
+            label={step < 2 ? (saving ? 'Saving…' : 'Next') : 'Start yapping'}
             size="lg"
             block
-            haptic={step === 1 ? 'success' : 'tap'}
-            disabled={step === 0 ? !name.trim() || handle.trim().length < 3 || saving || uploading : picked.size < 1}
+            haptic={step === 2 ? 'success' : 'tap'}
+            disabled={step === 0 ? !name.trim() || handle.trim().length < 3 || saving || uploading : step === 1 ? saving : picked.size < 1}
             onPress={next}
           />
         </View>

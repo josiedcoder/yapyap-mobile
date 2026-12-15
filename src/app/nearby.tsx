@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { HiddenNotice } from '@/components/discovery';
 import { Icon } from '@/components/icon';
 import { Button, Chips, Empty, Header, Media, PersonAvatar, Txt, VerifiedTick } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -77,10 +78,11 @@ export default function NearbyScreen() {
         <View style={styles.visible}>
           <Icon name="pin" size={18} color={colors.muted} />
           <Txt size={12} color={colors.muted} style={{ flex: 1, lineHeight: 17 }}>
-            Based on the city on your profile. YapYap never shares your exact location. Change your city in Edit profile.
+            Based on the town and city on your profile. YapLive never shares your exact location. Change them in Edit profile.
           </Txt>
         </View>
 
+        <HiddenNotice />
         <Chips options={filters} value={filter} onChange={setFilter} />
 
         {query.isPending && <ActivityIndicator color={colors.muted} style={{ marginTop: 30 }} />}
@@ -104,7 +106,7 @@ export default function NearbyScreen() {
                   </Txt>
                   <View style={styles.nameRow}>
                     <Icon name="pin" size={12} color={colors.muted} strokeWidth={2.2} />
-                    <Txt size={12} color={colors.muted}>
+                    <Txt size={12} color={colors.muted} numberOfLines={1} style={{ flexShrink: 1 }}>
                       {distance}
                     </Txt>
                     {live && (

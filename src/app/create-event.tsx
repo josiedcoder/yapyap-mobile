@@ -15,7 +15,7 @@ import type { YapEvent } from '@/lib/types';
 import { gutter, radius } from '@/theme';
 
 const kinds: { key: 'online' | 'offline'; label: string; icon: IconName; note: string }[] = [
-  { key: 'online', label: 'Online', icon: 'globe', note: 'Runs as a live on YapYap' },
+  { key: 'online', label: 'Online', icon: 'globe', note: 'Runs as a live on YapLive' },
   { key: 'offline', label: 'In person', icon: 'pin', note: 'A place people go to' },
 ];
 const COIN_PRICES = [50, 100, 200, 500, 1000];

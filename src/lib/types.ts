@@ -10,6 +10,10 @@ export type Person = {
   photo?: Img;
   verified?: boolean;
   city?: string | null;
+  /** Where they live, as a two-letter code: NG, GH… */
+  country?: string | null;
+  /** The part of the city, e.g. Wuse. Missing for people hidden from Discover. */
+  town?: string | null;
   job?: string | null;
   nationality?: string | null;
   followers?: string;
@@ -29,6 +33,8 @@ export type Me = Person & {
   coinsSpent: number;
   giftToMessage: number | null;
   profileDone: boolean;
+  /** Shown to others on Discover. */
+  discoverable?: boolean;
   followingCount: number;
   hasPassword: boolean;
   joined: string;
@@ -134,10 +140,6 @@ export type HousePost =
 
 export type StoryRailItem = { id: string; person: Person; seen: boolean; following: boolean; mine: boolean };
 export type StoryFrame = { id: string; image: string | null; video: string | null; caption: string | null; ago: string };
-
-export type ForYouItem =
-  | { kind: 'story'; id: string; storyId: string; title: string; by: Person; image: string | null; video: string | null; height: number; isNew: boolean }
-  | { kind: 'profile'; id: string; person: Person; followedBy: string };
 
 export type Conversation = { id: string; person: Person; last: string; time: string; unread: number; online: boolean; accepted: boolean };
 export type DM = {

@@ -1,7 +1,7 @@
 import Svg, { Circle, Defs, Ellipse, G, Path, RadialGradient, Stop } from 'react-native-svg';
 
 /**
- * YapYap's own cartoon fighters. A pose is a set of joint positions on a
+ * YapLive's own cartoon fighters. A pose is a set of joint positions on a
  * 100 × 140 grid, facing right; the body is drawn from tapered, shaded limb
  * shapes around those joints, so any new move is just new joint positions.
  * Motion (blending poses over time) lives in fighter-motion.ts.

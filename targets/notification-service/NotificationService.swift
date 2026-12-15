@@ -3,7 +3,7 @@ import Intents
 import UIKit
 import UserNotifications
 
-/// Puts pictures on YapYap's pushes. The API (backend/src/lib/push.ts) sends:
+/// Puts pictures on YapLive's pushes. The API (backend/src/lib/push.ts) sends:
 /// - `avatar`: the person it's about. Shown round, where the app icon would be.
 /// - `image`: a live's or event's cover. Shown as the thumbnail on the right.
 /// - `from`: that person's id.

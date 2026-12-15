@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Logo } from '@/components/logo';
 import { Icon } from '@/components/icon';
 import { Button, DarkPill, IconButton, LiveBadge, Media, PersonAvatar, Star, Txt, VerifiedTick } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -51,14 +52,7 @@ export default function HomeScreen() {
     <SafeAreaView edges={['top']} style={styles.screen}>
       <View style={styles.top}>
         <View style={styles.logo}>
-          <View style={styles.logoMark}>
-            <Txt size={18} weight="displayHeavy" color={colors.onYellow}>
-              Y
-            </Txt>
-          </View>
-          <Txt size={24} weight="displayHeavy" style={{ letterSpacing: -0.7 }}>
-            YapYap
-          </Txt>
+          <Logo size={32} text={24} />
         </View>
         <IconButton name="search" label="Search" onPress={() => router.push('/search')} />
         <IconButton name="trophy" label="Rankings" onPress={() => router.push('/rankings')} />
@@ -269,8 +263,7 @@ function SoloTile({ live, width, height }: { live: Live; width: number; height: 
 const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   top: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 8 },
-  logo: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  logoMark: { width: 32, height: 32, borderRadius: 10, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center' },
+  logo: { flex: 1 },
   tabsScroll: { flexGrow: 0, flexShrink: 0, height: 44, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   tabs: { gap: 20, paddingHorizontal: gutter },
   tab: { justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },

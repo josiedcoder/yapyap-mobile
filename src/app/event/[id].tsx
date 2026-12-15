@@ -97,7 +97,7 @@ export default function EventScreen() {
         },
       },
     ]);
-  const share = () => void Share.share({ message: `${e.title} · ${e.when}. Join me on YapYap.` });
+  const share = () => void Share.share({ message: `${e.title} · ${e.when}. Join me on YapLive.` });
   const primary = () => {
     if (e.isHost) share();
     else if (have) {

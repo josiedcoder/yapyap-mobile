@@ -30,7 +30,7 @@ export default function PremiumScreen() {
             <Icon name="crown" size={30} color={colors.onYellow} />
           </View>
           <Txt size={28} weight="display" style={{ textAlign: 'center', letterSpacing: -0.5 }}>
-            YapYap Premium
+            YapLive Premium
           </Txt>
           <Txt size={14} color={colors.muted} style={{ textAlign: 'center', lineHeight: 20, maxWidth: 300 }}>
             Extra perks for people who yap a lot. We’re finishing it now.

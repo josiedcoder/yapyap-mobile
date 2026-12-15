@@ -98,7 +98,7 @@ function PushAsk({ onEnable, onLater }: { onEnable: () => void; onLater: () => v
           Never miss a live
         </Txt>
         <Txt size={14} color={colors.muted} style={{ textAlign: 'center', lineHeight: 20, maxWidth: 300 }}>
-          Turn on notifications and YapYap will tell you when something’s happening.
+          Turn on notifications and YapLive will tell you when something’s happening.
         </Txt>
       </View>
       <View style={styles.perks}>

@@ -1,5 +1,5 @@
 /**
- * YapYap design tokens. Yellow is only for main actions (Go Live, Join,
+ * YapLive design tokens. Yellow is only for main actions (Go Live, Join,
  * Get ticket) and unseen stories. LIVE tags are a small red badge.
  * Everything else stays grey.
  *

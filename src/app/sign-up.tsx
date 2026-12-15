@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Alert, BackHandler, Platform, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Logo } from '@/components/logo';
 import { Icon } from '@/components/icon';
 import { Button, LiveBadge, Media, Txt } from '@/components/ui';
 import { clips, photos, scenes } from '@/data/sample';
@@ -97,18 +98,11 @@ function SignUpBody() {
 
       <SafeAreaView edges={['bottom']} style={styles.bottom}>
         <View style={styles.logo}>
-          <View style={styles.logoMark}>
-            <Txt size={26} weight="displayHeavy" color={colors.onYellow}>
-              Y
-            </Txt>
-          </View>
-          <Txt size={34} weight="displayHeavy" style={{ letterSpacing: -1 }}>
-            YapYap
-          </Txt>
+          <Logo size={44} text={34} />
         </View>
         <Txt size={16} color={colors.muted} style={{ lineHeight: 22 }}>
           {isForced
-            ? 'Enjoying YapYap? Create your free account to keep watching, chatting and sending gifts.'
+            ? 'Enjoying YapLive? Create your free account to keep watching, chatting and sending gifts.'
             : reason
               ? `Create a free account to ${reason}.`
               : 'Go live, play games and meet people near you.'}
@@ -143,6 +137,5 @@ const useStyles = makeStyles((colors) => ({
   close: { position: 'absolute', right: gutter, top: 0 },
   closeBtn: { marginTop: 8, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: gutter, paddingTop: 28, paddingBottom: 12, backgroundColor: colors.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
-  logo: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 },
-  logoMark: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center' },
+  logo: { marginBottom: 6 },
 }));

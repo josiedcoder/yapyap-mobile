@@ -520,7 +520,7 @@ function MoreSheet({ open, onClose, live, requireAuth }: { open: boolean; onClos
           block
           onPress={() => {
             onClose();
-            void Share.share({ message: `${live.host.name} is live on YapYap: ${live.title ?? ''}`.trim() });
+            void Share.share({ message: `${live.host.name} is live on YapLive: ${live.title ?? ''}`.trim() });
           }}
         />
         <Button label="Report" icon="flag" variant="ghost" block onPress={reportLive} />

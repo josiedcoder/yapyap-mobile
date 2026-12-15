@@ -73,7 +73,7 @@ export default function UpdateScreen() {
             </Txt>
             <Txt size={15} color={colors.muted} style={styles.body}>
               {message ??
-                'A fresh YapYap is ready, with fixes and new features. Update to keep going live, chatting and earning Stars.'}
+                'A fresh YapLive is ready, with fixes and new features. Update to keep going live, chatting and earning Stars.'}
             </Txt>
           </Animated.View>
 

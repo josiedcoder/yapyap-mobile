@@ -44,7 +44,7 @@ function TruthOrDare() {
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   const [round, setRound] = useState(1);
   const [scores, setScores] = useState<number[]>(() => stage.map(() => 0));
-  const [chat, setChat] = useState<{ id: number; name: string; text: string }[]>([{ id: 0, name: 'YapYap', text: 'Truth or Dare is on. Keep it fun and keep it kind.' }]);
+  const [chat, setChat] = useState<{ id: number; name: string; text: string }[]>([{ id: 0, name: 'YapLive', text: 'Truth or Dare is on. Keep it fun and keep it kind.' }]);
   const [finished, setFinished] = useState(false);
   const lastTarget = useRef(-1);
   const [angle] = useState(() => new Animated.Value(90));

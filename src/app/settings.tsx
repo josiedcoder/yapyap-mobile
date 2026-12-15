@@ -5,10 +5,12 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useDiscoverable } from '@/components/discovery';
 import { Icon, type IconName } from '@/components/icon';
 import { Button, Group, Header, ListRow, PersonAvatar, Sheet, Toggle, Txt } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { placeOf } from '@/lib/place';
 import type { Person } from '@/lib/types';
 import { haptics, hapticsEnabled, setHapticsEnabled } from '@/lib/haptics';
 import { setSoundEnabled, soundEnabled } from '@/lib/sound';
@@ -21,6 +23,7 @@ export default function SettingsScreen() {
   const colors = useColors();
   const styles = useStyles();
   const { me, signedIn, signOut, requireAuth } = useSession();
+  const { known, visible, setVisible } = useDiscoverable();
   const [blockedOpen, setBlockedOpen] = useState(false);
   const blocked = useQuery({ queryKey: ['blocked'], enabled: blockedOpen, queryFn: () => api<{ people: Person[] }>('/me/blocked') });
   const [hapticsOn, setHapticsOn] = useState(hapticsEnabled);
@@ -91,7 +94,15 @@ export default function SettingsScreen() {
 
             <Group title="Privacy and safety">
               <ListRow icon="gift" label="Gift to message me" note={me.giftToMessage ? `${me.giftToMessage} coins` : 'Off'} onPress={() => router.push('/edit-profile')} />
-              <ListRow icon="pin" label="My city" note={me.city ?? 'Not set'} onPress={() => router.push('/edit-profile')} />
+              {known && (
+                <ListRow
+                  icon="eye"
+                  label="Show me on Discover"
+                  sub={visible ? 'People can find you and see your town' : 'You’re hidden. People can still find you by name.'}
+                  right={<Toggle value={visible} onChange={setVisible} label="Show me on Discover" />}
+                />
+              )}
+              <ListRow icon="pin" label="My town" note={placeOf(me) ?? 'Not set'} onPress={() => router.push('/edit-profile')} />
               <ListRow icon="block" label="Blocked people" onPress={() => setBlockedOpen(true)} last />
             </Group>
           </>
@@ -139,7 +150,7 @@ export default function SettingsScreen() {
 
         <View style={{ alignItems: 'center', paddingTop: 8 }}>
           <Txt size={12} color={colors.muted}>
-            YapYap {Constants.expoConfig?.version ?? ''} · test build
+            YapLive {Constants.expoConfig?.version ?? ''} · test build
           </Txt>
         </View>
       </ScrollView>

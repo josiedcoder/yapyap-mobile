@@ -4,7 +4,7 @@ import Svg, { Circle, G, Path, Polygon, Rect, Text } from 'react-native-svg';
 import { fonts } from '@/theme';
 
 /**
- * Original logos for YapYap's games: coloured app-icon tiles drawn on a 64×64 grid.
+ * Original logos for YapLive's games: coloured app-icon tiles drawn on a 64×64 grid.
  * Not based on any existing game's artwork.
  */
 const RED = '#E53935';
