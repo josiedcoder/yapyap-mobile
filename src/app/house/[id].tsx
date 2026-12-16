@@ -5,6 +5,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { askAgain } from '@/components/houses-browser';
 import { Icon } from '@/components/icon';
 import { AvatarStack, Button, Coin, Empty, Field, Header, IconButton, ListRow, LiveBadge, Media, PersonAvatar, PremiumBadge, Sheet, Txt, VerifiedTick } from '@/components/ui';
 import { ChatSkeleton, DetailSkeleton } from '@/components/skeleton';
@@ -232,7 +233,11 @@ export default function HouseScreen() {
             </View>
             {h.access === 'private' && (
               <Txt size={13} color={colors.muted} style={{ lineHeight: 19 }}>
-                This house is private. {h.host.name} approves new members, usually within a day.
+                {h.declined
+                  ? `${h.host.name} didn’t accept your last request. You can ask again ${askAgain(h.requestedAt)}.`
+                  : h.requested
+                    ? `Request sent. ${h.host.name} approves new members, usually within a day.`
+                    : `This house is private. ${h.host.name} approves new members, usually within a day.`}
               </Txt>
             )}
             {h.access === 'paid' ? (
@@ -246,10 +251,10 @@ export default function HouseScreen() {
               />
             ) : (
               <Button
-                label={h.access === 'private' ? (h.requested ? 'Request sent' : 'Ask to join') : 'Join house'}
+                label={h.access === 'private' ? (h.requested ? 'Request sent' : h.declined ? 'Not accepted' : 'Ask to join') : 'Join house'}
                 size="lg"
                 block
-                disabled={h.requested || busy}
+                disabled={h.requested || h.declined || busy}
                 onPress={join}
               />
             )}

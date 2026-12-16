@@ -138,6 +138,10 @@ export type House = {
   online: number;
   joined: boolean;
   requested: boolean;
+  /** The host said no to your request; you can ask again a week later. */
+  declined?: boolean;
+  /** When you asked to join, or when they said no. */
+  requestedAt?: string | null;
   expired: boolean;
   until: string | null;
   unread: number;

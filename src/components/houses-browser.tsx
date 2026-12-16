@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Alert, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
-import { AvatarStack, Button, Chips, Coin, DarkPill, Empty, Field, IconButton, Media, ScreenTitle, SectionHeader, Sheet, Toggle, Txt } from '@/components/ui';
+import { AvatarStack, Button, Chips, Coin, DarkPill, Empty, Field, IconButton, LiveBadge, Media, ScreenTitle, SectionHeader, Sheet, Toggle, Txt } from '@/components/ui';
 import { ListSkeleton } from '@/components/skeleton';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
@@ -40,12 +40,13 @@ export function HousesBrowser({ bottom = 0, title = false }: { bottom?: number; 
   const styles = useStyles();
   const qc = useQueryClient();
   const { signedIn, requireAuth } = useSession();
-  const query = useQuery({ queryKey: ['houses'], queryFn: () => api<{ mine: House[]; discover: House[] }>('/houses') });
+  const query = useQuery({ queryKey: ['houses'], queryFn: () => api<{ mine: House[]; requests?: House[]; discover: House[] }>('/houses') });
   const [filter, setFilter] = useState<Filter>('All');
   const only = filterAccess[filter];
   // Yours first (hosting, then joined), then every other house you can see.
   const mine = (query.data?.mine ?? []).filter((h) => !only || h.access === only).sort((a, b) => Number(b.isHost) - Number(a.isHost));
   const others = (query.data?.discover ?? []).filter((h) => !only || h.access === only);
+  const requests = (query.data?.requests ?? []).filter((h) => !only || h.access === only);
   const [hidden, setHiddenChoice] = useState(false);
   const [creating, setCreating] = useState(false);
   const [access, setAccess] = useState<HouseAccess>('free');
@@ -100,54 +101,34 @@ export function HousesBrowser({ bottom = 0, title = false }: { bottom?: number; 
           <ListSkeleton rows={6} square style={{ paddingTop: 12 }} />
         ) : (
           <>
-          {signedIn && <SectionHeader title="Your houses" />}
+          {signedIn && <SectionHeader title={mine.length ? `Your houses · ${mine.length}` : 'Your houses'} action={mine.length ? 'Start one' : undefined} onAction={startCreate} />}
           {signedIn && (
-          <View>
-            {!mine.length && (
-              <Txt size={13} color={colors.muted} style={{ paddingHorizontal: gutter, paddingBottom: 6 }}>
-                {only ? `You’re not in any ${filter.toLowerCase()} houses.` : 'You haven’t joined a house yet. Pick one below, or start your own.'}
-              </Txt>
-            )}
-            {mine.map((h) => (
-              <Pressable key={h.id} accessibilityRole="button" onPress={() => openHouse(h.id)} style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]}>
-                <Media source={h.cover} style={styles.thumb} iconSize={22} />
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <View style={styles.nameRow}>
-                    <Txt weight="bold" numberOfLines={1} style={{ flexShrink: 1 }}>
-                      {h.name}
+            <View style={styles.cards}>
+              {mine.map((h) => (
+                <YourHouse key={h.id} h={h} />
+              ))}
+              {!mine.length && (
+                <Pressable accessibilityRole="button" onPress={startCreate} style={styles.create}>
+                  <View style={styles.createIcon}>
+                    <Icon name="plus" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Txt weight="bold">{only ? `No ${filter.toLowerCase()} houses yet` : 'Start your own house'}</Txt>
+                    <Txt size={12} color={colors.muted}>
+                      A home for your people, with chat, polls and group lives
                     </Txt>
                   </View>
-                  <View style={styles.badges}>
-                    <AccessBadge h={h} />
-                    {h.hidden && <Badge icon="eye" label="Hidden" />}
-                    {h.isHost && <Badge icon="crown" label="Host" />}
-                  </View>
-                  <Txt size={13} color={h.unread ? colors.text : colors.muted} weight={h.unread ? 'semibold' : 'regular'} numberOfLines={1}>
-                    {h.expired ? 'Membership ended. Renew to read and post.' : (h.last ?? h.about)}
-                  </Txt>
-
-                </View>
-                {!!h.unread && (
-                  <View style={styles.count}>
-                    <Txt size={11} weight="bold" color={colors.bg}>
-                      {h.unread}
-                    </Txt>
-                  </View>
-                )}
-              </Pressable>
-            ))}
-            <Pressable accessibilityRole="button" onPress={startCreate} style={styles.create}>
-              <View style={styles.createIcon}>
-                <Icon name="plus" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Txt weight="bold">Start your own house</Txt>
-                <Txt size={12} color={colors.muted}>
-                  A home for your people, with chat, polls and group lives
-                </Txt>
-              </View>
-            </Pressable>
-          </View>
+                </Pressable>
+              )}
+            </View>
+          )}
+          {signedIn && !!requests.length && <SectionHeader title="Your requests" />}
+          {signedIn && !!requests.length && (
+            <View style={styles.cards}>
+              {requests.map((h) => (
+                <RequestCard key={h.id} h={h} onChange={() => void qc.invalidateQueries({ queryKey: ['houses'] })} />
+              ))}
+            </View>
           )}
           <SectionHeader title={signedIn ? 'More houses' : 'Houses'} />
           <View style={{ gap: 12, paddingHorizontal: gutter }}>
@@ -267,36 +248,158 @@ export function HouseCard({ h }: { h: House }) {
   );
 }
 
-function Badge({ icon, label }: { icon: IconName; label: string }) {
+/** One of your houses: cover (ringed red when it's live), role, the latest message, who's around, unread. */
+function YourHouse({ h }: { h: House }) {
   const colors = useColors();
   const styles = useStyles();
+  const live = !!h.liveId;
+  const a = accessInfo[h.access];
   return (
-    <View style={styles.badge}>
-      <Icon name={icon} size={11} color={colors.muted} strokeWidth={2.4} />
-      <Txt size={11} weight="semibold" color={colors.muted}>
-        {label}
-      </Txt>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${h.name}${h.unread ? `, ${h.unread} new` : ''}${live ? ', live now' : ''}`} onPress={() => openHouse(h.id)} style={({ pressed }) => [styles.yours, pressed && { opacity: 0.85 }]}>
+      <View>
+        <View style={[styles.coverRing, live && { borderColor: colors.live }]}>
+          <Media source={h.cover} style={styles.cover} iconSize={22} />
+        </View>
+        {live && (
+          <View style={styles.liveTag}>
+            <LiveBadge />
+          </View>
+        )}
+      </View>
+      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+        <View style={styles.nameRow}>
+          <Txt size={15} weight="bold" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {h.name}
+          </Txt>
+          <Icon name={a.icon} size={13} color={colors.muted} strokeWidth={2.2} />
+          {h.isHost && (
+            <View style={styles.host}>
+              <Icon name="crown" size={10} color={colors.yellow} strokeWidth={2.4} />
+              <Txt size={10} weight="bold" color={colors.yellow}>
+                HOST
+              </Txt>
+            </View>
+          )}
+        </View>
+        <Txt size={13} color={h.expired ? colors.alert : h.unread ? colors.text : colors.muted} weight={h.unread ? 'semibold' : 'regular'} numberOfLines={1}>
+          {h.expired ? 'Membership ended · renew to read and post' : (h.last ?? h.about)}
+        </Txt>
+        <View style={styles.meta}>
+          <Txt size={11} color={colors.muted}>
+            {h.members} members
+          </Txt>
+          {h.online > 0 && (
+            <>
+              <View style={styles.greenDot} />
+              <Txt size={11} color={colors.muted}>
+                {h.online} online
+              </Txt>
+            </>
+          )}
+          {h.hidden && (
+            <Txt size={11} color={colors.muted}>
+              · Hidden
+            </Txt>
+          )}
+        </View>
+      </View>
+      {h.unread ? (
+        <View style={styles.count}>
+          <Txt size={12} weight="bold" color="#121212">
+            {h.unread > 99 ? '99+' : h.unread}
+          </Txt>
+        </View>
+      ) : (
+        <Icon name="chevron" size={16} color={colors.muted} />
+      )}
+    </Pressable>
+  );
+}
+
+function since(iso: string | null | undefined) {
+  if (!iso) return '';
+  const mins = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (mins < 60) return `${mins} min ago`;
+  const hrs = Math.round(mins / 60);
+  if (hrs < 24) return `${hrs} h ago`;
+  const days = Math.round(hrs / 24);
+  return days === 1 ? 'yesterday' : `${days} days ago`;
+}
+
+/** A house you asked to join: waiting for the host, or they said no. */
+/** A host's no stands for a week: when they can ask again, as "tomorrow" or "on Monday". */
+export function askAgain(at?: string | null) {
+  if (!at) return 'next week';
+  const when = new Date(new Date(at).getTime() + 7 * 86400000);
+  const days = Math.ceil((when.getTime() - Date.now()) / 86400000);
+  if (days <= 1) return 'tomorrow';
+  return `on ${when.toLocaleDateString('en', { weekday: 'long' })}`;
+}
+
+function RequestCard({ h, onChange }: { h: House; onChange: () => void }) {
+  const colors = useColors();
+  const styles = useStyles();
+  const [busy, setBusy] = useState(false);
+  const waiting = !!h.requested;
+  const clear = async () => {
+    setBusy(true);
+    try {
+      await api(`/houses/${h.id}/join`, { method: 'DELETE' });
+      haptics.select();
+      onChange();
+    } catch (e) {
+      Alert.alert(h.name, errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <View style={styles.yours}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${h.name}, ${waiting ? `waiting for ${h.host.name}` : 'not accepted'}`}
+        onPress={() => openHouse(h.id)}
+        style={({ pressed }) => [styles.requestTap, pressed && { opacity: 0.85 }]}
+      >
+      <Media source={h.cover} style={[styles.cover, { width: 52, height: 52, borderRadius: 14 }]} iconSize={20} />
+      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+        <Txt weight="bold" numberOfLines={1}>
+          {h.name}
+        </Txt>
+        <View style={[styles.status, waiting ? styles.statusWaiting : styles.statusNo]}>
+          <Icon name={waiting ? 'clock' : 'x'} size={11} color={waiting ? colors.yellow : colors.muted} strokeWidth={2.6} />
+          <Txt size={11} weight="bold" color={waiting ? colors.yellow : colors.muted}>
+            {waiting ? `Waiting for ${h.host.name}` : 'Not accepted'}
+          </Txt>
+        </View>
+        <Txt size={11} color={colors.muted}>
+          {waiting ? `Asked ${since(h.requestedAt)}` : `You can ask again ${askAgain(h.requestedAt)}`}
+        </Txt>
+      </View>
+      </Pressable>
+      {waiting && <Button label={busy ? '…' : 'Cancel'} variant="ghost" size="sm" disabled={busy} onPress={() => void clear()} />}
     </View>
   );
 }
 
-function AccessBadge({ h }: { h: House }) {
-  const a = accessInfo[h.access];
-  return <Badge icon={a.icon} label={a.label} />;
-}
-
 const useStyles = makeStyles((colors) => ({
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 20, paddingHorizontal: 7, borderRadius: 10, backgroundColor: colors.surface2 },
   hideRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.md, backgroundColor: colors.surface },
   screen: { flex: 1, backgroundColor: colors.bg },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: gutter, paddingVertical: 10 },
-  thumb: { width: 56, height: 56, borderRadius: 14 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  online: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 },
   greenDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.success },
-  count: { minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: 10, backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center' },
-  create: { flexDirection: 'row', alignItems: 'center', gap: 12, margin: gutter, padding: 14, borderRadius: radius.md, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line },
+  count: { minWidth: 22, height: 22, paddingHorizontal: 7, borderRadius: 11, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center' },
+  cards: { gap: 8, paddingHorizontal: gutter },
+  yours: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingRight: 14, borderRadius: radius.lg, backgroundColor: colors.surface },
+  requestTap: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  coverRing: { borderRadius: 19, borderWidth: 2, borderColor: 'transparent', padding: 2 },
+  cover: { width: 56, height: 56, borderRadius: 15 },
+  liveTag: { position: 'absolute', bottom: -6, left: 0, right: 0, alignItems: 'center' },
+  host: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 18, paddingHorizontal: 6, borderRadius: 9, backgroundColor: 'rgba(255,210,31,0.14)' },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', height: 22, paddingHorizontal: 8, borderRadius: 11 },
+  statusWaiting: { backgroundColor: 'rgba(255,210,31,0.12)' },
+  statusNo: { backgroundColor: colors.surface2 },
+  create: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.md, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line },
   createIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
   card: { borderRadius: radius.lg, backgroundColor: colors.surface, overflow: 'hidden' },
   cardFoot: { flexDirection: 'row', alignItems: 'center', gap: 8 },
