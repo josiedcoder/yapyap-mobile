@@ -150,8 +150,8 @@ export type House = {
   last?: string;
   lastAt?: string | null;
   lastBy?: Person | null;
-  /** Up to two of your unread messages, oldest first. */
-  unreadPreview?: { by: Person; text: string; at: string }[];
+  /** The last two messages, oldest first, read or not (houses you're in). */
+  recent?: { by: Person; text: string; at: string; unread: boolean; mine: boolean }[];
   tags: string[];
   isHost: boolean;
   liveId: string | null;

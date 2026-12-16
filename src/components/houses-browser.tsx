@@ -256,7 +256,7 @@ function YourHouse({ h }: { h: House }) {
   const styles = useStyles();
   const live = !!h.liveId;
   const a = accessInfo[h.access];
-  const preview = h.expired ? [] : (h.unreadPreview ?? []);
+  const recent = h.expired ? [] : (h.recent ?? []);
   const label = `${h.name}${h.unread ? `, ${h.unread} new` : ''}${live ? ', live now' : ''}${h.muted ? ', muted' : ''}`;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => openHouse(h.id)} style={({ pressed }) => [styles.houseCard, pressed && { opacity: 0.85 }]}>
@@ -281,22 +281,14 @@ function YourHouse({ h }: { h: House }) {
             <Txt size={13} color={colors.alert} numberOfLines={1}>
               Membership ended · renew to read and post
             </Txt>
-          ) : h.unread ? (
-            <View style={styles.meta}>
-              <Txt size={11} color={colors.muted}>
-                {h.members} members
-              </Txt>
-              {h.online > 0 && <Online n={h.online} />}
-            </View>
           ) : (
-            <View style={styles.lastRow}>
-              {h.lastBy && <PersonAvatar person={h.lastBy} size={16} ring="transparent" />}
-              <Txt size={13} color={colors.muted} numberOfLines={1} style={{ flex: 1 }}>
+            !recent.length && (
+              <Txt size={13} color={colors.muted} numberOfLines={1}>
                 {h.last ?? h.about}
               </Txt>
-            </View>
+            )
           )}
-          {!h.unread && !h.expired && (
+          {!h.expired && (
             <View style={styles.meta}>
               <Txt size={11} color={colors.muted}>
                 {h.members} members
@@ -326,20 +318,20 @@ function YourHouse({ h }: { h: House }) {
         </View>
       </View>
 
-      {preview.length > 0 && (
+      {recent.length > 0 && (
         <View style={styles.unreadList}>
-          {preview.map((m) => (
+          {recent.map((m) => (
             <View key={m.at + m.by.id} style={styles.unreadMsg}>
               <PersonAvatar person={m.by} size={22} ring="transparent" />
               <Txt size={13} numberOfLines={1} style={{ flex: 1 }}>
-                <Txt size={13} weight="bold">
-                  {m.by.name.split(' ')[0]}{' '}
+                <Txt size={13} weight="bold" color={m.unread ? colors.text : colors.muted}>
+                  {m.mine ? 'You' : m.by.name.split(' ')[0]}{' '}
                 </Txt>
-                <Txt size={13} color={colors.text}>
+                <Txt size={13} color={m.unread ? colors.text : colors.muted}>
                   {m.text}
                 </Txt>
               </Txt>
-              <Txt size={11} color={colors.muted}>
+              <Txt size={11} weight={m.unread ? 'bold' : 'regular'} color={m.unread && !h.muted ? colors.yellow : colors.muted}>
                 {shortTime(m.at)}
               </Txt>
             </View>
@@ -460,7 +452,6 @@ const useStyles = makeStyles((colors) => ({
   /** WhatsApp-style unread count: a round bubble under the time; grey when the house is muted. */
   badge: { minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center' },
   badgeMuted: { backgroundColor: colors.muted },
-  lastRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   unreadList: { marginTop: 12, paddingTop: 10, gap: 9, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   unreadMsg: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   yours: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, paddingRight: 14, borderRadius: 22, backgroundColor: colors.surface },
