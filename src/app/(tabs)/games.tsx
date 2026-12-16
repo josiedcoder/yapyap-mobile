@@ -1,17 +1,25 @@
+import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GameLogo } from '@/components/game-logo';
+import { GameRequests, NewMatchSheet } from '@/components/game-requests';
+import { LiveGrid, useTileWidth } from '@/components/live-grid';
 import { RankingsBoard } from '@/components/rankings';
+import { GridSkeleton } from '@/components/skeleton';
 import { useTabBarSpace } from '@/components/tab-bar-space';
-import { AvatarStack, Button, Chips, CoinBalance, LiveBadge, Media, PersonAvatar, ScreenTitle, SectionHeader, Tag, Txt, UnderlineTabs } from '@/components/ui';
-import { gameFilters, gameInvites, gameRooms, games, leaderboard, type Game, type GameFilter } from '@/data/sample';
+import { AvatarStack, Button, CoinBalance, Empty, LiveBadge, PillTabs, ScreenTitle, SectionHeader, Tag, TextTabs, Txt } from '@/components/ui';
+import { gameFilters, games, leaderboard, type Game, type GameFilter } from '@/data/sample';
+import { api } from '@/lib/api';
+import { useGameRequests } from '@/lib/match';
+import { useSession } from '@/lib/session';
+import type { Live } from '@/lib/types';
 import { gutter, radius } from '@/theme';
 import { makeStyles, useColors } from '@/lib/theme';
 
-const views = ['Games', 'Rankings'] as const;
+const views = ['Games', 'Live', 'Requests', 'Rankings'] as const;
 
 function openGame(id: string) {
   router.push({ pathname: '/game/[id]', params: { id } });
@@ -22,6 +30,10 @@ export default function GamesScreen() {
   const styles = useStyles();
   const [filter, setFilter] = useState<GameFilter>('All');
   const [view, setView] = useState<(typeof views)[number]>('Games');
+  const [playOnline, setPlayOnline] = useState(false);
+  const { signedIn, requireAuth, me } = useSession();
+  const requests = useGameRequests(signedIn);
+  const waiting = (requests.data?.incoming.length ?? 0) + (requests.data?.mine.filter((m) => m.myTurn).length ?? 0);
   const space = useTabBarSpace();
   // On All, the cozy games sit in their own strip above, so Play now skips them.
   const shown = filter === 'All' ? games.filter((g) => !g.playOnLive) : games.filter((g) => g.mode === filter);
@@ -32,14 +44,15 @@ export default function GamesScreen() {
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
       <ScreenTitle title="Games">
-        <CoinBalance amount="1,250" />
+        <CoinBalance amount={(me?.coins ?? 0).toLocaleString()} />
       </ScreenTitle>
-      <UnderlineTabs options={views} value={view} onChange={setView} />
-      {view === 'Rankings' ? (
-        <RankingsBoard kinds={['Top gamers']} bottom={space} />
-      ) : (
+      <PillTabs options={views} value={view} onChange={setView} />
+      {view === 'Rankings' && <RankingsBoard kinds={['Top gamers']} bottom={space} />}
+      {view === 'Live' && <GameLives bottom={space} />}
+      {view === 'Requests' && <GameRequests bottom={space} />}
+      {view === 'Games' && (
       <>
-      <Chips options={gameFilters} value={filter} onChange={setFilter} />
+      <TextTabs options={gameFilters} value={filter} onChange={setFilter} />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 + space }}>
         <View style={styles.hero}>
@@ -65,28 +78,25 @@ export default function GamesScreen() {
           </View>
         </View>
 
-        <SectionHeader title="Invites" />
-        <View style={{ gap: 8, paddingHorizontal: gutter }}>
-          {gameInvites.map((inv) => (
-            <View key={inv.id} style={styles.invite}>
-              <View>
-                <PersonAvatar person={inv.from} size={44} ring="transparent" />
-                <View style={styles.inviteBadge}>
-                  <GameLogo id={inv.gameId} size={22} />
-                </View>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Txt size={13} weight="bold">
-                  {inv.from.name} invited you to {inv.game}
-                </Txt>
-                <Txt size={12} color={colors.muted}>
-                  {inv.note}
-                </Txt>
-              </View>
-              <Button label="Join" variant="light" size="sm" haptic="press" onPress={() => openGame(inv.gameId)} />
+        <Pressable accessibilityRole="button" onPress={() => (waiting ? setView('Requests') : requireAuth('play online') && setPlayOnline(true))} style={styles.online}>
+          <View style={styles.row}>
+            <GameLogo id="ludo" size={40} />
+            <View style={{ marginLeft: -14 }}>
+              <GameLogo id="whot" size={40} />
             </View>
-          ))}
-        </View>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Txt weight="bold">{waiting ? `${waiting} game${waiting === 1 ? '' : 's'} waiting for you` : 'Play real people online'}</Txt>
+            <Txt size={12} color={colors.muted}>
+              {waiting ? 'Requests and your turns' : 'Ask friends to a game of Ludo or Whot'}
+            </Txt>
+          </View>
+          <View style={[styles.watch, waiting ? { backgroundColor: colors.yellow } : null]}>
+            <Txt size={13} weight="bold" color={waiting ? '#121212' : colors.text}>
+              {waiting ? 'Open' : 'Play'}
+            </Txt>
+          </View>
+        </Pressable>
 
         {(filter === 'All' || filter === 'Cozy') && (
           <>
@@ -115,66 +125,43 @@ export default function GamesScreen() {
           ))}
         </View>
 
-        <SectionHeader title="Games in lives now" />
-        <View style={styles.list}>
-          {gameRooms.map((r) => (
-            <Pressable key={r.title} onPress={() => router.push({ pathname: '/live/[id]', params: { id: r.id } })} style={styles.room}>
-              <View>
-                <Media source={r.thumb} style={styles.roomThumb} iconSize={24}>
-                  <View style={styles.roomLive}>
-                    <LiveBadge />
-                  </View>
-                </Media>
-                <View style={styles.roomBadge}>
-                  <GameLogo id={r.gameId} size={26} />
-                </View>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Txt weight="bold" numberOfLines={1}>
-                  {r.title}
-                </Txt>
-                <Txt size={12} color={colors.muted}>
-                  {r.watching} watching
-                </Txt>
-              </View>
-              <View style={styles.watch}>
-                <Txt size={13} weight="bold">
-                  Watch
-                </Txt>
-              </View>
-            </Pressable>
-          ))}
-        </View>
-
-        <SectionHeader title="Top players this week" />
-        <View style={[styles.list, { gap: 0 }]}>
-          <View style={styles.board}>
-            {leaderboard.map((l, i) => (
-              <Pressable key={l.person.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/user/[id]', params: { id: l.person.id } })} style={[styles.boardRow, i < leaderboard.length - 1 && styles.boardLine]}>
-                <Txt size={15} weight="display" color={i === 0 ? colors.yellow : colors.muted} style={{ width: 22 }}>
-                  {i + 1}
-                </Txt>
-                <PersonAvatar person={l.person} size={36} ring="transparent" />
-                <View style={{ flex: 1 }}>
-                  <Txt weight="bold">{l.person.name}</Txt>
-                  <View style={styles.row}>
-                    <GameLogo id={l.gameId} size={16} />
-                    <Txt size={12} color={colors.muted}>
-                      {l.game} · {l.person.city}
-                    </Txt>
-                  </View>
-                </View>
-                <Txt size={13} weight="bold">
-                  {l.score}
-                </Txt>
-              </Pressable>
-            ))}
-          </View>
-        </View>
+        <SectionHeader title="Live with games" action="See all" onAction={() => setView('Live')} />
+        <GameLives preview />
       </ScrollView>
       </>
       )}
+      <NewMatchSheet open={playOnline} onClose={() => setPlayOnline(false)} />
     </SafeAreaView>
+  );
+}
+
+/** Lives where the host is playing a game; `preview` shows a few inline on the Games view. */
+function GameLives({ bottom = 0, preview }: { bottom?: number; preview?: boolean }) {
+  const colors = useColors();
+  const styles = useStyles();
+  const tileWidth = useTileWidth();
+  const { requireAuth } = useSession();
+  const query = useQuery({ queryKey: ['lives', 'Games'], queryFn: () => api<{ lives: Live[] }>('/lives?tab=Games'), refetchInterval: 30_000 });
+  const lives = query.data?.lives ?? [];
+  const shown = preview ? lives.slice(0, 4) : lives;
+  const body = query.isPending ? (
+    <GridSkeleton count={preview ? 2 : 4} aspect={1.45} style={{ width: '100%', paddingHorizontal: 0 }} />
+  ) : shown.length ? (
+    <LiveGrid lives={shown} tileWidth={tileWidth} />
+  ) : (
+    <View style={{ width: '100%' }}>
+      <Empty icon="games" title="Nobody’s playing live right now" note="Go live with a game and let people watch and join in." />
+      <Button label="Go live with a game" icon="video" style={{ alignSelf: 'center', marginTop: 4 }} onPress={() => requireAuth('go live') && router.push('/go-live')} />
+    </View>
+  );
+  if (preview) return <View style={styles.liveGrid}>{body}</View>;
+  return (
+    <ScrollView
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={[styles.liveGrid, { paddingTop: 4, paddingBottom: 40 + bottom }]}
+      refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
+      {body}
+    </ScrollView>
   );
 }
 
@@ -218,19 +205,11 @@ const useStyles = makeStyles((colors) => ({
   cozyScroll: { flexGrow: 0, flexShrink: 0 },
   cozyRow: { gap: 10, paddingHorizontal: gutter },
   cozy: { width: 132, padding: 12, gap: 8, borderRadius: radius.md, backgroundColor: colors.surface },
-  invite: { padding: 12, gap: 12, borderRadius: radius.md, backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: gutter },
   game: { minHeight: 150, padding: 14, gap: 10, borderRadius: radius.md, backgroundColor: colors.surface },
   gameTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   gameFoot: { marginTop: 'auto', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  list: { gap: 8, paddingHorizontal: gutter },
-  room: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: radius.md, backgroundColor: colors.surface },
-  roomThumb: { width: 64, height: 64, borderRadius: 10 },
-  roomLive: { position: 'absolute', left: 4, top: 4 },
-  roomBadge: { position: 'absolute', right: -6, bottom: -6, borderRadius: 9, borderWidth: 2, borderColor: colors.surface },
-  inviteBadge: { position: 'absolute', right: -4, bottom: -4, borderRadius: 7, borderWidth: 2, borderColor: colors.surface },
+  online: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: gutter, marginTop: 16, padding: 14, borderRadius: radius.md, backgroundColor: colors.surface },
+  liveGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 12, maxWidth: 600, width: '100%', alignSelf: 'center' },
   watch: { height: 32, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.surface2, justifyContent: 'center' },
-  board: { borderRadius: radius.md, backgroundColor: colors.surface, overflow: 'hidden' },
-  boardRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10 },
-  boardLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
 }));

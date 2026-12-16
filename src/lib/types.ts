@@ -177,7 +177,7 @@ export type Notice = {
   time: string;
   image: string | null;
   unread: boolean;
-  to: { live?: string; user?: string; event?: string; game?: string; house?: string; chat?: string } | null;
+  to: { live?: string; user?: string; event?: string; game?: string; house?: string; chat?: string; match?: string } | null;
   day: 'Today' | 'Yesterday' | 'This week' | 'Earlier';
 };
 

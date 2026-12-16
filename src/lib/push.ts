@@ -23,13 +23,14 @@ export const pushCategories: { key: PushCategory; label: string; note: string }[
 export const isPushSupported = Platform.OS === 'ios' || Platform.OS === 'android';
 
 /** Where a notification goes when tapped, as the API and the bell describe it. */
-export type Target = { live?: string; user?: string; event?: string; game?: string; house?: string; chat?: string };
+export type Target = { live?: string; user?: string; event?: string; game?: string; house?: string; chat?: string; match?: string };
 
 export function hrefFor(t: Target | null | undefined, kind?: string): Href | null {
   if (t?.live) return { pathname: '/live/[id]', params: { id: t.live } };
   if (t?.chat) return { pathname: '/chat/[id]', params: { id: t.chat } };
   if (t?.user) return { pathname: '/user/[id]', params: { id: t.user } };
   if (t?.event) return { pathname: '/event/[id]', params: { id: t.event } };
+  if (t?.match) return { pathname: '/match/[id]', params: { id: t.match } };
   if (t?.game) return { pathname: '/game/[id]', params: { id: t.game } };
   if (t?.house) return { pathname: '/house/[id]', params: { id: t.house } };
   if (kind === 'visit') return '/visitors';

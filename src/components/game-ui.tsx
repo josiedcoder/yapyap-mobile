@@ -67,6 +67,7 @@ export function ResultSheet({
   note,
   coins,
   onAgain,
+  againLabel = 'Play again',
   standings,
 }: {
   open: boolean;
@@ -74,6 +75,7 @@ export function ResultSheet({
   note?: string;
   coins?: number;
   onAgain: () => void;
+  againLabel?: string;
   standings?: { person: Person; label: string; you?: boolean }[];
 }) {
   return (
@@ -113,7 +115,7 @@ export function ResultSheet({
         </View>
       )}
       <View style={{ gap: 8 }}>
-        <Button label="Play again" size="lg" block onPress={onAgain} />
+        <Button label={againLabel} size="lg" block onPress={onAgain} />
         <Button label="Back to games" variant="ghost" block onPress={() => router.back()} />
       </View>
     </Sheet>

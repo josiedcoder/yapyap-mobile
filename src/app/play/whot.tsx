@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 're
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
-import { Avatar, Button, Chips, Coin, Sheet, Txt } from '@/components/ui';
+import { Avatar, Button, Chips, Coin, PersonAvatar, Sheet, Txt } from '@/components/ui';
 import { CardBack, ShapeMark, WhotCard } from '@/components/whot-card';
 import { me } from '@/data/sample';
 import { haptics } from '@/lib/haptics';
@@ -13,6 +13,7 @@ import { AlwaysDark } from '@/lib/theme';
 import { botMove, canPlay, deal, goMarket, play, shapeName, shapes, top, type Card, type Event, type Shape, type WhotState } from '@/lib/games/whot';
 import { palettes } from '@/theme';
 import { resultFor, useReportResult } from '@/lib/game-results';
+import { useSecondsLeft, type OnlineTable } from '@/lib/match';
 
 const palette = palettes.dark;
 
@@ -36,10 +37,15 @@ export default function WhotScreen() {
   );
 }
 
-function WhotTable() {
+/** Whot against the computer, or an online match when `online` is given (the server deals and checks moves). */
+export function WhotTable({ online }: { online?: OnlineTable<WhotState> }) {
   const [opponents, setOpponents] = useState<(typeof opponentOptions)[number]>('3 players');
-  const [game, setGame] = useState<WhotState | null>(null);
-  useReportResult('whot', resultFor(game?.winner));
+  const [local, setGame] = useState<WhotState | null>(null);
+  const game = online ? online.state : local;
+  // Online wins are recorded by the server.
+  useReportResult('whot', online ? null : resultFor(game?.winner));
+  const [sending, setSending] = useState(false);
+  const secondsLeft = useSecondsLeft(online?.deadline ?? null);
   const [asking, setAsking] = useState<Card | null>(null);
   const [nope, setNope] = useState(false);
   const seen = useRef(0);
@@ -47,7 +53,21 @@ function WhotTable() {
   // Five cards fit across the screen; more scroll sideways.
   const cardWidth = Math.min(70, Math.floor((Math.min(width, 600) - 32 - 6 * 4) / 5));
 
-  const names = ['You', ...bots.map((b) => b.name)];
+  const names = online ? online.seats.map((s, i) => (i === 0 ? 'You' : s.person.name)) : ['You', ...bots.map((b) => b.name)];
+  /** Your move: sent to the server online, played straight away against the computer. */
+  const send = (action: { type: 'play'; cardId: string; request?: Shape } | { type: 'market' }) => {
+    if (!game) return;
+    if (!online) {
+      setGame(action.type === 'play' ? play(game, 0, action.cardId, action.request) : goMarket(game, 0));
+      return;
+    }
+    if (sending) return;
+    setSending(true);
+    void online
+      .send(action)
+      .catch(() => haptics.error())
+      .finally(() => setSending(false));
+  };
   const start = () => {
     haptics.press();
     seen.current = 0;
@@ -56,7 +76,7 @@ function WhotTable() {
 
   // The computer takes its turn after a short pause so you can follow along.
   useEffect(() => {
-    if (!game || game.winner !== undefined || game.turn === 0) return;
+    if (online || !game || game.winner !== undefined || game.turn === 0) return;
     const t = setTimeout(() => {
       setGame((g) => {
         if (!g || g.winner !== undefined || g.turn === 0) return g;
@@ -65,7 +85,7 @@ function WhotTable() {
       });
     }, BOT_DELAY);
     return () => clearTimeout(t);
-  }, [game]);
+  }, [game, online]);
 
   // Feel it when something happens to you.
   useEffect(() => {
@@ -81,9 +101,9 @@ function WhotTable() {
     else if (fresh.some((e) => e.kind === 'skip' && e.seat === 0)) haptics.warning();
   }, [game]);
 
-  if (!game) return <Setup opponents={opponents} setOpponents={setOpponents} onStart={start} />;
+  if (!game) return online ? <View style={styles.screen} /> : <Setup opponents={opponents} setOpponents={setOpponents} onStart={start} />;
 
-  const myTurn = game.turn === 0 && game.winner === undefined;
+  const myTurn = game.turn === 0 && game.winner === undefined && !sending;
   const hand = [...game.hands[0]].sort((a, b) => shapes.indexOf(a.shape as never) - shapes.indexOf(b.shape as never) || a.n - b.n);
   const anyPlayable = myTurn && hand.some((c) => canPlay(game, c));
   const last = game.events[game.events.length - 1];
@@ -102,20 +122,20 @@ function WhotTable() {
       return;
     }
     haptics.tap();
-    setGame(play(game, 0, c.id));
+    send({ type: 'play', cardId: c.id });
   };
 
   const ask = (shape: Shape) => {
     if (!asking) return;
     haptics.select();
-    setGame(play(game, 0, asking.id, shape));
+    send({ type: 'play', cardId: asking.id, request: shape });
     setAsking(null);
   };
 
   const market = () => {
     if (!myTurn) return;
     haptics.tap();
-    setGame(goMarket(game, 0));
+    send({ type: 'market' });
   };
 
   const status =
@@ -132,13 +152,14 @@ function WhotTable() {
               : `Your turn · match ${shapeName[top(game).shape]} or ${top(game).n}`
             : 'Nothing fits · go to market'
           : `${names[game.turn]} is playing…`;
+  const clock = online && secondsLeft !== null && game.winner === undefined && secondsLeft <= 20 ? ` · ${secondsLeft}s` : '';
 
   return (
     <View style={styles.screen}>
       <LinearGradient colors={felt} style={StyleSheet.absoluteFill} />
       <SafeAreaView style={{ flex: 1 }}>
         <View style={styles.top}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Leave game" onPress={() => router.back()} hitSlop={8} style={styles.round}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Leave game" onPress={online?.onLeave ?? (() => router.back())} hitSlop={8} style={styles.round}>
             <Icon name="x" color={palette.white} />
           </Pressable>
           <View style={{ flex: 1, alignItems: 'center' }}>
@@ -146,7 +167,7 @@ function WhotTable() {
               Whot
             </Txt>
             <Txt size={11} color="rgba(255,255,255,0.65)">
-              You vs the computer
+              {online ? 'Online match' : 'You vs the computer'}
             </Txt>
           </View>
           <View style={{ width: 40 }} />
@@ -156,18 +177,22 @@ function WhotTable() {
           {game.hands.slice(1).map((h, i) => {
             const seat = i + 1;
             const on = game.turn === seat && game.winner === undefined;
+            const person = online?.seats[seat]?.person;
+            const cpu = online ? !!online.seats[seat]?.bot : true;
             return (
               <View key={seat} style={[styles.seat, on && styles.seatOn]}>
-                <Avatar initial={bots[i].initial} size={40} ring={on ? palette.white : 'transparent'} />
+                {person ? <PersonAvatar person={person} size={40} ring={on ? palette.white : 'transparent'} /> : <Avatar initial={bots[i]!.initial} size={40} ring={on ? palette.white : 'transparent'} />}
                 <View style={styles.nameRow}>
-                  <Txt size={13} weight="bold" color={palette.white}>
-                    {bots[i].name}
+                  <Txt size={13} weight="bold" color={palette.white} numberOfLines={1} style={{ flexShrink: 1 }}>
+                    {person?.name ?? bots[i]!.name}
                   </Txt>
-                  <View style={styles.cpu}>
-                    <Txt size={9} weight="bold" color="rgba(255,255,255,0.8)">
-                      CPU
-                    </Txt>
-                  </View>
+                  {cpu && (
+                    <View style={styles.cpu}>
+                      <Txt size={9} weight="bold" color="rgba(255,255,255,0.8)">
+                        CPU
+                      </Txt>
+                    </View>
+                  )}
                 </View>
                 <View style={styles.backs}>
                   {h.slice(0, 6).map((c, k) => (
@@ -228,12 +253,13 @@ function WhotTable() {
           )}
           <Txt size={18} weight="display" color={nope ? '#FFB3B3' : palette.white} style={{ textAlign: 'center' }}>
             {status}
+            {clock}
           </Txt>
         </View>
 
         <View style={styles.mine}>
           <View style={styles.mineHead}>
-            <Avatar initial={me.initial} source={me.avatar} size={30} ring={myTurn ? palette.white : 'transparent'} />
+            {online?.seats[0] ? <PersonAvatar person={online.seats[0].person} size={30} ring={myTurn ? palette.white : 'transparent'} /> : <Avatar initial={me.initial} source={me.avatar} size={30} ring={myTurn ? palette.white : 'transparent'} />}
             <Txt weight="bold" color={palette.white} style={{ flex: 1 }}>
               You · {hand.length === 1 ? 'Last card!' : `${hand.length} cards`}
             </Txt>
@@ -277,12 +303,14 @@ function WhotTable() {
               <Txt size={26} weight="display">
                 You won!
               </Txt>
-              <View style={styles.nameRow}>
-                <Coin size={18} />
-                <Txt weight="bold">+{WIN_COINS} coins</Txt>
-              </View>
+              {!online && (
+                <View style={styles.nameRow}>
+                  <Coin size={18} />
+                  <Txt weight="bold">+{WIN_COINS} coins</Txt>
+                </View>
+              )}
               <Txt size={13} color={palette.muted}>
-                Practice games don’t cost anything. Real matches pay out to the winner.
+                {online ? 'Your win counts in Rankings.' : 'Practice games don’t cost anything. Real matches pay out to the winner.'}
               </Txt>
             </>
           ) : (
@@ -297,7 +325,7 @@ function WhotTable() {
           )}
         </View>
         <View style={{ gap: 8 }}>
-          <Button label="Play again" size="lg" block onPress={start} />
+          <Button label={online ? 'Rematch' : 'Play again'} size="lg" block onPress={online ? online.rematch : start} />
           <Button label="Back to games" variant="ghost" block onPress={() => router.back()} />
         </View>
       </Sheet>

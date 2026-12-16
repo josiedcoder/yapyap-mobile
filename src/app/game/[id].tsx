@@ -8,6 +8,8 @@ import { Icon, type IconName } from '@/components/icon';
 import { AvatarStack, Button, CoinBalance, Header, LiveBadge, Media, PersonAvatar, SectionHeader, Sheet, Tag, Txt } from '@/components/ui';
 import { followingList, gameAbout, gameById, gameRooms, leaderboard, playOnLivePlan } from '@/data/sample';
 import { haptics } from '@/lib/haptics';
+import { useSession } from '@/lib/session';
+import { NewMatchSheet } from '@/components/game-requests';
 import { gutter, radius } from '@/theme';
 import { makeStyles, useColors } from '@/lib/theme';
 
@@ -59,6 +61,13 @@ function modesFor(id: string): Mode[] {
   if (id === 'table-tennis') {
     return [...cpu, { key: 'friend', icon: 'user', title: 'Challenge a friend', note: '1 vs 1, best of 3' }];
   }
+  if (id === 'ludo' || id === 'whot') {
+    return [
+      ...cpu,
+      { key: 'online', icon: 'users', title: 'Play friends online', note: 'Up to 3 people you follow, live on their phones' },
+      { key: 'live', icon: 'video', title: 'Play in your live', note: 'Viewers watch and cheer' },
+    ];
+  }
   return [
     ...cpu,
     { key: 'quick', icon: 'bolt', title: 'Quick match', note: 'Play people online now' },
@@ -77,12 +86,17 @@ export default function GameScreen() {
   const [inviting, setInviting] = useState(false);
   const [invited, setInvited] = useState<Set<string>>(new Set());
   const [searching, setSearching] = useState(false);
+  const [online, setOnline] = useState(false);
+  const { requireAuth } = useSession();
   const board = [...leaderboard].sort((a) => (a.gameId === game.id ? -1 : 1));
   const rooms = gameRooms.filter((r) => r.gameId === game.id);
 
   const play = () => {
     const route = practice[game.id];
     if (mode === 'cpu' && route) router.push(route);
+    else if (mode === 'online') {
+      if (requireAuth('play online')) setOnline(true);
+    }
     else if (mode === 'friends' || mode === 'friend') setInviting(true);
     else if (mode === 'live') router.push('/go-live');
     else if (mode === 'join' && gameRooms[0]) router.push({ pathname: '/live/[id]', params: { id: (rooms[0] ?? gameRooms[0]).id } });
@@ -279,6 +293,7 @@ export default function GameScreen() {
         </View>
         <Button label="Cancel" variant="ghost" block onPress={() => setSearching(false)} />
       </Sheet>
+      {(game.id === 'ludo' || game.id === 'whot') && <NewMatchSheet open={online} onClose={() => setOnline(false)} game={game.id} />}
     </SafeAreaView>
   );
 }

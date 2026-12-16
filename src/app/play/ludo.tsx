@@ -13,6 +13,7 @@ import { haptics } from '@/lib/haptics';
 import { AlwaysDark } from '@/lib/theme';
 import { palettes } from '@/theme';
 import { resultFor, useReportResult } from '@/lib/game-results';
+import { useSecondsLeft, type OnlineTable } from '@/lib/match';
 
 const palette = palettes.dark;
 const tint: Record<Color, string> = { red: '#E2483D', green: '#2FA35B', yellow: '#EDB92E', blue: '#2F7FE0' };
@@ -29,14 +30,20 @@ export default function LudoScreen() {
   );
 }
 
-function Ludo() {
+/** Ludo against the computer, or an online match when `online` is given (the server rolls and checks moves). */
+export function Ludo({ online }: { online?: OnlineTable<LudoState> }) {
   const { width } = useWindowDimensions();
   const [opponents, setOpponents] = useState<(typeof opponentOptions)[number]>('3 players');
-  const [game, setGame] = useState<LudoState | null>(null);
-  useReportResult('ludo', resultFor(game?.winner));
+  const [local, setGame] = useState<LudoState | null>(null);
+  const game = online ? online.state : local;
+  // Online wins are recorded by the server.
+  useReportResult('ludo', online ? null : resultFor(game?.winner));
   const [rollingFace, setRollingFace] = useState<number | null>(null);
+  const [sending, setSending] = useState(false);
   const seen = useRef(0);
-  const players = [me, ...bots];
+  const players = online ? online.seats.map((s) => ({ id: s.person.id, name: s.person.name, initial: s.person.initial, avatar: s.person.avatar ?? undefined })) : [me, ...bots];
+  const isBot = (seat: number) => (online ? !!online.seats[seat]?.bot : seat > 0);
+  const secondsLeft = useSecondsLeft(online?.deadline ?? null);
 
   const start = () => {
     haptics.press();
@@ -46,6 +53,32 @@ function Ludo() {
 
   /** Dice tumble for a moment before the real roll lands. */
   const act = (seat: number, action: LudoAction) => {
+    if (online) {
+      if (sending) return;
+      setSending(true);
+      let ticks = 0;
+      let landed = false;
+      const spin = action.type === 'roll' ? setInterval(() => {
+        setRollingFace(1 + Math.floor(Math.random() * 6));
+        if (++ticks >= 6 && landed) {
+          clearInterval(spin);
+          setRollingFace(null);
+        }
+      }, 70) : undefined;
+      void online
+        .send(action)
+        .catch(() => haptics.error())
+        .finally(() => {
+          landed = true;
+          setSending(false);
+          if (!spin) return;
+          if (ticks >= 6) {
+            clearInterval(spin);
+            setRollingFace(null);
+          }
+        });
+      return;
+    }
     if (action.type !== 'roll') {
       setGame((g) => (g ? applyLudo(g, seat, action) : g));
       return;
@@ -63,8 +96,9 @@ function Ludo() {
 
   // Computer turns, and auto-move for you when only one token can go.
   useEffect(() => {
-    if (!game || game.winner !== undefined || rollingFace !== null) return;
+    if (!game || game.winner !== undefined || rollingFace !== null || sending) return;
     if (game.turn !== 0) {
+      if (online) return;
       const t = setTimeout(() => act(game.turn, ludoBot(game, game.turn)), BOT_DELAY);
       return () => clearTimeout(t);
     }
@@ -87,6 +121,7 @@ function Ludo() {
   }, [game]);
 
   if (!game) {
+    if (online) return <View style={styles.screen} />;
     return (
       <View style={styles.screen}>
         <SafeAreaView style={{ flex: 1 }}>
@@ -119,26 +154,28 @@ function Ludo() {
   const last = game.events[game.events.length - 1];
   const myColor = game.colors[0];
 
+  const clock = online && secondsLeft !== null && game.winner === undefined && secondsLeft <= 20 ? ` · ${secondsLeft}s` : '';
   const status =
-    game.winner !== undefined
+    (game.winner !== undefined
       ? game.winner === 0
         ? 'All four home. You won!'
-        : `${players[game.winner].name} got all four home`
+        : `${players[game.winner]?.name} got all four home`
       : myTurn
         ? game.dice === undefined
           ? 'Your turn · roll the dice'
           : mine.length > 1
             ? `You rolled ${game.dice} · tap a token`
             : `You rolled ${game.dice}`
-        : `${players[game.turn].name} is playing…`;
+        : `${players[game.turn]?.name} is playing…`) + (game.winner === undefined ? clock : '');
+  const subtitle = online ? 'Online match' : 'You vs the computer';
 
   return (
     <View style={styles.screen}>
       <SafeAreaView style={{ flex: 1 }}>
-        <GameTop title="Ludo" subtitle="You vs the computer" />
+        <GameTop title="Ludo" subtitle={subtitle} onClose={online?.onLeave} />
         <View style={styles.chips}>
           {game.colors.map((c, seat) => (
-            <PlayerChip key={c} person={players[seat]} you={seat === 0} cpu={seat > 0} active={game.turn === seat && game.winner === undefined}>
+            <PlayerChip key={c} person={players[seat]!} you={seat === 0} cpu={isBot(seat)} active={game.turn === seat && game.winner === undefined}>
               <View style={styles.row}>
                 <View style={[styles.dot, { backgroundColor: tint[c] }]} />
                 <Txt size={10} color="rgba(255,255,255,0.7)">
@@ -195,7 +232,7 @@ function Ludo() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Roll the dice"
-            disabled={!myTurn || game.dice !== undefined || rollingFace !== null}
+            disabled={!myTurn || game.dice !== undefined || rollingFace !== null || sending}
             onPress={() => {
               haptics.press();
               act(0, { type: 'roll' });
@@ -213,7 +250,7 @@ function Ludo() {
             </Txt>
           </View>
         </View>
-        {myTurn && game.dice === undefined && rollingFace === null && (
+        {myTurn && game.dice === undefined && rollingFace === null && !sending && (
           <View style={{ paddingHorizontal: 16 }}>
             <Button label="Roll" size="lg" block haptic="press" onPress={() => act(0, { type: 'roll' })} />
           </View>
@@ -222,10 +259,19 @@ function Ludo() {
 
       <ResultSheet
         open={game.winner !== undefined}
-        title={game.winner === 0 ? 'You won!' : `${players[game.winner ?? 1].name} won`}
-        coins={game.winner === 0 ? 40 : undefined}
-        note={game.winner === 0 ? 'Practice games are free. Real matches pay out to the winner.' : `You got ${game.tokens[0].filter((p) => p === HOME).length} of 4 home.`}
-        onAgain={start}
+        title={game.winner === 0 ? 'You won!' : `${players[game.winner ?? 1]?.name} won`}
+        coins={game.winner === 0 && !online ? 40 : undefined}
+        note={
+          online
+            ? game.winner === 0
+              ? 'Your win counts in Rankings.'
+              : `You got ${game.tokens[0].filter((p) => p === HOME).length} of 4 home.`
+            : game.winner === 0
+              ? 'Practice games are free. Real matches pay out to the winner.'
+              : `You got ${game.tokens[0].filter((p) => p === HOME).length} of 4 home.`
+        }
+        onAgain={online ? online.rematch : start}
+        againLabel={online ? 'Rematch' : undefined}
       />
     </View>
   );
