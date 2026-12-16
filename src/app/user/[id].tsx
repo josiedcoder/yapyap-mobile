@@ -15,7 +15,8 @@ import { report } from '@/lib/report';
 import { useSession } from '@/lib/session';
 import { makeStyles, useColors } from '@/lib/theme';
 import { placeOf } from '@/lib/place';
-import { flagOf, nationalityCode } from '@/data/countries';
+import { nationalityCode } from '@/data/countries';
+import { Flag } from '@/components/flag';
 import { clipOf, type Profile } from '@/lib/types';
 import { gutter, radius } from '@/theme';
 
@@ -324,7 +325,7 @@ function Fact({ icon, text, flag }: { icon: IconName; text: string; flag?: strin
   const styles = useStyles();
   return (
     <View style={styles.fact}>
-      {flag ? <Txt size={14}>{flagOf(flag)}</Txt> : <Icon name={icon} size={14} color={colors.muted} strokeWidth={2} />}
+      {flag ? <Flag code={flag} size={15} /> : <Icon name={icon} size={14} color={colors.muted} strokeWidth={2} />}
       <Txt size={12} weight="semibold">
         {text}
       </Txt>

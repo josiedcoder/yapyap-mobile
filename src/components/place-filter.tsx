@@ -6,7 +6,8 @@ import { Icon, type IconName } from '@/components/icon';
 import { Button, ListRow, Sheet, Txt, PremiumBadge } from '@/components/ui';
 import { askPremium } from '@/lib/premium';
 import type { Show } from '@/components/discovery';
-import { countryName, flagOf } from '@/data/countries';
+import { countryName } from '@/data/countries';
+import { Flag } from '@/components/flag';
 import { api } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { useSession } from '@/lib/session';
@@ -132,7 +133,7 @@ export function PlaceFilter({
           <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 420 }}>
             <ListRow icon="globe" label="Everywhere" right={check({})} onPress={() => pick({})} last={!places.data.countries.length} />
             {places.data.countries.map((c, i) => (
-              <ListRow key={c.code} label={`${flagOf(c.code)}  ${countryName(c.code)}`} note={String(c.people)} onPress={() => setInside(c.code)} last={i === places.data.countries.length - 1} />
+              <ListRow key={c.code} leading={<Flag code={c.code} size={22} />} label={countryName(c.code) ?? c.code} note={String(c.people)} onPress={() => setInside(c.code)} last={i === places.data.countries.length - 1} />
             ))}
           </ScrollView>
         )}

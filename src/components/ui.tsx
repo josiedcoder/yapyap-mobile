@@ -582,6 +582,7 @@ export function TextTabs<T extends string>({ options, value, onChange, style }: 
 /** A row in a grouped list: icon, label, note, chevron (or anything on the right). */
 export function ListRow({
   icon,
+  leading,
   label,
   note,
   sub,
@@ -591,6 +592,8 @@ export function ListRow({
   danger,
 }: {
   icon?: IconName;
+  /** Shown in place of the icon, e.g. a flag. */
+  leading?: ReactNode;
   label: string;
   note?: string;
   sub?: string;
@@ -607,7 +610,7 @@ export function ListRow({
       onPress={onPress}
       disabled={!onPress}
       style={({ pressed }) => [styles.listRow, !last && styles.listLine, pressed && { backgroundColor: colors.surface2 }]}>
-      {icon && <Icon name={icon} color={danger ? colors.alert : colors.muted} />}
+      {leading ?? (icon && <Icon name={icon} color={danger ? colors.alert : colors.muted} />)}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Txt weight="semibold" color={danger ? colors.alert : colors.text}>
           {label}

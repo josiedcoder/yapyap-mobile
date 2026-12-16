@@ -4,7 +4,8 @@ import { Alert, FlatList, Linking, Pressable, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Button, Field, ListRow, Sheet, Txt } from '@/components/ui';
-import { countries, countryName, flagOf } from '@/data/countries';
+import { countries, countryName } from '@/data/countries';
+import { Flag } from '@/components/flag';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { canLocate, locate } from '@/lib/place';
@@ -191,8 +192,9 @@ function CountryField({ value, onChange }: { value: string | null; onChange: (co
         Country
       </Txt>
       <Pressable accessibilityRole="button" accessibilityLabel={`Country, ${countryName(value) ?? 'not set'}`} onPress={() => setOpen(true)} style={styles.select}>
+        {!!value && <Flag code={value} size={20} />}
         <Txt size={15} color={value ? colors.text : colors.muted} style={{ flex: 1 }}>
-          {value ? `${flagOf(value)}  ${countryName(value)}` : 'Choose your country'}
+          {value ? countryName(value) : 'Choose your country'}
         </Txt>
         <Icon name="chevron" size={16} color={colors.muted} />
       </Pressable>
@@ -206,7 +208,8 @@ function CountryField({ value, onChange }: { value: string | null; onChange: (co
           ListEmptyComponent={<Txt color={colors.muted} style={{ padding: 16 }}>No country matches that.</Txt>}
           renderItem={({ item: [code, name], index }) => (
             <ListRow
-              label={`${flagOf(code)}  ${name}`}
+              leading={<Flag code={code} size={22} />}
+              label={name}
               last={index === found.length - 1}
               right={code === value ? <Icon name="check" color={colors.text} /> : null}
               onPress={() => {
@@ -223,7 +226,7 @@ function CountryField({ value, onChange }: { value: string | null; onChange: (co
 }
 
 const useStyles = makeStyles((colors) => ({
-  select: { flexDirection: 'row', alignItems: 'center', height: 46, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  select: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 46, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   gender: { flex: 1, height: 48, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   notice: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: gutter, marginVertical: 8, padding: 14, borderRadius: radius.md, backgroundColor: colors.surface },
 }));
