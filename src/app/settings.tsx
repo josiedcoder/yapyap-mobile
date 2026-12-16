@@ -94,7 +94,6 @@ export default function SettingsScreen() {
             </Group>
 
             <Group title="Privacy and safety">
-              <ListRow icon="gift" label="Gift to message me" note={me.giftToMessage ? `${me.giftToMessage} coins` : 'Off'} onPress={() => router.push('/edit-profile')} />
               {known && (
                 <ListRow
                   icon="eye"

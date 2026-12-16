@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { GenderPicker, PlaceFields, type Gender, type Place } from '@/components/discovery';
 import { Icon } from '@/components/icon';
 import { PhotoViewer, VideoMark } from '@/components/photos';
-import { Button, Coin, Field, Header, ListRow, Media, Sheet, Txt } from '@/components/ui';
+import { Button, Field, Header, ListRow, Media, Sheet, Txt } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { MAX_CLIP_SECONDS, pickAndUpload, pickManyAndUpload } from '@/lib/pick';
@@ -16,7 +16,6 @@ import { makeStyles, useColors } from '@/lib/theme';
 import type { Me } from '@/lib/types';
 import { gutter, radius } from '@/theme';
 
-const GIFT_GATES = [null, 10, 20, 50, 100] as const;
 const MAX_PHOTOS = 9;
 
 type Picked = { key: string; uri: string; video?: boolean };
@@ -39,7 +38,6 @@ export default function EditProfileScreen() {
   const [gender, setGender] = useState<Gender | null>(me?.gender ?? null);
   const [nationality, setNationality] = useState(me?.nationality ?? '');
   const [languages, setLanguages] = useState(me?.languages ?? '');
-  const [gate, setGate] = useState<number | null>(me?.giftToMessage ?? null);
   const [avatar, setAvatar] = useState<Picked | null>(null);
   const [gallery, setGallery] = useState<Picked[]>(() => (me?.photos ?? []).map((p) => ({ key: p.key, uri: p.url, video: p.video })));
   const [galleryChanged, setGalleryChanged] = useState(false);
@@ -109,7 +107,6 @@ export default function EditProfileScreen() {
           country: place.country,
           nationality: nationality.trim() || null,
           languages: languages.trim() || null,
-          giftToMessage: gate,
           ...(gender && { gender }),
           ...(avatar && { avatar: avatar.key }),
           ...(galleryChanged && { photos: gallery.map((g) => g.key) }),
@@ -213,27 +210,6 @@ export default function EditProfileScreen() {
         <Field label="Nationality" value={nationality} onChangeText={setNationality} placeholder="e.g. Nigerian" maxLength={60} />
         <Field label="Languages" value={languages} onChangeText={setLanguages} placeholder="e.g. English, Igbo, Pidgin" maxLength={120} />
 
-        <View style={{ gap: 8 }}>
-          <Txt size={12} weight="semibold" color={colors.muted}>
-            Gift to message
-          </Txt>
-          <Txt size={12} color={colors.muted} style={{ lineHeight: 17 }}>
-            New people send a gift before they can message you. You earn it as Gold. People you follow can always message you.
-          </Txt>
-          <View style={{ flexDirection: 'row', gap: 6 }}>
-            {GIFT_GATES.map((g) => {
-              const on = g === gate;
-              return (
-                <Pressable key={String(g)} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => setGate(g)} style={[styles.chip, on && { backgroundColor: colors.text }]}>
-                  {g && <Coin size={13} />}
-                  <Txt size={13} weight="bold" color={on ? colors.bg : colors.text}>
-                    {g ?? 'Off'}
-                  </Txt>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
       </KeyboardAwareScrollView>
 
       <Sheet open={chosen !== null} onClose={() => setChosen(null)}>
@@ -331,15 +307,5 @@ const useStyles = makeStyles((colors) => ({
     borderColor: colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  chip: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    height: 36,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
   },
 }));

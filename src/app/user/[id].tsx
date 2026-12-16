@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
 import { ProfilePhotos } from '@/components/photos';
-import { Button, Coin, Empty, Header, LiveBadge, ListRow, Media, Sheet, Star, Tag, Txt, UnderlineTabs, VerifiedTick } from '@/components/ui';
+import { Button, Empty, Header, LiveBadge, ListRow, Media, Sheet, Star, Tag, Txt, UnderlineTabs, VerifiedTick } from '@/components/ui';
 import { DetailSkeleton } from '@/components/skeleton';
 import { api, errorMessage } from '@/lib/api';
 import { openChat } from '@/lib/chat';
@@ -76,8 +76,6 @@ export default function UserScreen() {
       Alert.alert('Follow', errorMessage(e));
     }
   };
-  // People who follow you can message you without the gift (the server waives it too).
-  const gate = p.followsYou ? null : p.giftToMessage;
   const message = (gift = false) => {
     if (!requireAuth(`message ${person.name}`)) return;
     void openChat(person.id, gift);
@@ -186,8 +184,7 @@ export default function UserScreen() {
               <Button
                 label="Message"
                 variant="ghost"
-                icon={gate ? undefined : 'chat'}
-                leading={gate ? <Coin size={16} /> : undefined}
+                icon="chat"
                 onPress={() => message()}
                 style={{ flex: 1 }}
               />
@@ -195,11 +192,6 @@ export default function UserScreen() {
                 <Icon name="more" />
               </Pressable>
             </View>
-          )}
-          {!p.isMe && !p.blocked && !!gate && (
-            <Txt size={12} color={colors.muted}>
-              {person.name} asks new people to send a gift of {gate} coins or more to start a chat.
-            </Txt>
           )}
         </View>
 

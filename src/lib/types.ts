@@ -31,7 +31,11 @@ export type Me = Person & {
   coins: number;
   stars: number;
   coinsSpent: number;
-  giftToMessage: number | null;
+  /** Premium: unlimited new chats. */
+  premium?: boolean;
+  premiumUntil?: string | null;
+  /** New chats: a few free each month, then coins or Premium. */
+  chats?: { freePerMonth: number; freeLeft: number; price: number };
   profileDone: boolean;
   /** Shown to others on Discover. */
   discoverable?: boolean;
@@ -189,7 +193,6 @@ export type Profile = {
   joined: string;
   languages: string;
   moments: { id: string; image: string | null; video: string | null }[];
-  giftToMessage: number | null;
   isFollowing: boolean;
   followsYou: boolean;
   blocked: boolean;

@@ -19,13 +19,15 @@ import { giftEmoji, GIFTS, type DM, type Gift, type Person } from '@/lib/types';
 import { gutter, radius } from '@/theme';
 import { setViewing } from '@/lib/push';
 
-type Thread = { id: string; person: Person; accepted: boolean; isRequest: boolean; giftToMessage: number | null; blocked: boolean; messages: DM[] };
+/** Whether I can start this chat: a few free new chats a month, then coins or Premium. */
+type Access = { locked: boolean; premium: boolean; freePerMonth: number; freeLeft: number; price: number; premiumPrice: string };
+type Thread = { id: string; person: Person; accepted: boolean; isRequest: boolean; blocked: boolean; access?: Access; messages: DM[] };
 
 export default function ChatScreen() {
   const colors = useColors();
   const styles = useStyles();
   const qc = useQueryClient();
-  const { me } = useSession();
+  const { me, refreshMe } = useSession();
   const { id, gift } = useLocalSearchParams<{ id: string; gift?: string }>();
   // Pushes for this chat don't show a banner while it's open.
   useEffect(() => {
@@ -36,8 +38,8 @@ export default function ChatScreen() {
   const query = useQuery({ queryKey: key, queryFn: () => api<Thread>(`/conversations/${id}`) });
   const t = query.data;
   const [draft, setDraft] = useState('');
-  // null = not chosen yet: open when asked to gift, or when they ask a gift to chat.
-  const [giftsChoice, setGiftsOpen] = useState<boolean | null>(gift === '1' ? true : null);
+  const [giftsOpen, setGiftsOpen] = useState(gift === '1');
+  const [unlocking, setUnlocking] = useState(false);
   const [sending, setSending] = useState(false);
   const [menu, setMenu] = useState(false);
   const [typing, setTyping] = useState(false);
@@ -93,8 +95,9 @@ export default function ChatScreen() {
     );
   }
   const p = t.person;
-  const need = t.giftToMessage;
-  const giftsOpen = giftsChoice ?? !!need;
+  const access = t.access;
+  // Out of free chats: unlock with coins or Premium. Gifts still go through.
+  const paywall = !!access?.locked && !access.premium && access.freeLeft === 0;
 
   const post = async (body: { text?: string; image?: string; giftId?: string }) => {
     setSending(true);
@@ -102,7 +105,11 @@ export default function ChatScreen() {
       const m = await api<DM>(`/conversations/${id}/messages`, { method: 'POST', body });
       append(m);
       setSeen(false);
-      if (body.giftId && need) patch((old) => ({ ...old, giftToMessage: null, accepted: true }));
+      if (!body.giftId && access?.locked) {
+        // That message used a free chat (or Premium); it's open now.
+        patch((old) => ({ ...old, access: old.access && { ...old.access, locked: false } }));
+        refreshMe();
+      }
       return true;
     } catch (e) {
       if (e instanceof ApiError && e.code === 'not_enough_coins') {
@@ -110,9 +117,10 @@ export default function ChatScreen() {
           { text: 'Not now', style: 'cancel' },
           { text: 'Top up', onPress: () => router.push('/wallet') },
         ]);
-      } else if (e instanceof ApiError && e.code === 'gift_to_message') {
-        setGiftsOpen(true);
-        Alert.alert('Send a gift first', e.message);
+      } else if (e instanceof ApiError && e.code === 'chat_limit') {
+        // Free chats ran out meanwhile: show the unlock options.
+        void query.refetch();
+        refreshMe();
       } else {
         Alert.alert('Message not sent', errorMessage(e));
       }
@@ -142,6 +150,27 @@ export default function ChatScreen() {
     if (await post({ giftId: g.id })) {
       haptics.success();
       setGiftsOpen(false);
+    }
+  };
+  const unlock = async () => {
+    if (unlocking || !access) return;
+    setUnlocking(true);
+    try {
+      await api(`/conversations/${id}/unlock`, { method: 'POST' });
+      haptics.success();
+      patch((old) => ({ ...old, access: old.access && { ...old.access, locked: false } }));
+      refreshMe();
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'not_enough_coins') {
+        Alert.alert('Not enough coins', `Unlocking a chat costs ${access.price} coins. Top up, or get Premium for unlimited chats.`, [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'Top up', onPress: () => router.push('/wallet') },
+        ]);
+      } else {
+        Alert.alert('Unlock chat', errorMessage(e));
+      }
+    } finally {
+      setUnlocking(false);
     }
   };
   const onType = (v: string) => {
@@ -196,7 +225,6 @@ export default function ChatScreen() {
   };
 
   const last = t.messages[t.messages.length - 1];
-  const giftsFor = need ? GIFTS.filter((g) => g.coins >= need) : GIFTS;
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -245,7 +273,7 @@ export default function ChatScreen() {
               <Bubble m={m} lastInRun={t.messages[i + 1]?.mine !== m.mine} seen={seen && m === last && m.mine} />
             </View>
           ))}
-          {!t.accepted && !t.isRequest && t.messages.some((m) => m.mine) && !need && (
+          {!t.accepted && !t.isRequest && t.messages.some((m) => m.mine) && (
             <Txt size={12} color={colors.muted} style={{ textAlign: 'center', marginTop: 8 }}>
               Request sent. {p.name} sees your messages once they accept.
             </Txt>
@@ -270,17 +298,30 @@ export default function ChatScreen() {
           </View>
         ) : (
           <>
-            {!!need && (
+            {paywall ? (
               <View style={styles.gate}>
-                <Coin size={20} />
-                <Txt size={13} style={{ flex: 1, lineHeight: 18 }}>
-                  {p.name} asks for a gift of {need}+ coins to start a chat. It goes to them as Gold.
+                <Txt size={13} style={{ lineHeight: 18, textAlign: 'center' }}>
+                  You’ve used your {access.freePerMonth} free chats this month. Unlock this one, or go Premium for unlimited chats.
+                </Txt>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <Button label={unlocking ? 'Unlocking…' : `Unlock · ${access.price}`} leading={<Coin size={16} />} variant="light" onPress={() => void unlock()} disabled={unlocking} style={{ flex: 1 }} />
+                  <Button label="Get Premium" icon="crown" onPress={() => router.push('/premium')} style={{ flex: 1 }} />
+                </View>
+                <Txt size={11} color={colors.muted} style={{ textAlign: 'center' }}>
+                  {giftsOpen ? 'Gifts can always be sent' : `You have ${(me?.coins ?? 0).toLocaleString()} coins · Gifts can always be sent`}
                 </Txt>
               </View>
+            ) : (
+              access?.locked &&
+              !access.premium && (
+                <Txt size={12} color={colors.muted} style={{ textAlign: 'center', marginTop: 8, paddingHorizontal: 16 }}>
+                  Your first message starts a chat: {access.freeLeft} of {access.freePerMonth} free left this month.
+                </Txt>
+              )
             )}
             {giftsOpen && (
-              <View style={styles.giftTray}>
-                {giftsFor.map((g) => (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.giftTray} style={{ flexGrow: 0 }}>
+                {GIFTS.map((g) => (
                   <Pressable key={g.id} accessibilityRole="button" accessibilityLabel={`${g.name}, ${g.coins} coins`} onPress={() => void sendGift(g)} style={styles.giftItem}>
                     <Txt size={24}>{giftEmoji[g.id] ?? '🎁'}</Txt>
                     <View style={styles.nameRow}>
@@ -291,7 +332,7 @@ export default function ChatScreen() {
                     </View>
                   </Pressable>
                 ))}
-              </View>
+              </ScrollView>
             )}
             {giftsOpen && (
               <Txt size={11} color={colors.muted} style={{ textAlign: 'center', marginTop: 4 }}>
@@ -299,15 +340,15 @@ export default function ChatScreen() {
               </Txt>
             )}
             <View style={styles.bar}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Send a photo" disabled={!!need} onPress={sendPhoto} style={[styles.round, !!need && { opacity: 0.4 }]}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Send a photo" disabled={paywall} onPress={sendPhoto} style={[styles.round, paywall && { opacity: 0.4 }]}>
                 <Icon name="image" color={colors.muted} />
               </Pressable>
               <TextInput
                 value={draft}
                 onChangeText={onType}
                 onSubmitEditing={send}
-                editable={!need}
-                placeholder={need ? 'Send a gift to start' : 'Message…'}
+                editable={!paywall}
+                placeholder={paywall ? 'Unlock to message' : 'Message…'}
                 placeholderTextColor={colors.muted}
                 returnKeyType="send"
                 style={styles.input}
@@ -421,9 +462,9 @@ const useStyles = makeStyles((colors) => ({
   bubble: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 18 },
   photo: { width: 200, height: 260, borderRadius: 18, marginBottom: 4 },
   giftCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: radius.md, backgroundColor: 'rgba(255,210,31,0.12)', borderWidth: 1, borderColor: 'rgba(255,210,31,0.3)', marginBottom: 8 },
-  gate: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 12, marginTop: 8, padding: 12, borderRadius: radius.md, backgroundColor: colors.surface },
+  gate: { gap: 10, marginHorizontal: 12, marginTop: 8, padding: 12, borderRadius: radius.md, backgroundColor: colors.surface },
   giftTray: { flexDirection: 'row', gap: 6, paddingHorizontal: 12, paddingTop: 8 },
-  giftItem: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 8, borderRadius: 12, backgroundColor: colors.surface },
+  giftItem: { width: 58, alignItems: 'center', gap: 2, paddingVertical: 8, borderRadius: 12, backgroundColor: colors.surface },
   notice: { gap: 10, padding: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8 },
   input: { outlineWidth: 0, flex: 1, minWidth: 0, height: 44, borderRadius: radius.pill, backgroundColor: colors.surface, color: colors.text, paddingHorizontal: 16, fontSize: 15 },

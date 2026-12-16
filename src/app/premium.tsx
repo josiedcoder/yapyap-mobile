@@ -4,19 +4,20 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
 import { Button, Txt } from '@/components/ui';
+import { useSession } from '@/lib/session';
 import { gutter, radius } from '@/theme';
 import { makeStyles, useColors } from '@/lib/theme';
 
 const premiumPerks: { icon: IconName; title: string; note: string }[] = [
+  { icon: 'chat', title: 'Unlimited new chats', note: 'Message anyone, as often as you like' },
   { icon: 'crown', title: 'A Premium badge', note: 'On your profile, in lives and in chat' },
-  { icon: 'chat', title: 'Message more freely', note: 'More messages before someone accepts' },
-  { icon: 'sparkle', title: 'Bonus coins every month', note: 'Spend them on gifts and tickets' },
-  { icon: 'video', title: 'Longer replays', note: 'Keep your lives for 30 days' },
 ];
 
 export default function PremiumScreen() {
   const colors = useColors();
   const styles = useStyles();
+  const { me } = useSession();
+  const chats = me?.chats;
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.top}>
@@ -33,8 +34,18 @@ export default function PremiumScreen() {
             YapLive Premium
           </Txt>
           <Txt size={14} color={colors.muted} style={{ textAlign: 'center', lineHeight: 20, maxWidth: 300 }}>
-            Extra perks for people who yap a lot. We’re finishing it now.
+            $4.99 a month. Everyone gets {chats?.freePerMonth ?? 2} free new chats a month; Premium has no limit.
           </Txt>
+          {me && !me.premium && chats && (
+            <Txt size={12} weight="semibold" color={colors.muted}>
+              {chats.freeLeft} of {chats.freePerMonth} free chats left this month
+            </Txt>
+          )}
+          {me?.premium && (
+            <Txt size={12} weight="semibold" color={colors.success}>
+              You’re on Premium
+            </Txt>
+          )}
         </View>
 
         <View style={styles.perks}>
