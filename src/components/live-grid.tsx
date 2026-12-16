@@ -84,6 +84,12 @@ function TileTop({ live }: { live: Live }) {
               <Icon name="bolt" size={12} color="#FFD21F" strokeWidth={1.5} filled />
             </View>
           )}
+          {live.category === 'Games' && (
+            // A gaming live: the Games icon beside LIVE.
+            <View style={styles.gameTag} accessibilityLabel="Gaming live">
+              <Icon name="games" size={14} color="#fff" strokeWidth={2.2} />
+            </View>
+          )}
           {live.house && (
             // A house's live: the Houses icon beside LIVE.
             <View style={styles.houseTag} accessibilityLabel={`Live in ${live.house.name}`}>
@@ -204,6 +210,7 @@ const useStyles = makeStyles((colors) => ({
   topRight: { position: 'absolute', top: 10, right: 10 },
   stars: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 20, paddingHorizontal: 6, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.5)' },
   liveRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  gameTag: { width: 22, height: 18, borderRadius: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: '#7C5CFF' },
   houseTag: { width: 22, height: 18, borderRadius: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
   pk: { width: 18, height: 18, borderRadius: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)' },
   bottom: { position: 'absolute', left: TILE_PAD, right: TILE_PAD, bottom: TILE_PAD },
