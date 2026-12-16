@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -11,7 +11,7 @@ import { errorMessage } from '@/lib/api';
 import type { LudoState } from '@/lib/games/ludo';
 import type { WhotState } from '@/lib/games/whot';
 import { haptics } from '@/lib/haptics';
-import { createMatch, MATCH_NAMES, useMatch, type Match, type MatchPlayer } from '@/lib/match';
+import { createMatch, MATCH_NAMES, shareMatch, useMatch, type Match, type MatchPlayer } from '@/lib/match';
 import { AlwaysDark } from '@/lib/theme';
 import { palettes } from '@/theme';
 import { Ludo } from '../play/ludo';
@@ -130,26 +130,52 @@ function Lobby({
   busy: boolean;
   error: string | null;
   onClose: () => void;
-  actions: { accept: () => Promise<unknown>; decline: () => Promise<unknown>; start: () => Promise<unknown>; leave: () => Promise<unknown> };
+  actions: { accept: () => Promise<unknown>; join: () => Promise<unknown>; decline: () => Promise<unknown>; start: () => Promise<unknown>; leave: () => Promise<unknown> };
   run: (fn: () => Promise<unknown>) => Promise<void>;
 }) {
   const name = MATCH_NAMES[match.game];
   const joined = match.players.filter((p) => p.status === 'joined').length;
+  const invited = match.players.some((p) => p.status === 'invited');
   const host = match.players.find((p) => p.host);
   const ended = match.status === 'cancelled' || match.status === 'done' || match.me === 'declined' || match.me === 'left';
+  /** Here from an invite link, not in it yet. */
+  const visitor = !ended && match.me === null;
+  /** Your quick match, still looking for someone. */
+  const finding = !ended && match.isHost && !!match.open;
+  const waited = useSecondsSince(finding ? match.createdAt : null);
+  const slow = waited >= 45;
   const headline = ended
     ? match.status === 'cancelled'
-      ? 'This match was called off'
+      ? finding || match.open
+        ? 'No one was free this time'
+        : 'This match was called off'
       : match.me === 'declined'
         ? 'You said no to this one'
         : 'You left this match'
-    : match.me === 'invited'
+    : visitor || match.me === 'invited'
       ? `${host?.person.name ?? 'Someone'} wants to play ${name}`
-      : match.isHost
-        ? joined > 1
-          ? 'Ready when you are'
-          : 'Waiting for people to say yes'
-        : `Waiting for ${host?.person.name ?? 'the host'} to start`;
+      : finding
+        ? slow
+          ? 'Still looking…'
+          : 'Finding a player…'
+        : match.isHost
+          ? joined > 1
+            ? 'Ready when you are'
+            : invited
+              ? 'Waiting for people to say yes'
+              : 'Invite people to play'
+          : `Waiting for ${host?.person.name ?? 'the host'} to start`;
+  const note = visitor
+    ? 'Join to take a seat. They start it when everyone’s in.'
+    : match.me === 'invited'
+      ? 'Say yes to take a seat. It starts when everyone’s in, or when they start it.'
+      : finding
+        ? slow
+          ? `No one’s free right now (${clock(waited)}). Keep waiting, or play the computer.`
+          : `Matching you with someone who wants to play ${name} now · ${clock(waited)}`
+        : match.isHost && !invited
+          ? 'Share the link with anyone. Start when they’re in.'
+          : 'It starts by itself once everyone says yes. Requests run out after 30 minutes.';
 
   return (
     <View style={styles.screen}>
@@ -162,11 +188,10 @@ function Lobby({
           </Txt>
           {!ended && (
             <Txt size={13} color="rgba(255,255,255,0.7)" style={{ textAlign: 'center', maxWidth: 300 }}>
-              {match.me === 'invited'
-                ? 'Say yes to take a seat. It starts when everyone’s in, or when they start it.'
-                : 'It starts by itself once everyone says yes. Requests run out after 30 minutes.'}
+              {note}
             </Txt>
           )}
+          {finding && <ActivityIndicator color="#FFD21F" style={{ marginTop: 4 }} />}
           <View style={styles.players}>
             {match.players.map((p) => (
               <PlayerRow key={p.person.id} p={p} />
@@ -181,6 +206,32 @@ function Lobby({
         <View style={styles.actions}>
           {ended ? (
             <Button label="Back to games" size="lg" block onPress={onClose} />
+          ) : visitor ? (
+            <>
+              <Button label={busy ? 'Joining…' : 'Join game'} size="lg" block disabled={busy} onPress={() => void run(actions.join)} />
+              <Button label="Not now" variant="ghost" block disabled={busy} onPress={onClose} />
+            </>
+          ) : finding ? (
+            <>
+              {slow && (
+                <Button
+                  label="Play the computer"
+                  size="lg"
+                  block
+                  disabled={busy}
+                  onPress={() =>
+                    void run(async () => {
+                      await actions.leave();
+                      router.replace(`/play/${match.game}`);
+                    })
+                  }
+                />
+              )}
+              <Button label="Stop looking" variant="ghost" block disabled={busy} onPress={() => void run(async () => {
+                await actions.leave();
+                onClose();
+              })} />
+            </>
           ) : match.me === 'invited' ? (
             <>
               <Button label={busy ? 'Joining…' : 'Play'} size="lg" block disabled={busy} onPress={() => void run(actions.accept)} />
@@ -192,6 +243,7 @@ function Lobby({
           ) : match.isHost ? (
             <>
               <Button label={busy ? 'Dealing…' : joined > 1 ? `Start with ${joined} players` : 'Start'} size="lg" block disabled={busy || joined < 2} onPress={() => void run(actions.start)} />
+              <Button label="Share invite link" variant="light" block leading={<Icon name="link" size={18} color="#121212" />} disabled={busy} onPress={() => void shareMatch(match.id, match.game)} />
               <Button label="Call it off" variant="ghost" block disabled={busy} onPress={() => void run(async () => {
                 await actions.leave();
                 onClose();
@@ -209,8 +261,22 @@ function Lobby({
   );
 }
 
+/** Seconds since a time, ticking; 0 without one. */
+function useSecondsSince(iso: string | null) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!iso) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [iso]);
+  return iso ? Math.max(0, Math.floor((now - new Date(iso).getTime()) / 1000)) : 0;
+}
+
+/** 0:07, 1:32 */
+const clock = (secs: number) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+
 function PlayerRow({ p }: { p: MatchPlayer }) {
-  const note = p.host ? 'Asked you all' : p.status === 'joined' ? 'In' : p.status === 'invited' ? 'Deciding…' : p.status === 'declined' ? 'Said no' : 'Left';
+  const note = p.host ? 'Host' : p.status === 'joined' ? 'In' : p.status === 'invited' ? 'Deciding…' : p.status === 'declined' ? 'Said no' : 'Left';
   const ok = p.status === 'joined';
   return (
     <View style={styles.player}>

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 
 import { GameLogo } from '@/components/game-logo';
@@ -9,7 +9,7 @@ import { ListSkeleton } from '@/components/skeleton';
 import { AvatarStack, Button, Chips, Empty, Field, PersonAvatar, SectionHeader, Sheet, Txt } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
-import { createMatch, MATCH_GAMES, MATCH_NAMES, MAX_OPPONENTS, useGameRequests, type MatchGame, type MatchSummary } from '@/lib/match';
+import { createMatch, MATCH_GAMES, MATCH_NAMES, MAX_OPPONENTS, quickMatch, shareMatch, useGameRequests, type MatchGame, type MatchSummary } from '@/lib/match';
 import { useSession } from '@/lib/session';
 import type { Person } from '@/lib/types';
 import { gutter, radius } from '@/theme';
@@ -40,7 +40,7 @@ export function GameRequests({ bottom = 0 }: { bottom?: number }) {
       <View style={{ flex: 1 }}>
         <Txt weight="bold">Play someone online</Txt>
         <Txt size={12} color={colors.muted}>
-          Ludo or Whot with up to 3 people you follow
+          Ludo or Whot with anyone: a random player, people you pick, or a link
         </Txt>
       </View>
       <Icon name="plus" />
@@ -150,7 +150,11 @@ function MatchRow({ m }: { m: MatchSummary }) {
       : `${m.winner?.name ?? 'Someone'} won`
     : m.status === 'waiting'
       ? m.isHost
-        ? 'Waiting for people to say yes'
+        ? m.open
+          ? 'Finding a player…'
+          : m.players.some((p) => p.status === 'invited')
+            ? 'Waiting for people to say yes'
+            : 'Waiting for people to join'
         : 'Waiting to start'
       : m.myTurn
         ? 'Your turn'
@@ -160,7 +164,8 @@ function MatchRow({ m }: { m: MatchSummary }) {
       <GameLogo id={m.game} size={44} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Txt weight="bold" numberOfLines={1}>
-          {MATCH_NAMES[m.game]} with {people.map((p) => p.name).join(', ') || 'friends'}
+          {MATCH_NAMES[m.game]}
+          {people.length ? ` with ${people.map((p) => p.name).join(', ')}` : m.open ? ' · anyone' : ''}
         </Txt>
         <Txt size={12} weight={m.myTurn && !done ? 'bold' : 'regular'} color={m.myTurn && !done ? colors.yellow : colors.muted}>
           {note}
@@ -171,16 +176,25 @@ function MatchRow({ m }: { m: MatchSummary }) {
   );
 }
 
-/** Pick a game and up to three people (people you follow and your followers, friends first). */
+/**
+ * Play online: get matched with anyone looking for a game, share a link, or pick up to three
+ * people (anyone on YapLive; people you follow come first).
+ */
 export function NewMatchSheet({ open, onClose, game: initial = 'ludo' }: { open: boolean; onClose: () => void; game?: MatchGame }) {
   const colors = useColors();
   const styles = useStyles();
   const { me } = useSession();
   const [gameLabel, setGameLabel] = useState(MATCH_NAMES[initial]);
-  const [picked, setPicked] = useState<string[]>([]);
+  const [picked, setPicked] = useState<Person[]>([]);
   const [search, setSearch] = useState('');
-  const [sending, setSending] = useState(false);
+  const [q, setQ] = useState('');
+  const [busy, setBusy] = useState<'quick' | 'link' | 'send' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Search everyone once they've typed a little, not on every key.
+  useEffect(() => {
+    const t = setTimeout(() => setQ(search.trim()), 300);
+    return () => clearTimeout(t);
+  }, [search]);
   const people = useQuery({
     queryKey: ['play-with', me?.id],
     enabled: open && !!me,
@@ -195,53 +209,97 @@ export function NewMatchSheet({ open, onClose, game: initial = 'ludo' }: { open:
       return all.sort((a, b) => Number(back.has(b.id)) - Number(back.has(a.id)));
     },
   });
-  const q = search.trim().toLowerCase();
-  const list = (people.data ?? []).filter((p) => !q || p.name.toLowerCase().includes(q) || p.handle?.toLowerCase().includes(q));
+  const everyone = useQuery({
+    queryKey: ['play-search', q],
+    enabled: open && q.length >= 2,
+    queryFn: () => api<{ people: Person[] }>(`/search?q=${encodeURIComponent(q)}`).then((r) => r.people),
+  });
+  const lower = q.toLowerCase();
+  const known = (people.data ?? []).filter((p) => !lower || p.name.toLowerCase().includes(lower) || p.handle?.toLowerCase().includes(lower));
+  const found = q.length >= 2 ? (everyone.data ?? []).filter((p) => p.id !== me?.id && !known.some((k) => k.id === p.id)) : [];
+  const list = [...known, ...found];
+  const loading = people.isPending || (q.length >= 2 && everyone.isPending);
   const game = MATCH_GAMES[gameLabels.indexOf(gameLabel)] ?? 'ludo';
-  const toggle = (id: string) => {
+  const toggle = (p: Person) => {
     haptics.select();
-    setPicked((ps) => (ps.includes(id) ? ps.filter((p) => p !== id) : ps.length >= MAX_OPPONENTS ? ps : [...ps, id]));
+    setPicked((ps) => (ps.some((x) => x.id === p.id) ? ps.filter((x) => x.id !== p.id) : ps.length >= MAX_OPPONENTS ? ps : [...ps, p]));
   };
-  const send = async () => {
-    setSending(true);
+  const go = async (kind: 'quick' | 'link' | 'send') => {
+    setBusy(kind);
     setError(null);
     try {
-      const m = await createMatch(game, picked);
+      const m = kind === 'quick' ? await quickMatch(game) : await createMatch(game, kind === 'send' ? picked.map((p) => p.id) : []);
       haptics.success();
       setPicked([]);
+      setSearch('');
       onClose();
       openMatch(m.id);
+      if (kind === 'link') void shareMatch(m.id, game);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
-      setSending(false);
+      setBusy(null);
     }
   };
 
   return (
     <Sheet open={open} onClose={onClose} title="Play online">
       <Chips options={gameLabels} value={gameLabel} onChange={setGameLabel} style={{ paddingHorizontal: 0 }} height={44} />
-      <Field label="Who do you want to play?" value={search} onChangeText={setSearch} placeholder="Search people you follow" autoCorrect={false} />
-      <ScrollView style={{ maxHeight: 280 }} keyboardShouldPersistTaps="handled">
-        {people.isPending ? (
-          <ActivityIndicator style={{ padding: 20 }} color={colors.muted} />
-        ) : list.length ? (
-          list.map((p) => {
-            const on = picked.includes(p.id);
-            return (
-              <Pressable key={p.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={p.name} onPress={() => toggle(p.id)} style={styles.person}>
-                <PersonAvatar person={p} size={40} ring="transparent" />
-                <Txt weight="semibold" style={{ flex: 1 }} numberOfLines={1}>
+      <View style={{ gap: 8 }}>
+        <Pressable accessibilityRole="button" disabled={!!busy} onPress={() => void go('quick')} style={({ pressed }) => [styles.way, pressed && { opacity: 0.8 }]}>
+          <View style={[styles.wayIcon, { backgroundColor: colors.yellow }]}>
+            <Icon name="bolt" size={20} color="#121212" strokeWidth={2.4} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Txt weight="bold">{busy === 'quick' ? 'Finding a player…' : 'Play anyone'}</Txt>
+            <Txt size={12} color={colors.muted}>
+              Get matched with someone who wants to play {MATCH_NAMES[game]} now
+            </Txt>
+          </View>
+          <Icon name="chevron" size={16} color={colors.muted} />
+        </Pressable>
+        <Pressable accessibilityRole="button" disabled={!!busy} onPress={() => void go('link')} style={({ pressed }) => [styles.way, pressed && { opacity: 0.8 }]}>
+          <View style={styles.wayIcon}>
+            <Icon name="link" size={20} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Txt weight="bold">{busy === 'link' ? 'Making your link…' : 'Invite with a link'}</Txt>
+            <Txt size={12} color={colors.muted}>
+              Share it on WhatsApp or anywhere; whoever taps it joins
+            </Txt>
+          </View>
+          <Icon name="chevron" size={16} color={colors.muted} />
+        </Pressable>
+      </View>
+      <Field label="Or pick people" value={search} onChangeText={setSearch} placeholder="Search anyone on YapLive" autoCorrect={false} autoCapitalize="none" />
+      <ScrollView style={{ maxHeight: 240 }} keyboardShouldPersistTaps="handled">
+        {list.map((p) => {
+          const on = picked.some((x) => x.id === p.id);
+          return (
+            <Pressable key={p.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={p.name} onPress={() => toggle(p)} style={styles.person}>
+              <PersonAvatar person={p} size={40} ring="transparent" />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Txt weight="semibold" numberOfLines={1}>
                   {p.name}
                 </Txt>
-                <View style={[styles.check, on && { backgroundColor: colors.text, borderColor: colors.text }]}>{on && <Icon name="check" size={14} color={colors.bg} strokeWidth={3} />}</View>
-              </Pressable>
-            );
-          })
+                {!!p.handle && (
+                  <Txt size={12} color={colors.muted} numberOfLines={1}>
+                    @{p.handle}
+                  </Txt>
+                )}
+              </View>
+              <View style={[styles.check, on && { backgroundColor: colors.text, borderColor: colors.text }]}>{on && <Icon name="check" size={14} color={colors.bg} strokeWidth={3} />}</View>
+            </Pressable>
+          );
+        })}
+        {loading ? (
+          <ActivityIndicator style={{ padding: 20 }} color={colors.muted} />
         ) : (
-          <Txt size={13} color={colors.muted} style={{ padding: 12 }}>
-            {q ? 'Nobody by that name.' : 'Follow people to play with them online.'}
-          </Txt>
+          !list.length && (
+            <Txt size={13} color={colors.muted} style={{ padding: 12 }}>
+              {q ? 'Nobody by that name.' : 'Search for anyone by name or @handle.'}
+            </Txt>
+          )
         )}
       </ScrollView>
       {!!error && (
@@ -250,11 +308,11 @@ export function NewMatchSheet({ open, onClose, game: initial = 'ludo' }: { open:
         </Txt>
       )}
       <Button
-        label={sending ? 'Sending…' : picked.length ? `Ask ${picked.length} ${picked.length === 1 ? 'person' : 'people'} to play ${MATCH_NAMES[game]}` : 'Pick up to 3 people'}
+        label={busy === 'send' ? 'Sending…' : picked.length ? `Ask ${picked.map((p) => p.name.split(' ')[0]).join(', ')} to play` : 'Pick up to 3 people'}
         size="lg"
         block
-        disabled={!picked.length || sending}
-        onPress={() => void send()}
+        disabled={!picked.length || !!busy}
+        onPress={() => void go('send')}
       />
     </Sheet>
   );
@@ -268,5 +326,7 @@ const useStyles = makeStyles((colors) => ({
   card: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.md, backgroundColor: colors.surface },
   badge: { position: 'absolute', right: -4, bottom: -4, borderRadius: 7, borderWidth: 2, borderColor: colors.surface },
   person: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
+  way: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.md, backgroundColor: colors.surface2 },
+  wayIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   check: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
 }));

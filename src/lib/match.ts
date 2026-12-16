@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
+import { Share } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { api } from '@/lib/api';
+import { api, API_URL } from '@/lib/api';
 import { useSocketEvent } from '@/lib/realtime';
 import type { Person } from '@/lib/types';
 
@@ -27,10 +28,12 @@ export type Match<S = unknown> = {
   /** Turned so you are seat 0; other hands and the dice seed are hidden. */
   state: S | null;
   winner: Person | null;
+  /** A quick match still looking for a second player. */
+  open?: boolean;
   createdAt: string;
 };
 
-export type MatchSummary = Pick<Match, 'id' | 'game' | 'status' | 'isHost' | 'me' | 'players' | 'winner' | 'createdAt'> & { myTurn: boolean };
+export type MatchSummary = Pick<Match, 'id' | 'game' | 'status' | 'isHost' | 'me' | 'players' | 'winner' | 'createdAt' | 'open'> & { myTurn: boolean };
 export type MatchAction = { type: 'roll' } | { type: 'move'; token: number } | { type: 'play'; cardId: string; request?: string } | { type: 'market' };
 
 /** A match, kept current: the server pings when it changes, with a slow poll in case a ping is missed. */
@@ -68,6 +71,8 @@ export function useMatch<S>(id: string | undefined) {
       }
     },
     accept: () => post('/accept'),
+    /** Takes a seat from an invite link. */
+    join: () => post('/join'),
     start: () => post('/start'),
     leave: () => post('/leave'),
     decline: () => api(`/games/matches/${id}/decline`, { method: 'POST' }).then(() => qc.invalidateQueries({ queryKey: ['game-requests'] })),
@@ -85,8 +90,27 @@ export function useGameRequests(enabled = true) {
   });
 }
 
+/** Asks people to play; with nobody, opens a match to share as a link. */
 export async function createMatch(game: MatchGame, people: string[]) {
   return api<Match>('/games/matches', { method: 'POST', body: { game, people } });
+}
+
+/** Play anyone: pairs you with someone looking for this game, or puts you first in line. */
+export async function quickMatch(game: MatchGame) {
+  return api<Match>('/games/quick', { method: 'POST', body: { game } });
+}
+
+/** The https link that opens a match in YapLive (chat apps make it tappable). */
+export const matchLink = (id: string) => `${API_URL}/m/${id}`;
+
+/** Opens the share sheet with a match's invite link. */
+export async function shareMatch(id: string, game: MatchGame) {
+  const url = matchLink(id);
+  try {
+    await Share.share({ message: `Play ${MATCH_NAMES[game]} with me on YapLive: ${url}`, url });
+  } catch {
+    // Closed or not available (some browsers): nothing to do.
+  }
 }
 
 /** What a game screen needs to play an online match instead of the computer. */

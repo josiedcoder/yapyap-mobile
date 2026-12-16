@@ -1,13 +1,15 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GameLogo } from '@/components/game-logo';
 import { Icon, type IconName } from '@/components/icon';
 import { AvatarStack, Button, CoinBalance, Header, LiveBadge, Media, PersonAvatar, SectionHeader, Sheet, Tag, Txt } from '@/components/ui';
 import { followingList, gameAbout, gameById, gameRooms, leaderboard, playOnLivePlan } from '@/data/sample';
+import { errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
+import { quickMatch } from '@/lib/match';
 import { useSession } from '@/lib/session';
 import { NewMatchSheet } from '@/components/game-requests';
 import { gutter, radius } from '@/theme';
@@ -64,7 +66,8 @@ function modesFor(id: string): Mode[] {
   if (id === 'ludo' || id === 'whot') {
     return [
       ...cpu,
-      { key: 'online', icon: 'users', title: 'Play friends online', note: 'Up to 3 people you follow, live on their phones' },
+      { key: 'anyone', icon: 'bolt', title: 'Play anyone online', note: 'Get matched with a real player now' },
+      { key: 'online', icon: 'users', title: 'Invite people', note: 'Search anyone on YapLive, or share a link' },
       { key: 'live', icon: 'video', title: 'Play in your live', note: 'Viewers watch and cheer' },
     ];
   }
@@ -96,6 +99,12 @@ export default function GameScreen() {
     if (mode === 'cpu' && route) router.push(route);
     else if (mode === 'online') {
       if (requireAuth('play online')) setOnline(true);
+    } else if (mode === 'anyone' && (game.id === 'ludo' || game.id === 'whot')) {
+      if (!requireAuth('play online')) return;
+      const kind = game.id;
+      void quickMatch(kind)
+        .then((m) => router.push({ pathname: '/match/[id]', params: { id: m.id } }))
+        .catch((e: unknown) => Alert.alert('Play anyone', errorMessage(e)));
     }
     else if (mode === 'friends' || mode === 'friend') setInviting(true);
     else if (mode === 'live') router.push('/go-live');
