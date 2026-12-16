@@ -480,9 +480,12 @@ export function SectionHeader({ title, action, onAction }: { title: string; acti
             </Txt>
           </Pressable>
         ) : (
-          <Txt size={13} weight="semibold" color={colors.muted}>
-            {action}
-          </Txt>
+          // Without an action it's a label, like a count: a small pill.
+          <View style={styles.sectionLabel}>
+            <Txt size={12} weight="bold" color={colors.text}>
+              {action}
+            </Txt>
+          </View>
         ))}
     </View>
   );
@@ -776,6 +779,7 @@ const useStyles = makeStyles((colors) => ({
   textTabDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: 'transparent' },
   chip: { height: 34, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.surface2, justifyContent: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 10 },
+  sectionLabel: { minWidth: 26, height: 26, paddingHorizontal: 8, borderRadius: 13, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
   sectionHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: gutter, paddingTop: 22, paddingBottom: 10 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingTop: 4, paddingBottom: 6, minHeight: 52 },
   back: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },

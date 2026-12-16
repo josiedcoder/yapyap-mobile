@@ -101,7 +101,7 @@ export function HousesBrowser({ bottom = 0, title = false }: { bottom?: number; 
           <ListSkeleton rows={6} square style={{ paddingTop: 12 }} />
         ) : (
           <>
-          {signedIn && <SectionHeader title="Your houses" action={mine.length ? `${mine.length} ${mine.length === 1 ? 'house' : 'houses'}` : undefined} />}
+          {signedIn && <SectionHeader title="Your houses" action={mine.length ? String(mine.length) : undefined} />}
           {signedIn && (
             <View style={styles.cards}>
               {mine.map((h) => (
