@@ -263,14 +263,21 @@ export default function HouseScreen() {
       ) : (
         <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
           {!member && (
-            <Pressable accessibilityRole="button" onPress={join} style={styles.liveBar}>
+            <View style={styles.liveBar}>
               <Txt size={13} weight="semibold" style={{ flex: 1 }}>
-                You’re looking in. Join to post and vote.
+                {h.requested ? 'You asked to join. You’ll get in once they approve.' : 'You’re looking in. Join to post and vote.'}
               </Txt>
-              <Txt size={13} weight="bold">
-                Join
-              </Txt>
-            </Pressable>
+              {!h.requested && (
+                <Button
+                  label={busy ? 'Joining…' : h.access === 'private' ? 'Ask to join' : h.access === 'paid' ? `Join · ${h.coins}` : 'Join'}
+                  leading={h.access === 'paid' ? <Coin size={14} inverted /> : undefined}
+                  size="sm"
+                  haptic="press"
+                  disabled={busy}
+                  onPress={join}
+                />
+              )}
+            </View>
           )}
           {h.isHost && !!h.requests?.length && (
             <View style={[styles.liveBar, { flexDirection: 'column', alignItems: 'stretch' }]}>
