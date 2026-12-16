@@ -7,14 +7,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Logo } from '@/components/logo';
 import { Icon } from '@/components/icon';
-import { HousesBrowser } from '@/components/houses-browser';
-import { Button, DarkPill, IconButton, LiveBadge, Media, PillTabs, PersonAvatar, PremiumBadge, Star, TextTabs, Txt, VerifiedTick } from '@/components/ui';
+import { HouseCard } from '@/components/houses-browser';
+import { Button, DarkPill, Empty, SectionHeader, IconButton, LiveBadge, Media, PillTabs, PersonAvatar, PremiumBadge, Star, TextTabs, Txt, VerifiedTick } from '@/components/ui';
 import { GridSkeleton } from '@/components/skeleton';
 import { RankingsBoard } from '@/components/rankings';
 import { useTabBarSpace } from '@/components/tab-bar-space';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
-import { clipOf, liveTitle, type Live } from '@/lib/types';
+import { clipOf, liveTitle, type House, type Live } from '@/lib/types';
 import { gutter } from '@/theme';
 import { makeStyles, useColors } from '@/lib/theme';
 
@@ -75,7 +75,7 @@ export default function HomeScreen() {
       <PillTabs options={homeTabs} value={tab} onChange={setTab} />
 
       {tab === 'Rankings' && <RankingsBoard bottom={space} />}
-      {tab === 'Houses' && <HousesBrowser bottom={space} subtle />}
+      {tab === 'Houses' && <HomeHouses tileWidth={tileWidth} bottom={space} />}
       {live && <TextTabs options={liveSorts} value={sort} onChange={setSort} />}
       {live && (
       <ScrollView showsVerticalScrollIndicator={false}
@@ -106,6 +106,64 @@ export default function HomeScreen() {
 
       {live && <Button label="Go Live" icon="video" size="lg" haptic="press" onPress={() => requireAuth('go live') && router.push('/go-live')} style={[styles.fab, { bottom: 16 + space }]} />}
     </SafeAreaView>
+  );
+}
+
+/**
+ * Houses on Home: houses live right now, the ones you're in first, then popular houses you
+ * haven't joined to fill the list when few are live.
+ */
+function HomeHouses({ tileWidth, bottom }: { tileWidth: number; bottom: number }) {
+  const colors = useColors();
+  const styles = useStyles();
+  const query = useQuery({
+    queryKey: ['houses', 'home'],
+    queryFn: () => api<{ live: { live: Live; house: House }[]; popular: House[] }>('/houses/home'),
+    refetchInterval: 30_000,
+  });
+  const live = query.data?.live ?? [];
+  const yours = live.filter((x) => x.house.joined || x.house.isHost).map((x) => x.live);
+  const others = live.filter((x) => !x.house.joined && !x.house.isHost).map((x) => x.live);
+  const popular = query.data?.popular ?? [];
+  const grid = (lives: Live[]) => (
+    <View style={styles.houseGrid}>
+      {masonry(lives, tileWidth).map((col, c) => (
+        <View key={c} style={styles.column}>
+          {col.map((t) => (t.live.kind === 'group' ? <GroupTile key={t.live.id} live={t.live} width={tileWidth} height={t.height} /> : <SoloTile key={t.live.id} live={t.live} width={tileWidth} height={t.height} />))}
+        </View>
+      ))}
+    </View>
+  );
+  return (
+    <ScrollView
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={{ paddingBottom: 40 + bottom, maxWidth: 600, width: '100%', alignSelf: 'center' }}
+      refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
+      {query.isPending ? (
+        <GridSkeleton count={4} aspect={1.45} style={{ paddingTop: 12 }} />
+      ) : query.isError ? (
+        <Empty icon="house" title="Couldn't load houses" note="Pull down to try again." />
+      ) : (
+        <>
+          {!!yours.length && <SectionHeader title="Live in your houses" />}
+          {!!yours.length && grid(yours)}
+          {!!others.length && <SectionHeader title={yours.length ? 'Live in other houses' : 'Live in houses'} />}
+          {!!others.length && grid(others)}
+          {!live.length && (
+            <Txt size={13} color={colors.muted} style={{ paddingHorizontal: gutter, paddingTop: 14 }}>
+              No house is live right now. Here are popular houses to join.
+            </Txt>
+          )}
+          {!!popular.length && <SectionHeader title="Popular houses" action="See all" onAction={() => router.push('/houses')} />}
+          <View style={{ gap: 12, paddingHorizontal: gutter }}>
+            {popular.map((h) => (
+              <HouseCard key={h.id} h={h} />
+            ))}
+          </View>
+          <Button label="All houses" variant="light" icon="house" style={{ alignSelf: 'center', marginTop: 20 }} onPress={() => router.push('/houses')} />
+        </>
+      )}
+    </ScrollView>
   );
 }
 
@@ -267,6 +325,7 @@ const useStyles = makeStyles((colors) => ({
   logo: { flex: 1 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP, padding: GRID_PAD, paddingBottom: 110, maxWidth: 600, width: '100%', alignSelf: 'center' },
   column: { gap: GRID_GAP },
+  houseGrid: { flexDirection: 'row', gap: GRID_GAP, paddingHorizontal: GRID_PAD },
   tile: { borderRadius: 14, overflow: 'hidden', backgroundColor: colors.surface },
   stageShade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '45%' },
   seats: { flexDirection: 'row', gap: SEAT_GAP },

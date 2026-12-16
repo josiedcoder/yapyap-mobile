@@ -177,6 +177,13 @@ const icons = {
   send: <Path d="M21 3 10 14M21 3l-7 18-4-7-7-4z" />,
   heart: <Path d="M12 20s-8-4.8-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6.2-8 11-8 11z" />,
   play: <Path d="M7 4.5v15l12-7.5z" />,
+  /** A live signal: a dot with waves on both sides. */
+  live: (
+    <>
+      <Circle cx={12} cy={12} r={2} />
+      <Path d="M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2" />
+    </>
+  ),
   image: (
     <>
       <Rect x={3} y={4} width={18} height={16} rx={2} />
@@ -201,7 +208,17 @@ const icons = {
     </>
   ),
   ticket: <Path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4zM14 6v2M14 11v2M14 16v2" />,
-  house: <Path d="M4 21V9.5L12 4l8 5.5V21h-5.5v-6h-5v6zM2 11l10-7 10 7" />,
+  /** Houses are communities: a group of three, one in front. */
+  house: (
+    <>
+      <Circle cx={12} cy={8} r={3} />
+      <Path d="M6 20v-1a6 6 0 0 1 12 0v1" />
+      <Circle cx={5} cy={10} r={2} />
+      <Path d="M1.5 19v-.5A3.5 3.5 0 0 1 5 15" />
+      <Circle cx={19} cy={10} r={2} />
+      <Path d="M22.5 19v-.5A3.5 3.5 0 0 0 19 15" />
+    </>
+  ),
   poll: <Path d="M5 20V10M12 20V4M19 20v-7" />,
   flag: <Path d="M5 21V4M5 4h11l-2 4 2 4H5" />,
   block: (
