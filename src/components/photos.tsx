@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,6 +11,13 @@ import { useColors } from '@/lib/theme';
 
 /** One slide of a profile: a photo or a short video. */
 export type Slide = { url: string; video?: boolean };
+
+/** The strip of small photos at the bottom shows this many at once and scrolls to the one on screen. */
+const THUMB_W = 40;
+const THUMB_GAP = 6;
+const THUMBS_SHOWN = 3;
+const STRIP_PAD = 16;
+const STRIP_WIDTH = THUMBS_SHOWN * THUMB_W + (THUMBS_SHOWN - 1) * THUMB_GAP;
 
 const pageOf = (e: NativeSyntheticEvent<NativeScrollEvent>, width: number) => Math.round(e.nativeEvent.contentOffset.x / Math.max(width, 1));
 
@@ -40,13 +47,18 @@ function SlideVideo({ uri, active, muted, fit }: { uri: string; active: boolean;
  * Videos play muted here and with sound in the big view. Children (name, badges…) sit over
  * the bottom of every slide.
  */
-export function ProfilePhotos({ photos, height, children }: { photos: Slide[]; height: number; children?: ReactNode }) {
+export function ProfilePhotos({ photos, height, children, actions }: { photos: Slide[]; height: number; children?: ReactNode; actions?: ReactNode }) {
   const colors = useColors();
   const { width } = useWindowDimensions();
   const [page, setPage] = useState(0);
   const [viewing, setViewing] = useState<number | null>(null);
   const list = useRef<FlatList<Slide>>(null);
+  const strip = useRef<ComponentRef<typeof ScrollView>>(null);
   const many = photos.length > 1;
+  // Keep the photo on screen in the middle of the strip (or at its ends).
+  useEffect(() => {
+    strip.current?.scrollTo({ x: Math.max(0, page - 1) * (THUMB_W + THUMB_GAP), animated: true });
+  }, [page]);
 
   const jump = (i: number) => {
     setPage(i);
@@ -92,8 +104,15 @@ export function ProfilePhotos({ photos, height, children }: { photos: Slide[]; h
         {/* The name and badges, then small tiles of every slide, over the bottom of the photo. */}
         <View pointerEvents="box-none" style={styles.foot}>
           {children}
-          {many && (
-            <ScrollView showsVerticalScrollIndicator={false} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.thumbs} style={{ flexGrow: 0 }}>
+          {(many || actions) && (
+          <View pointerEvents="box-none" style={styles.bottomRow}>
+          {many ? (
+            <ScrollView
+              ref={strip}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.thumbs}
+              style={{ flexGrow: 0, flexShrink: 1, marginLeft: STRIP_PAD, width: photos.length > THUMBS_SHOWN ? STRIP_WIDTH : undefined }}>
               {photos.map((s, i) => (
                 <Pressable
                   key={`${i}-${s.url}`}
@@ -107,6 +126,12 @@ export function ProfilePhotos({ photos, height, children }: { photos: Slide[]; h
                 </Pressable>
               ))}
             </ScrollView>
+          ) : (
+            <View style={{ flex: 1 }} />
+          )}
+          {/* Buttons on the right of the photo strip (Follow, Message…). */}
+          {actions && <View style={styles.actions}>{actions}</View>}
+          </View>
           )}
         </View>
         <PhotoViewer photos={photos} start={viewing} onClose={() => setViewing(null)} />
@@ -194,8 +219,10 @@ const styles = StyleSheet.create({
   viewerTop: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   close: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
   foot: { position: 'absolute', left: 0, right: 0, bottom: 14, gap: 12 },
-  thumbs: { gap: 6, paddingHorizontal: 16 },
-  thumb: { width: 40, height: 52, borderRadius: 9, borderWidth: 2, padding: 1.5 },
+  thumbs: { gap: THUMB_GAP },
+  bottomRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  actions: { flexDirection: 'row', gap: 10, paddingLeft: 4, paddingRight: 16 },
+  thumb: { width: THUMB_W, height: 52, borderRadius: 9, borderWidth: 2, padding: 1.5 },
   thumbInner: { flex: 1, width: '100%', borderRadius: 6, overflow: 'hidden', backgroundColor: '#222' },
   markSmall: { left: 5, bottom: 5, width: 16, height: 16, borderRadius: 8 },
   mark: { position: 'absolute', left: 6, bottom: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },

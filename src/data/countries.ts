@@ -255,3 +255,32 @@ export function countryName(code: string | null | undefined) {
 export function flagOf(code: string) {
   return String.fromCodePoint(...[...code.toUpperCase()].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
 }
+
+/** Nationalities as people write them, to the country's code. Africa first, then the rest. */
+const demonyms: Record<string, string> = {
+  nigerian: 'NG', ghanaian: 'GH', kenyan: 'KE', 'south african': 'ZA', ugandan: 'UG', tanzanian: 'TZ', rwandan: 'RW',
+  ethiopian: 'ET', egyptian: 'EG', moroccan: 'MA', algerian: 'DZ', tunisian: 'TN', libyan: 'LY', sudanese: 'SD',
+  'south sudanese': 'SS', somali: 'SO', somalian: 'SO', eritrean: 'ER', djiboutian: 'DJ', cameroonian: 'CM',
+  ivorian: 'CI', senegalese: 'SN', malian: 'ML', burkinabe: 'BF', 'burkinabé': 'BF', nigerien: 'NE', chadian: 'TD',
+  beninese: 'BJ', togolese: 'TG', liberian: 'LR', 'sierra leonean': 'SL', guinean: 'GN', gambian: 'GM',
+  mauritanian: 'MR', 'cape verdean': 'CV', gabonese: 'GA', congolese: 'CD', angolan: 'AO', zambian: 'ZM',
+  zimbabwean: 'ZW', malawian: 'MW', mozambican: 'MZ', namibian: 'NA', botswanan: 'BW', motswana: 'BW', batswana: 'BW',
+  basotho: 'LS', mosotho: 'LS', swazi: 'SZ', emaswati: 'SZ', malagasy: 'MG', mauritian: 'MU', seychellois: 'SC',
+  burundian: 'BI', 'equatorial guinean': 'GQ', comorian: 'KM', 'central african': 'CF',
+  british: 'GB', english: 'GB', scottish: 'GB', welsh: 'GB', irish: 'IE', american: 'US', canadian: 'CA',
+  jamaican: 'JM', trinidadian: 'TT', barbadian: 'BB', haitian: 'HT', brazilian: 'BR', mexican: 'MX', colombian: 'CO',
+  argentine: 'AR', argentinian: 'AR', french: 'FR', german: 'DE', italian: 'IT', spanish: 'ES', portuguese: 'PT',
+  dutch: 'NL', belgian: 'BE', swiss: 'CH', swedish: 'SE', norwegian: 'NO', danish: 'DK', finnish: 'FI', polish: 'PL',
+  russian: 'RU', ukrainian: 'UA', turkish: 'TR', greek: 'GR', indian: 'IN', pakistani: 'PK', bangladeshi: 'BD',
+  chinese: 'CN', japanese: 'JP', korean: 'KR', 'south korean': 'KR', filipino: 'PH', indonesian: 'ID', malaysian: 'MY',
+  singaporean: 'SG', vietnamese: 'VN', thai: 'TH', australian: 'AU', 'new zealander': 'NZ', emirati: 'AE', saudi: 'SA',
+  lebanese: 'LB', israeli: 'IL', iranian: 'IR', iraqi: 'IQ', qatari: 'QA',
+};
+
+/** The country code for a nationality like "Kenyan" or a country name like "Kenya"; null if unknown. */
+export function nationalityCode(text: string | null | undefined) {
+  const t = text?.trim().toLowerCase();
+  if (!t) return null;
+  if (demonyms[t]) return demonyms[t];
+  return countries.find(([, name]) => name.toLowerCase() === t)?.[0] ?? null;
+}

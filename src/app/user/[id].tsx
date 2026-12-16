@@ -15,6 +15,7 @@ import { report } from '@/lib/report';
 import { useSession } from '@/lib/session';
 import { makeStyles, useColors } from '@/lib/theme';
 import { placeOf } from '@/lib/place';
+import { flagOf, nationalityCode } from '@/data/countries';
 import { clipOf, type Profile } from '@/lib/types';
 import { gutter, radius } from '@/theme';
 
@@ -113,7 +114,18 @@ export default function UserScreen() {
   return (
     <View style={styles.screen}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-        <ProfilePhotos photos={p.gallery ?? (p.photos ?? [person.photo ?? person.avatar]).filter((u): u is string => !!u).map((url) => ({ url }))} height={420 + insets.top}>
+        <ProfilePhotos
+          photos={p.gallery ?? (p.photos ?? [person.photo ?? person.avatar]).filter((u): u is string => !!u).map((url) => ({ url }))}
+          height={420 + insets.top}
+          actions={
+            !p.isMe && !p.blocked ? (
+              <>
+                <PhotoAction icon={p.isFollowing ? 'check' : 'plus'} label={p.isFollowing ? 'Following' : 'Follow'} filled={!p.isFollowing} onPress={follow} />
+                <PhotoAction icon="chat" label="Message" onPress={() => message()} />
+                <PhotoAction icon="more" label="More" onPress={() => setMenu(true)} />
+              </>
+            ) : undefined
+          }>
           <View style={styles.photoFoot}>
             {p.liveId && (
               <Pressable
@@ -137,22 +149,13 @@ export default function UserScreen() {
               {person.verified && <VerifiedTick size={20} />}
               {person.premium && <PremiumBadge size={20} />}
             </View>
-            <View style={styles.footRow}>
-              <View style={styles.tagRow}>
-                <Txt size={13} color="rgba(255,255,255,0.8)">
-                  @{person.handle}
-                </Txt>
-                {!!person.level && <Tag>Lv {person.level}</Tag>}
-                {p.followsYou && <Tag>Follows you</Tag>}
-                {!!p.pk?.wins && <Tag>{p.pk.streak > 1 ? `🔥 ${p.pk.streak} PK wins in a row` : `${p.pk.wins} PK win${p.pk.wins === 1 ? '' : 's'}`}</Tag>}
-              </View>
-              {!p.isMe && !p.blocked && (
-                <View style={styles.photoActions}>
-                  <PhotoAction icon={p.isFollowing ? 'check' : 'plus'} label={p.isFollowing ? 'Following' : 'Follow'} filled={!p.isFollowing} onPress={follow} />
-                  <PhotoAction icon="chat" label="Message" onPress={() => message()} />
-                  <PhotoAction icon="more" label="More" onPress={() => setMenu(true)} />
-                </View>
-              )}
+            <View style={styles.tagRow}>
+              <Txt size={13} color="rgba(255,255,255,0.8)">
+                @{person.handle}
+              </Txt>
+              {!!person.level && <Tag>Lv {person.level}</Tag>}
+              {p.followsYou && <Tag>Follows you</Tag>}
+              {!!p.pk?.wins && <Tag>{p.pk.streak > 1 ? `🔥 ${p.pk.streak} PK wins in a row` : `${p.pk.wins} PK win${p.pk.wins === 1 ? '' : 's'}`}</Tag>}
             </View>
           </View>
         </ProfilePhotos>
@@ -160,7 +163,7 @@ export default function UserScreen() {
         <View style={styles.body}>
           <View style={styles.facts}>
             {!!person.job && <Fact icon="sparkle" text={person.job} />}
-            {!!person.nationality && <Fact icon="globe" text={person.nationality} />}
+            {!!person.nationality && <Fact icon="globe" flag={nationalityCode(person.nationality)} text={person.nationality} />}
             {!!placeOf(person) && <Fact icon="pin" text={placeOf(person)!} />}
           </View>
           {!!p.bio && (
@@ -171,7 +174,6 @@ export default function UserScreen() {
           <Txt size={12} color={colors.muted}>
             Speaks {p.languages} · {p.joined}
           </Txt>
-
           <View style={styles.stats}>
             <Stat value={p.followers} label="Followers" onPress={() => router.push({ pathname: '/connections', params: { id: person.id, tab: 'Followers' } })} />
             <Stat value={p.following} label="Following" onPress={() => router.push({ pathname: '/connections', params: { id: person.id, tab: 'Following' } })} />
@@ -316,12 +318,13 @@ function PhotoAction({ icon, label, onPress, filled }: { icon: IconName; label: 
   );
 }
 
-function Fact({ icon, text }: { icon: IconName; text: string }) {
+/** A small pill of a fact about them; with a country code, its flag instead of the icon. */
+function Fact({ icon, text, flag }: { icon: IconName; text: string; flag?: string | null }) {
   const colors = useColors();
   const styles = useStyles();
   return (
     <View style={styles.fact}>
-      <Icon name={icon} size={14} color={colors.muted} strokeWidth={2} />
+      {flag ? <Txt size={14}>{flagOf(flag)}</Txt> : <Icon name={icon} size={14} color={colors.muted} strokeWidth={2} />}
       <Txt size={12} weight="semibold">
         {text}
       </Txt>
@@ -357,9 +360,7 @@ const useStyles = makeStyles((colors) => ({
   facts: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   fact: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 28, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: colors.surface },
   stats: { flexDirection: 'row', paddingVertical: 12, borderRadius: radius.md, backgroundColor: colors.surface, marginTop: 4 },
-  footRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
-  tagRow: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, paddingBottom: 18 },
-  photoActions: { flexDirection: 'row', gap: 10 },
+  tagRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   photoAction: { alignItems: 'center', gap: 4, width: 50 },
   photoActionCircle: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.35)' },
   photoActionLabel: { textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 4 },
