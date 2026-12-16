@@ -76,14 +76,21 @@ function TileTop({ live }: { live: Live }) {
   return (
     <>
       <View style={styles.topLeft}>
-        <LiveBadge />
-        {live.pk && (
-          <View style={styles.pk}>
-            <Txt size={10} weight="displayHeavy" color="#fff" style={{ fontStyle: 'italic', letterSpacing: 0.4 }}>
-              PK
-            </Txt>
-          </View>
-        )}
+        <View style={styles.liveRow}>
+          <LiveBadge />
+          {live.pk && (
+            // A PK battle: a lightning bolt beside LIVE.
+            <View style={styles.pk} accessibilityLabel="PK battle">
+              <Icon name="bolt" size={12} color="#FFD21F" strokeWidth={1.5} filled />
+            </View>
+          )}
+          {live.house && (
+            // A house's live: the Houses icon beside LIVE.
+            <View style={styles.houseTag} accessibilityLabel={`Live in ${live.house.name}`}>
+              <Icon name="house" size={13} color="#121212" strokeWidth={2.4} />
+            </View>
+          )}
+        </View>
         {live.starCount > 0 && (
           <View style={styles.stars}>
             <Star size={13} />
@@ -119,7 +126,6 @@ function GroupTile({ live, width, height }: { live: Live; width: number; height:
       <TileTop live={live} />
       <View style={styles.bottom}>
         <View style={styles.nameRow}>
-          {live.house && <Icon name="house" size={14} color={colors.white} />}
           <Txt weight="bold" color={colors.white} numberOfLines={1} style={{ flexShrink: 1 }}>
             {title}
           </Txt>
@@ -160,7 +166,6 @@ function SoloTile({ live, width, height }: { live: Live; width: number; height: 
       <TileTop live={live} />
       <View style={styles.bottom}>
         <View style={styles.nameRow}>
-          {live.house && <Icon name="house" size={14} color={colors.white} />}
           <Txt weight="bold" color={colors.white} numberOfLines={named ? 2 : 1} style={{ flexShrink: 1 }}>
             {title}
           </Txt>
@@ -198,7 +203,9 @@ const useStyles = makeStyles((colors) => ({
   topLeft: { position: 'absolute', top: 10, left: 10, alignItems: 'flex-start', gap: 5 },
   topRight: { position: 'absolute', top: 10, right: 10 },
   stars: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 20, paddingHorizontal: 6, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.5)' },
-  pk: { height: 20, paddingHorizontal: 7, borderRadius: 6, justifyContent: 'center', backgroundColor: '#2F7BFF' },
+  liveRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  houseTag: { width: 22, height: 18, borderRadius: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
+  pk: { width: 18, height: 18, borderRadius: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)' },
   bottom: { position: 'absolute', left: TILE_PAD, right: TILE_PAD, bottom: TILE_PAD },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 }));

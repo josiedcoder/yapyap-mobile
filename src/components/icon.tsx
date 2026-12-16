@@ -276,16 +276,18 @@ type Props = {
   size?: number;
   color?: string;
   strokeWidth?: number;
+  /** Paints the shape in the same colour, for solid icons like a lightning bolt. */
+  filled?: boolean;
 };
 
-export function Icon({ name, size = 22, color, strokeWidth = 1.8 }: Props) {
+export function Icon({ name, size = 22, color, strokeWidth = 1.8, filled }: Props) {
   const colors = useColors();
   return (
     <Svg
       width={size}
       height={size}
       viewBox="0 0 24 24"
-      fill="none"
+      fill={filled ? (color ?? colors.text) : 'none'}
       stroke={color ?? colors.text}
       strokeWidth={strokeWidth}
       strokeLinecap="round"
