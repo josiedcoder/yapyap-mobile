@@ -454,7 +454,7 @@ function RequestCard({ h, onChange }: { h: House; onChange: () => void }) {
             <Icon name={waiting ? 'clock' : 'x'} size={12} color={waiting ? '#121212' : colors.muted} strokeWidth={2.8} />
           </View>
         </View>
-        <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
+        <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
           <View style={styles.nameRow}>
             <Txt size={16} weight="bold" numberOfLines={1} style={{ flexShrink: 1 }} color={waiting ? colors.text : colors.muted}>
               {h.name}
