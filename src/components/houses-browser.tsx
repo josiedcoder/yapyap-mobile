@@ -313,13 +313,13 @@ function YourHouse({ h }: { h: House }) {
         </View>
         <View style={styles.side}>
           {!!h.lastAt && (
-            <Txt size={12} weight={h.unread && !h.muted ? 'semibold' : 'regular'} color={h.unread && !h.muted ? colors.yellow : colors.muted}>
+            <Txt size={12} weight={h.unread && !h.muted ? 'semibold' : 'regular'} color={h.unread && !h.muted ? colors.unread : colors.muted}>
               {shortTime(h.lastAt)}
             </Txt>
           )}
           {h.unread > 0 && (
             <View style={[styles.badge, h.muted && styles.badgeMuted]} accessibilityLabel={`${h.unread} unread`}>
-              <Txt size={12} weight="bold" color={h.muted ? colors.text : '#121212'} style={{ lineHeight: 15 }}>
+              <Txt size={12} weight="bold" color={h.muted ? colors.text : colors.onUnread} style={{ lineHeight: 15 }}>
                 {h.unread > 99 ? '99+' : h.unread}
               </Txt>
             </View>
@@ -340,7 +340,7 @@ function YourHouse({ h }: { h: House }) {
                   {m.text}
                 </Txt>
               </Txt>
-              <Txt size={11} weight={m.unread ? 'bold' : 'regular'} color={m.unread && !h.muted ? colors.yellow : colors.muted}>
+              <Txt size={11} weight={m.unread ? 'bold' : 'regular'} color={m.unread && !h.muted ? colors.unread : colors.muted}>
                 {shortTime(m.at)}
               </Txt>
             </View>
@@ -508,7 +508,7 @@ const useStyles = makeStyles((colors) => ({
   liveTag: { position: 'absolute', bottom: -7, left: 0, right: 0, alignItems: 'center' },
   side: { alignSelf: 'stretch', alignItems: 'flex-end', justifyContent: 'center', gap: 6, minWidth: 34 },
   /** WhatsApp-style unread count: a round bubble under the time; grey when the house is muted. */
-  badge: { minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center' },
+  badge: { minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, backgroundColor: colors.unread, alignItems: 'center', justifyContent: 'center' },
   badgeMuted: { backgroundColor: colors.muted },
   unreadList: { marginTop: 12, paddingTop: 10, gap: 9, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   unreadMsg: { flexDirection: 'row', alignItems: 'center', gap: 9 },

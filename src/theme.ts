@@ -25,6 +25,9 @@ const dark = {
   success: '#3DDC84',
   /** LIVE badge red; dark enough for small white text (5:1). */
   live: '#D7263D',
+  /** Unread counts and their times in Houses: WhatsApp's green, with dark text on it. */
+  unread: '#25D366',
+  onUnread: '#111B21',
   overlay: 'rgba(0,0,0,0.55)',
   white: '#FFFFFF',
 };
@@ -47,6 +50,9 @@ const light: Palette = {
   alert: '#E0313B',
   success: '#17944F',
   live: '#D7263D',
+  /** Unread counts and their times in Houses: WhatsApp's green, with dark text on it. */
+  unread: '#25D366',
+  onUnread: '#111B21',
   overlay: 'rgba(0,0,0,0.55)',
   white: '#FFFFFF',
 };
