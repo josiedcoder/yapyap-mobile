@@ -384,18 +384,6 @@ function membersLabel(h: House) {
   return h.memberCount === 1 ? '1 member' : `${h.members} members`;
 }
 
-/** "just now", "5 min ago", "3 h ago", "2 days ago". */
-function shortAgo(iso?: string | null) {
-  if (!iso) return '';
-  const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins} min ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs} h ago`;
-  const days = Math.floor(hrs / 24);
-  return days === 1 ? 'yesterday' : `${days} days ago`;
-}
-
 /** One stop on a request's way in: done, happening now, a no, or still to come. */
 function Step({ state, icon, label, note }: { state: 'done' | 'now' | 'no' | 'next' | 'off'; icon: IconName; label: string; note?: string }) {
   const colors = useColors();
@@ -452,7 +440,6 @@ function RequestCard({ h, onChange }: { h: House; onChange: () => void }) {
     }
   };
   const a = accessInfo[h.access];
-  const host = h.host.name.split(' ')[0];
   return (
     <View style={styles.houseCard}>
       <Pressable
@@ -487,16 +474,14 @@ function RequestCard({ h, onChange }: { h: House; onChange: () => void }) {
             {h.online > 0 && <Online n={h.online} />}
           </View>
         </View>
+        {/* Where the request is: with the host, or a no and when you can ask again. */}
+        <Step
+          state={waiting ? 'now' : 'no'}
+          icon={waiting ? 'clock' : 'x'}
+          label={waiting ? 'In review' : 'Not accepted'}
+          note={waiting ? undefined : `Ask again ${askAgain(h.requestedAt).replace(/^on (\w{3})\w*/, '$1')}`}
+        />
       </Pressable>
-
-      {/* Where the request is: asked, the host deciding, then in (or a no, and when to ask again). */}
-      <View style={styles.steps}>
-        <Step state={waiting ? 'done' : 'off'} icon="check" label="Asked" note={waiting ? shortAgo(h.requestedAt) : undefined} />
-        <View style={[styles.stepLine, waiting && { backgroundColor: colors.yellow }]} />
-        <Step state={waiting ? 'now' : 'no'} icon={waiting ? 'clock' : 'x'} label={waiting ? 'In review' : 'Not accepted'} note={waiting ? `with ${host}` : shortAgo(h.requestedAt)} />
-        <View style={styles.stepLine} />
-        <Step state="next" icon={waiting ? 'house' : 'calendar'} label={waiting ? 'You’re in' : 'Ask again'} note={waiting ? undefined : askAgain(h.requestedAt).replace(/^on /, '')} />
-      </View>
 
       {waiting && (
         <Pressable accessibilityRole="button" accessibilityLabel={`Cancel your request to join ${h.name}`} onPress={() => void clear()} disabled={busy} style={({ pressed }) => [styles.cancel, pressed && { opacity: 0.7 }]}>
@@ -528,10 +513,8 @@ const useStyles = makeStyles((colors) => ({
   unreadList: { marginTop: 12, paddingTop: 10, gap: 9, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   unreadMsg: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   coverBadge: { position: 'absolute', right: -4, bottom: -4, width: 24, height: 24, borderRadius: 12, borderWidth: 3, borderColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-  steps: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 14, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
-  step: { width: 100, alignItems: 'center', gap: 3 },
+  step: { width: 84, alignItems: 'center', gap: 3 },
   stepDot: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginBottom: 3 },
-  stepLine: { flex: 1, height: 2, borderRadius: 1, marginTop: 13, marginHorizontal: -22, backgroundColor: colors.line, zIndex: -1 },
   cancel: { marginTop: 14, height: 40, borderRadius: 20, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
   host: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 18, paddingHorizontal: 6, borderRadius: 9, backgroundColor: 'rgba(255,210,31,0.14)' },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
