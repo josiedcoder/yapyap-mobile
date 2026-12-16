@@ -6,10 +6,11 @@ import { KeyboardAvoidingView, KeyboardAwareScrollView } from 'react-native-keyb
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
-import { Button, Coin, Field, Group, Header, ListRow, Media, Toggle, Txt } from '@/components/ui';
-import { api, errorMessage } from '@/lib/api';
+import { Button, Coin, Field, Group, Header, ListRow, Media, Toggle, Txt, VerifiedTick } from '@/components/ui';
+import { api, ApiError, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { pickAndUpload } from '@/lib/pick';
+import { useSession } from '@/lib/session';
 import { makeStyles, useColors } from '@/lib/theme';
 import type { YapEvent } from '@/lib/types';
 import { gutter, radius } from '@/theme';
@@ -41,6 +42,9 @@ export default function CreateEventScreen() {
       }),
     [],
   );
+  const { me } = useSession();
+  // In-person events need the blue tick.
+  const needsTick = !me?.verified;
   const [kind, setKind] = useState<'online' | 'offline'>('online');
   const [title, setTitle] = useState('');
   const [about, setAbout] = useState('');
@@ -58,7 +62,7 @@ export default function CreateEventScreen() {
   const startsAt = new Date(day);
   startsAt.setMinutes(time);
   const past = startsAt.getTime() < openedAt + 5 * 60_000;
-  const ready = title.trim().length >= 3 && !past && (kind === 'online' || place.trim()) && !(paid && kind === 'offline' && !price.trim());
+  const ready = title.trim().length >= 3 && !past && (kind === 'online' || (place.trim() && !needsTick)) && !(paid && kind === 'offline' && !price.trim());
 
   const pickCover = async () => {
     setUploading(true);
@@ -92,6 +96,7 @@ export default function CreateEventScreen() {
       void qc.invalidateQueries({ queryKey: ['events'] });
       router.replace({ pathname: '/event/[id]', params: { id: e.id } });
     } catch (err) {
+      if (err instanceof ApiError && err.code === 'verification_required') return void router.push('/verify');
       Alert.alert('Event', errorMessage(err));
     } finally {
       setSaving(false);
@@ -154,6 +159,18 @@ export default function CreateEventScreen() {
               })}
             </View>
           </View>
+          {kind === 'offline' && needsTick && (
+            <View style={styles.verifyNote}>
+              <VerifiedTick size={20} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Txt weight="bold">Get verified to host in person</Txt>
+                <Txt size={12} color={colors.muted} style={{ lineHeight: 17 }}>
+                  People meet you face to face, so in-person hosts need the blue tick. It takes two selfies.
+                </Txt>
+              </View>
+              <Button label="Verify" variant="light" size="sm" onPress={() => router.push('/verify')} />
+            </View>
+          )}
           {kind === 'offline' && <Field label="Venue" value={place} onChangeText={setPlace} placeholder="e.g. Hard Rock Cafe, Victoria Island" maxLength={120} />}
 
           <View style={{ gap: 8 }}>
@@ -237,6 +254,7 @@ export default function CreateEventScreen() {
 }
 
 const useStyles = makeStyles((colors) => ({
+  verifyNote: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.md, backgroundColor: colors.surface },
   screen: { flex: 1, backgroundColor: colors.bg },
   body: { padding: gutter, gap: 16, paddingBottom: 32 },
   cover: { height: 170, borderRadius: radius.lg },

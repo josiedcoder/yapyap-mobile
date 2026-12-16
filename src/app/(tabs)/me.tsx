@@ -223,6 +223,7 @@ function MyProfile() {
           <MenuRow icon="calendar" label="My events and tickets" note={upcoming ? `${upcoming} upcoming` : undefined} to="/tickets" />
           <MenuRow icon="house" label="Houses" to="/houses" />
           <MenuRow icon="trophy" label="Rankings" to="/rankings" />
+          {!me.verified && <MenuRow icon="verified" label="Get verified" note="Two selfies for the blue tick" to="/verify" />}
           <MenuRow icon="crown" label="Premium" note={me.premium ? 'Active' : 'Unlimited chats and more'} to="/premium" />
           <MenuRow icon="settings" label="Settings and privacy" to="/settings" last />
         </View>

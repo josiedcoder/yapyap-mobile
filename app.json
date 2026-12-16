@@ -13,7 +13,7 @@
       "usesAppleSignIn": true,
       "supportsTablet": false,
       "infoPlist": {
-        "NSCameraUsageDescription": "YapLive uses your camera when you go live, join someone on stage or post a story.",
+        "NSCameraUsageDescription": "YapLive uses your camera when you go live, join someone on stage, post a story or take your verification selfies.",
         "NSMicrophoneUsageDescription": "YapLive uses your microphone when you go live or join someone on stage.",
         "NSPhotoLibraryUsageDescription": "YapLive lets you pick photos for your profile, stories, events and chats.",
         "ITSAppUsesNonExemptEncryption": false,
@@ -95,7 +95,7 @@
       [
         "@config-plugins/react-native-webrtc",
         {
-          "cameraPermission": "YapLive uses your camera when you go live, join someone on stage or post a story.",
+          "cameraPermission": "YapLive uses your camera when you go live, join someone on stage, post a story or take your verification selfies.",
           "microphonePermission": "YapLive uses your microphone when you go live or join someone on stage."
         }
       ],

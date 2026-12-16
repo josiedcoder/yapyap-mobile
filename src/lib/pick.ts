@@ -10,7 +10,7 @@ type Kind = Parameters<typeof upload>[0];
  * sensible size, and uploads it. Returns the key for the API and a local preview,
  * or null if they cancelled.
  */
-export async function pickAndUpload(kind: Kind, opts: { camera?: boolean; video?: boolean; square?: boolean } = {}) {
+export async function pickAndUpload(kind: Kind, opts: { camera?: boolean; video?: boolean; square?: boolean; front?: boolean } = {}) {
   const ask = opts.camera ? ImagePicker.requestCameraPermissionsAsync : ImagePicker.requestMediaLibraryPermissionsAsync;
   const perm = await ask();
   if (!perm.granted) {
@@ -24,6 +24,7 @@ export async function pickAndUpload(kind: Kind, opts: { camera?: boolean; video?
     aspect: opts.square ? [1, 1] : undefined,
     quality: 0.85,
     videoMaxDuration: 30,
+    ...(opts.front && { cameraType: ImagePicker.CameraType.front }),
   });
   if (result.canceled || !result.assets[0]) return null;
   const asset = result.assets[0];
