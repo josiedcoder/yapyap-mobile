@@ -232,9 +232,19 @@ export function HouseCard({ h }: { h: House }) {
         </Txt>
         <View style={styles.cardFoot}>
           {h.faces.length > 0 && <AvatarStack people={h.faces} size={24} ring={colors.surface} />}
-          <Txt size={12} color={colors.muted} style={{ flex: 1 }}>
-            {h.members} members · {h.online} online
-          </Txt>
+          <View style={[styles.meta, { flex: 1 }]}>
+            <Txt size={12} color={colors.muted}>
+              {membersLabel(h)}
+            </Txt>
+            {h.online > 0 && (
+              <>
+                <View style={styles.greenDot} />
+                <Txt size={12} color={colors.muted}>
+                  {h.online} online
+                </Txt>
+              </>
+            )}
+          </View>
           <Button
             label={h.requested ? 'Requested' : h.access === 'private' ? 'Ask to join' : 'Join'}
             variant="light"
