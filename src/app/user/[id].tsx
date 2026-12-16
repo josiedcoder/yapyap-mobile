@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, Share, useWindowDimensions, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
@@ -137,13 +137,22 @@ export default function UserScreen() {
               {person.verified && <VerifiedTick size={20} />}
               {person.premium && <PremiumBadge size={20} />}
             </View>
-            <View style={styles.nameRow}>
-              <Txt size={13} color="rgba(255,255,255,0.8)">
-                @{person.handle}
-              </Txt>
-              {!!person.level && <Tag>Lv {person.level}</Tag>}
-              {p.followsYou && <Tag>Follows you</Tag>}
-              {!!p.pk?.wins && <Tag>{p.pk.streak > 1 ? `🔥 ${p.pk.streak} PK wins in a row` : `${p.pk.wins} PK win${p.pk.wins === 1 ? '' : 's'}`}</Tag>}
+            <View style={styles.footRow}>
+              <View style={styles.tagRow}>
+                <Txt size={13} color="rgba(255,255,255,0.8)">
+                  @{person.handle}
+                </Txt>
+                {!!person.level && <Tag>Lv {person.level}</Tag>}
+                {p.followsYou && <Tag>Follows you</Tag>}
+                {!!p.pk?.wins && <Tag>{p.pk.streak > 1 ? `🔥 ${p.pk.streak} PK wins in a row` : `${p.pk.wins} PK win${p.pk.wins === 1 ? '' : 's'}`}</Tag>}
+              </View>
+              {!p.isMe && !p.blocked && (
+                <View style={styles.photoActions}>
+                  <PhotoAction icon={p.isFollowing ? 'check' : 'plus'} label={p.isFollowing ? 'Following' : 'Follow'} filled={!p.isFollowing} onPress={follow} />
+                  <PhotoAction icon="chat" label="Message" onPress={() => message()} />
+                  <PhotoAction icon="more" label="More" onPress={() => setMenu(true)} />
+                </View>
+              )}
             </View>
           </View>
         </ProfilePhotos>
@@ -172,28 +181,13 @@ export default function UserScreen() {
           {p.isMe ? (
             <Button label="Edit profile" variant="ghost" icon="edit" onPress={() => router.push('/edit-profile')} />
           ) : p.blocked ? (
-            <Button label={`Unblock ${person.name}`} variant="ghost" onPress={block} />
-          ) : (
-            <View style={styles.actions}>
-              <Button
-                label={p.isFollowing ? 'Following' : 'Follow'}
-                variant={p.isFollowing ? 'ghost' : 'light'}
-                icon={p.isFollowing ? 'check' : 'plus'}
-                onPress={follow}
-                style={{ flex: 1 }}
-              />
-              <Button
-                label="Message"
-                variant="ghost"
-                icon="chat"
-                onPress={() => message()}
-                style={{ flex: 1 }}
-              />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Button label={`Unblock ${person.name}`} variant="ghost" onPress={block} style={{ flex: 1 }} />
               <Pressable accessibilityRole="button" accessibilityLabel="More" onPress={() => setMenu(true)} style={styles.square}>
                 <Icon name="more" />
               </Pressable>
             </View>
-          )}
+          ) : null}
         </View>
 
         <UnderlineTabs options={tabs} value={tab} onChange={setTab} />
@@ -302,6 +296,26 @@ export default function UserScreen() {
   );
 }
 
+/** A round button over the photo with a small label under it. */
+function PhotoAction({ icon, label, onPress, filled }: { icon: IconName; label: string; onPress: () => void; filled?: boolean }) {
+  const colors = useColors();
+  const styles = useStyles();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4} style={styles.photoAction}>
+      {({ pressed }) => (
+        <>
+          <View style={[styles.photoActionCircle, filled && { backgroundColor: colors.white, borderColor: colors.white }, pressed && { opacity: 0.7 }]}>
+            <Icon name={icon} size={20} color={filled ? '#121212' : colors.white} strokeWidth={2.2} />
+          </View>
+          <Txt size={10} weight="semibold" color={colors.white} numberOfLines={1} style={styles.photoActionLabel}>
+            {label}
+          </Txt>
+        </>
+      )}
+    </Pressable>
+  );
+}
+
 function Fact({ icon, text }: { icon: IconName; text: string }) {
   const colors = useColors();
   const styles = useStyles();
@@ -343,7 +357,12 @@ const useStyles = makeStyles((colors) => ({
   facts: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   fact: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 28, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: colors.surface },
   stats: { flexDirection: 'row', paddingVertical: 12, borderRadius: radius.md, backgroundColor: colors.surface, marginTop: 4 },
-  actions: { flexDirection: 'row', gap: 8, marginBottom: 2 },
+  footRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
+  tagRow: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, paddingBottom: 18 },
+  photoActions: { flexDirection: 'row', gap: 10 },
+  photoAction: { alignItems: 'center', gap: 4, width: 50 },
+  photoActionCircle: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.35)' },
+  photoActionLabel: { textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 4 },
   square: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, paddingHorizontal: gutter, paddingTop: 12 },
   list: { gap: 8, paddingHorizontal: gutter, paddingTop: 12 },
