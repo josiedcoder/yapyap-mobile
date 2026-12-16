@@ -7,14 +7,16 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import Animated, { FadeInLeft, FadeOutUp } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Entrance } from '@/components/entrance';
 import { GiftFX, type GiftShow } from '@/components/gift-fx';
 import { Icon, type IconName } from '@/components/icon';
 import { LiveMedia, ParticipantVideo } from '@/components/live-media';
 import { PkStage, usePk } from '@/components/pk';
-import { AvatarStack, Button, Coin, CoinBalance, Media, PersonAvatar, Star, StarCount, Txt } from '@/components/ui';
+import { AvatarStack, Button, Coin, CoinBalance, Media, PersonAvatar, Star, StarCount, Txt, GOLD, PremiumBadge } from '@/components/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { report } from '@/lib/report';
+import { askPremium } from '@/lib/premium';
 import { joinLive, useSocketEvent } from '@/lib/realtime';
 import { useSession } from '@/lib/session';
 import { AlwaysDark, makeStyles, useColors } from '@/lib/theme';
@@ -418,6 +420,7 @@ function LiveRoomScreenBody() {
           </View>
         </KeyboardAvoidingView>
 
+        <Entrance liveId={id} onEnter={(u) => addMessage({ id: `enter-${u.id}-${Date.now()}`, kind: 'join', text: '', user: u })} />
         <GiftFX show={shows[0] ?? null} onDone={() => setShows((q) => q.slice(1))} />
 
         {ended && <EndedOverlay live={live} following={following} onFollow={toggleFollow} isHost={d.isHost} />}
@@ -481,6 +484,7 @@ function GiftSheet({
 }) {
   const colors = useColors();
   const styles = useStyles();
+  const { me: viewer } = useSession();
   const [chosen, setChosen] = useState<Gift>(GIFTS[2]!);
   const [count, setCount] = useState(1);
   const [to, setTo] = useState(host.id);
@@ -522,12 +526,21 @@ function GiftSheet({
                 key={g.id}
                 accessibilityRole="button"
                 accessibilityLabel={`${g.name}, ${g.coins} coins`}
-                onPress={() => (haptics.select(), setChosen(g))}
+                onPress={() => {
+                  if (g.premium && !viewer?.premium) return askPremium(`The ${g.name}`);
+                  haptics.select();
+                  setChosen(g);
+                }}
                 style={[styles.gift, on && { backgroundColor: colors.surface2, borderColor: colors.yellow }]}>
                 <Txt size={30}>{giftEmoji[g.id]}</Txt>
                 <Txt size={12} weight="semibold" numberOfLines={1}>
                   {g.name}
                 </Txt>
+                {g.premium && (
+                  <View style={styles.premiumGift}>
+                    <PremiumBadge size={12} />
+                  </View>
+                )}
                 {BIG_GIFTS.has(g.id) && (
                   <View style={styles.fxBadge} accessibilityLabel="Plays an animation with sound">
                     <Txt size={10}>✨</Txt>
@@ -754,18 +767,21 @@ function Message({ m }: { m: LiveMessage }) {
   const colors = useColors();
   const styles = useStyles();
   if (m.kind === 'system' || m.kind === 'join') {
+    const gold = m.kind === 'join' && m.user?.premium;
     return (
-      <Txt size={12} color={colors.muted} style={{ paddingHorizontal: 2 }}>
-        {m.kind === 'join' ? `${m.user?.name ?? 'Someone'} joined` : m.text}
+      <Txt size={12} weight={gold ? 'bold' : undefined} color={gold ? GOLD : colors.muted} style={{ paddingHorizontal: 2 }}>
+        {m.kind === 'join' ? `${gold ? '👑 ' : ''}${m.user?.name ?? 'Someone'} ${gold ? 'has entered' : 'joined'}` : m.text}
       </Txt>
     );
   }
   const gift = m.kind === 'gift';
+  const premium = !!m.user?.premium;
   return (
     <View style={[styles.msg, gift && { backgroundColor: 'rgba(255,159,28,0.2)' }]}>
       {m.user && <PersonAvatar person={m.user} size={20} ring="transparent" />}
       <Txt size={13} style={{ lineHeight: 18, flexShrink: 1 }}>
-        <Txt size={13} weight="semibold" color={gift ? '#FFB54D' : colors.muted}>
+        <Txt size={13} weight={premium ? 'bold' : 'semibold'} color={gift ? '#FFB54D' : premium ? GOLD : colors.muted}>
+          {premium ? '👑 ' : ''}
           {m.user?.name ?? 'Someone'}
           {m.user?.level ? ` · Lv${m.user.level}` : ''}
           {'  '}
@@ -809,6 +825,7 @@ const useStyles = makeStyles((colors) => ({
   giftGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 8 },
   gift: { width: '25%', alignItems: 'center', gap: 3, paddingVertical: 8, borderRadius: radius.md, borderWidth: 2, borderColor: 'transparent' },
   fxBadge: { position: 'absolute', top: 4, right: 6, paddingHorizontal: 4, borderRadius: radius.pill, backgroundColor: 'rgba(255,201,60,0.18)' },
+  premiumGift: { position: 'absolute', top: 6, left: 6 },
   countChip: { height: 34, paddingHorizontal: 12, borderRadius: 17, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   rankRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
   ended: { ...FILL, backgroundColor: 'rgba(5,5,6,0.94)', alignItems: 'center', justifyContent: 'center', gap: 14, padding: 32 },

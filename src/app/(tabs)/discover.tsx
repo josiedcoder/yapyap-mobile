@@ -1,15 +1,17 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { defaultShow, GenderPrompt, HiddenNotice, type Show } from '@/components/discovery';
 import { Icon } from '@/components/icon';
-import { PlaceFilter, type PlaceQuery } from '@/components/place-filter';
-import { Button, DarkPill, Empty, IconButton, Media, PersonAvatar, ScreenTitle, Txt, VerifiedTick } from '@/components/ui';
+import { PlaceFilter, type Extras, type PlaceQuery } from '@/components/place-filter';
+import { Button, DarkPill, Empty, GOLD, IconButton, Media, PersonAvatar, PremiumBadge, ScreenTitle, Txt, VerifiedTick } from '@/components/ui';
 import { GridSkeleton } from '@/components/skeleton';
-import { api } from '@/lib/api';
+import { api, errorMessage } from '@/lib/api';
+import { askPremium } from '@/lib/premium';
+import { haptics } from '@/lib/haptics';
 import { useFollows } from '@/lib/follow';
 import { placeOf } from '@/lib/place';
 import { useSession } from '@/lib/session';
@@ -35,12 +37,19 @@ export default function DiscoverScreen() {
   // Null follows the default (the other gender) until they pick in the filter.
   const [picked, setPicked] = useState<Show | null>(null);
   const show = picked ?? defaultShow(me?.gender);
+  const [extras, setExtras] = useState<Extras>({});
+  // Premium filters only apply while the member is Premium.
+  const online = !!(me?.premium && extras.online);
+  const verifiedOnly = !!(me?.premium && extras.verified);
   const [pulled, setPulled] = useState(false);
   const stories = useQuery({ queryKey: ['discover'], queryFn: () => api<{ stories: StoryRailItem[] }>('/discover') });
   const people = useInfiniteQuery({
     // Your town decides the order, so changing it starts the list again.
-    queryKey: ['discover-people', me?.id, me?.town, me?.city, from.country, from.city, show],
-    queryFn: ({ pageParam }) => api<Page>(`/discover/people?${new URLSearchParams({ offset: String(pageParam), show, ...(from.country && { country: from.country }), ...(from.city && { city: from.city }) })}`),
+    queryKey: ['discover-people', me?.id, me?.town, me?.city, from.country, from.city, show, online, verifiedOnly],
+    queryFn: ({ pageParam }) =>
+      api<Page>(
+        `/discover/people?${new URLSearchParams({ offset: String(pageParam), show, ...(from.country && { country: from.country }), ...(from.city && { city: from.city }), ...(online && { online: '1' }), ...(verifiedOnly && { verified: '1' }) })}`,
+      ),
     initialPageParam: 0,
     getNextPageParam: (last) => last.next,
   });
@@ -56,6 +65,7 @@ export default function DiscoverScreen() {
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
       <ScreenTitle title="Discover">
+        <BoostButton />
         <IconButton name="map" label="People near you" onPress={() => router.push('/nearby')} />
         <IconButton name="search" label="Search people" onPress={() => router.push('/search')} />
       </ScreenTitle>
@@ -74,7 +84,8 @@ export default function DiscoverScreen() {
             <StoryRail items={stories.data?.stories ?? []} />
             <GenderPrompt />
             <HiddenNotice />
-            <PlaceFilter value={from} onChange={setFrom} show={show} onShow={setPicked} />
+            <BoostNotice />
+            <PlaceFilter value={from} onChange={setFrom} show={show} onShow={setPicked} extras={extras} onExtras={setExtras} />
           </View>
         }
         ListEmptyComponent={
@@ -86,7 +97,7 @@ export default function DiscoverScreen() {
               <Button label="Try again" variant="ghost" size="sm" onPress={() => void refresh()} />
             </View>
           ) : (
-            <Empty icon="user" title="No one here yet" note={from.country || from.city ? 'Try another city or country.' : 'Check back soon.'} />
+            <Empty icon="user" title="No one here yet" note={online || verifiedOnly ? 'Try turning off a filter.' : from.country || from.city ? 'Try another city or country.' : 'Check back soon.'} />
           )
         }
         ListFooterComponent={people.isFetchingNextPage ? <ActivityIndicator color={colors.muted} style={{ marginVertical: 20 }} /> : undefined}
@@ -108,6 +119,7 @@ export default function DiscoverScreen() {
                     {p.name}
                   </Txt>
                   {p.verified && <VerifiedTick size={13} />}
+                  {p.premium && <PremiumBadge size={13} />}
                 </View>
                 <Txt size={12} color={colors.muted} numberOfLines={1}>
                   {p.job ?? `@${p.handle}`}
@@ -122,6 +134,50 @@ export default function DiscoverScreen() {
         }}
       />
     </SafeAreaView>
+  );
+}
+
+/** Premium's weekly boost: top of Discover for a while. */
+function BoostButton() {
+  const { me, requireAuth, refreshMe } = useSession();
+  const colors = useColors();
+  const [busy, setBusy] = useState(false);
+  const boost = me?.boost;
+  const press = async () => {
+    if (!requireAuth('boost your profile')) return;
+    if (!me?.premium) return askPremium('Boosting your profile to the top of Discover');
+    if (boost?.on) return Alert.alert('You’re boosted', `You’re at the top of Discover until ${clock(boost.until)}.`);
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await api<{ boost: NonNullable<typeof boost> }>('/me/boost', { method: 'POST' });
+      haptics.success();
+      refreshMe();
+      Alert.alert('You’re boosted', `You’re at the top of Discover until ${clock(res.boost.until)}. Your next boost is ready in a week.`);
+    } catch (e) {
+      Alert.alert('Boost', errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <IconButton name="bolt" label={boost?.on ? 'Boosted' : 'Boost me'} color={boost?.on ? GOLD : colors.muted} onPress={() => void press()} />;
+}
+
+function clock(iso: string | null) {
+  return iso ? new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : 'later';
+}
+
+function BoostNotice() {
+  const { me } = useSession();
+  const styles = useStyles();
+  if (!me?.boost?.on) return null;
+  return (
+    <View style={styles.boost}>
+      <Icon name="bolt" size={16} color="#1A1400" />
+      <Txt size={13} weight="bold" color="#1A1400" style={{ flex: 1 }}>
+        You’re boosted: top of Discover until {clock(me.boost.until)}
+      </Txt>
+    </View>
   );
 }
 
@@ -166,6 +222,7 @@ function StoryRail({ items }: { items: StoryRailItem[] }) {
 
 const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
+  boost: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: gutter, marginTop: 8, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14, backgroundColor: GOLD },
   list: { paddingBottom: 24, gap: 10 },
   columns: { gap: 10, paddingHorizontal: gutter },
   stories: { gap: 12, paddingHorizontal: gutter, paddingTop: 6, paddingBottom: 4 },

@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { HiddenNotice } from '@/components/discovery';
 import { Icon } from '@/components/icon';
-import { Button, Chips, Empty, Header, Media, PersonAvatar, Txt, VerifiedTick } from '@/components/ui';
+import { Button, Chips, Empty, Header, Media, PersonAvatar, PremiumBadge, Txt, VerifiedTick } from '@/components/ui';
 import { ListSkeleton } from '@/components/skeleton';
 import { api } from '@/lib/api';
 import { useFollows } from '@/lib/follow';
@@ -101,6 +101,7 @@ export default function NearbyScreen() {
                       {p.name}
                     </Txt>
                     {p.verified && <VerifiedTick size={13} />}
+                    {p.premium && <PremiumBadge size={13} />}
                   </View>
                   <Txt size={12} color={colors.muted} numberOfLines={1}>
                     {[p.job, p.nationality].filter(Boolean).join(' · ') || `@${p.handle}`}

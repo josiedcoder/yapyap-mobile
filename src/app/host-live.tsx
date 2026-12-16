@@ -6,11 +6,12 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import Animated, { FadeInLeft, FadeOutUp } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Entrance } from '@/components/entrance';
 import { GiftFX, type GiftShow } from '@/components/gift-fx';
 import { Icon, type IconName } from '@/components/icon';
 import { LiveMedia, ParticipantVideo, useLocalControls } from '@/components/live-media';
 import { PK_BLUE, PkStage, usePk } from '@/components/pk';
-import { Button, Coin, LiveBadge, Media, PersonAvatar, Sheet, Star, STAR_COLOR, Txt } from '@/components/ui';
+import { Button, Coin, LiveBadge, Media, PersonAvatar, Sheet, Star, STAR_COLOR, Txt, GOLD } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { miniLive } from '@/lib/mini-live';
@@ -380,13 +381,14 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
           <ScrollView showsVerticalScrollIndicator={false} ref={scroll} style={styles.chat} contentContainerStyle={{ gap: 6, justifyContent: 'flex-end', flexGrow: 1 }} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
             {chat.map((m) =>
               m.kind === 'system' || m.kind === 'join' ? (
-                <Txt key={m.id} size={12} color="rgba(255,255,255,0.75)">
-                  {m.kind === 'join' ? `${m.user?.name ?? 'Someone'} joined` : m.text}
+                <Txt key={m.id} size={12} weight={m.kind === 'join' && m.user?.premium ? 'bold' : undefined} color={m.kind === 'join' && m.user?.premium ? GOLD : 'rgba(255,255,255,0.75)'}>
+                  {m.kind === 'join' ? (m.user?.premium ? `👑 ${m.user.name} has entered` : `${m.user?.name ?? 'Someone'} joined`) : m.text}
                 </Txt>
               ) : (
                 <View key={m.id} style={[styles.msg, m.kind === 'gift' && { backgroundColor: 'rgba(255,159,28,0.35)' }]}>
                   <Txt size={13} color={colors.white} style={{ lineHeight: 18 }}>
-                    <Txt size={13} weight="bold" color={m.kind === 'gift' ? '#FFD08A' : 'rgba(255,255,255,0.75)'}>
+                    <Txt size={13} weight="bold" color={m.kind === 'gift' ? '#FFD08A' : m.user?.premium ? GOLD : 'rgba(255,255,255,0.75)'}>
+                      {m.user?.premium ? '👑 ' : ''}
                       {m.user?.name ?? 'Someone'}{' '}
                     </Txt>
                     {m.text}
@@ -417,6 +419,7 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
         </KeyboardAvoidingView>
       </SafeAreaView>
 
+      <Entrance liveId={id} onEnter={(u) => add({ id: `enter-${u.id}-${Date.now()}`, kind: 'join', text: '', user: u })} />
       <GiftFX show={shows[0] ?? null} onDone={() => setShows((q) => q.slice(1))} />
 
       <PkSheet open={pkOpen} onClose={() => setPkOpen(false)} onRandom={() => void randomMatch()} onInvite={(l) => void inviteHost(l)} />

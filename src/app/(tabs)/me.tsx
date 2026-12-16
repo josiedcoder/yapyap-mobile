@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
 import { PhotoViewer, VideoMark, type Slide } from '@/components/photos';
-import { Button, Coin, IconButton, Media, Star, STAR_COLOR, Txt, VerifiedTick } from '@/components/ui';
+import { Button, Coin, IconButton, Media, PremiumBadge, Star, STAR_COLOR, Txt, VerifiedTick } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { postStory } from '@/lib/stories';
@@ -62,12 +62,14 @@ function MyProfile() {
   const { me, refreshMe } = useSession();
   const profile = useQuery({ queryKey: ['profile', me!.id], queryFn: () => api<Profile>(`/users/${me!.id}`) });
   const wallet = useQuery({ queryKey: ['wallet'], queryFn: () => api<Wallet>('/wallet') });
-  const visitors = useQuery({ queryKey: ['visitors'], queryFn: () => api<{ visitors: { person: Person }[] }>('/me/visitors') });
+  const visitors = useQuery({ queryKey: ['visitors'], queryFn: () => api<{ locked?: boolean; counts?: { all: number }; visitors: { person: Person }[] }>('/me/visitors') });
   const tickets = useQuery({ queryKey: ['tickets'], queryFn: () => api<{ tickets: unknown[] }>('/tickets') });
   if (!me) return null;
   const p = profile.data;
   const w = wallet.data;
   const seen = visitors.data?.visitors ?? [];
+  // Without Premium: just how many.
+  const seenCount = visitors.data?.counts?.all ?? seen.length;
   const upcoming = tickets.data?.tickets.length ?? 0;
 
   return (
@@ -106,6 +108,7 @@ function MyProfile() {
               {me.name}
             </Txt>
             {me.verified && <VerifiedTick size={18} />}
+            {me.premium && <PremiumBadge size={18} />}
           </View>
           {!!(me.job || placeOf(me)) && (
             <Txt size={13} color={colors.muted}>
@@ -168,21 +171,23 @@ function MyProfile() {
           </Pressable>
         </View>
 
-        {seen.length > 0 && (
+        {seenCount > 0 && (
           <Pressable accessibilityRole="button" onPress={() => router.push('/visitors')} style={styles.visitors}>
             <View style={styles.row}>
-              {seen.slice(0, 3).map((v, i) => (
-                <View key={v.person.id} style={[styles.blurFace, i > 0 && { marginLeft: -10 }]}>
-                  <Image source={v.person.avatar ?? undefined} style={StyleSheet.absoluteFill} contentFit="cover" />
-                </View>
-              ))}
+              {seen.length
+                ? seen.slice(0, 3).map((v, i) => (
+                    <View key={v.person.id} style={[styles.blurFace, i > 0 && { marginLeft: -10 }]}>
+                      <Image source={v.person.avatar ?? undefined} style={StyleSheet.absoluteFill} contentFit="cover" />
+                    </View>
+                  ))
+                : Array.from({ length: Math.min(seenCount, 3) }, (_, i) => <View key={i} style={[styles.blurFace, i > 0 && { marginLeft: -10 }]} />)}
             </View>
             <View style={{ flex: 1 }}>
               <Txt weight="bold">
-                {seen.length} {seen.length === 1 ? 'person' : 'people'} viewed your profile
+                {seenCount} {seenCount === 1 ? 'person' : 'people'} viewed your profile
               </Txt>
               <Txt size={12} color={colors.muted}>
-                See who stopped by
+                {visitors.data?.locked ? 'See who with Premium' : 'See who stopped by'}
               </Txt>
             </View>
             <Icon name="chevron" size={16} color={colors.muted} />
@@ -218,7 +223,7 @@ function MyProfile() {
           <MenuRow icon="calendar" label="My events and tickets" note={upcoming ? `${upcoming} upcoming` : undefined} to="/tickets" />
           <MenuRow icon="house" label="Houses" to="/houses" />
           <MenuRow icon="trophy" label="Rankings" to="/rankings" />
-          <MenuRow icon="crown" label="Premium" note="Coming soon" to="/premium" />
+          <MenuRow icon="crown" label="Premium" note={me.premium ? 'Active' : 'Unlimited chats and more'} to="/premium" />
           <MenuRow icon="settings" label="Settings and privacy" to="/settings" last />
         </View>
       </ScrollView>

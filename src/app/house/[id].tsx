@@ -6,7 +6,7 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
-import { AvatarStack, Button, Coin, Empty, Field, Header, IconButton, ListRow, LiveBadge, Media, PersonAvatar, Sheet, Txt, VerifiedTick } from '@/components/ui';
+import { AvatarStack, Button, Coin, Empty, Field, Header, IconButton, ListRow, LiveBadge, Media, PersonAvatar, PremiumBadge, Sheet, Txt, VerifiedTick } from '@/components/ui';
 import { ChatSkeleton, DetailSkeleton } from '@/components/skeleton';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
@@ -207,6 +207,7 @@ export default function HouseScreen() {
                 <View style={styles.rowGap}>
                   <Txt weight="bold">{h.host.name}</Txt>
                   {h.host.verified && <VerifiedTick size={13} />}
+                  {h.host.premium && <PremiumBadge size={13} />}
                 </View>
               </View>
               <Icon name="chevron" size={16} color={colors.muted} />

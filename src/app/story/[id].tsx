@@ -6,7 +6,7 @@ import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
-import { Media, PersonAvatar, Txt, VerifiedTick } from '@/components/ui';
+import { Media, PersonAvatar, PremiumBadge, Txt, VerifiedTick } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
 import { openChat } from '@/lib/chat';
 import { haptics } from '@/lib/haptics';
@@ -202,6 +202,7 @@ function StoryScreenBody() {
                 {story.person.name}
               </Txt>
               {story.person.verified && <VerifiedTick size={13} />}
+              {story.person.premium && <PremiumBadge size={13} />}
               <Txt size={12} color="rgba(255,255,255,0.7)">
                 {frame.ago}
               </Txt>

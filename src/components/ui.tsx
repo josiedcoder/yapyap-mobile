@@ -297,6 +297,18 @@ export function VerifiedTick({ size = 14 }: { size?: number }) {
   return <Icon name="verified" size={size} color={colors.verified} strokeWidth={2} />;
 }
 
+/** The Premium crown, shown by a member's name. */
+export function PremiumBadge({ size = 14 }: { size?: number }) {
+  return (
+    <View accessible accessibilityLabel="Premium" style={{ width: size + 4, height: size + 4, borderRadius: (size + 4) / 2, backgroundColor: GOLD, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name="crown" size={size - 3} color="#1A1400" strokeWidth={2.4} />
+    </View>
+  );
+}
+
+/** Premium gold: badges, gold names in lives, the entrance banner. */
+export const GOLD = '#FFC83D';
+
 /* ---------- buttons ---------- */
 
 type ButtonProps = {

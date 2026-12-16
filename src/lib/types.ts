@@ -9,6 +9,8 @@ export type Person = {
   avatar?: Img;
   photo?: Img;
   verified?: boolean;
+  /** YapLive Premium: a crown by the name, a gold name in lives. */
+  premium?: boolean;
   city?: string | null;
   /** Where they live, as a two-letter code: NG, GH… */
   country?: string | null;
@@ -36,6 +38,8 @@ export type Me = Person & {
   premiumUntil?: string | null;
   /** New chats: a few free each month, then coins or Premium. */
   chats?: { freePerMonth: number; freeLeft: number; price: number };
+  /** Premium's weekly Discover boost: on until `until`; the next one is ready at `nextAt`. */
+  boost?: { on: boolean; until: string | null; nextAt: string | null };
   profileDone: boolean;
   /** Shown to others on Discover. */
   discoverable?: boolean;
@@ -222,7 +226,8 @@ export type Wallet = {
   lives: { id: string; title: string | null; startedAt: string; seconds: number; stars: number; peakViewers: number }[];
 };
 
-export type Gift = { id: string; name: string; coins: number };
+/** `premium`: only Premium members can send it. */
+export type Gift = { id: string; name: string; coins: number; premium?: boolean };
 export const giftEmoji: Record<string, string> = {
   rose: '🌹',
   clap: '👏',
@@ -235,6 +240,8 @@ export const giftEmoji: Record<string, string> = {
   lion: '🦁',
   jet: '✈️',
   palace: '🏰',
+  goldheart: '💛',
+  diamond: '💎',
 };
 /** Gifts that play a full-screen animation with sound. */
 export const BIG_GIFTS = new Set(['crown', 'drum', 'rocket', 'car', 'lion', 'jet', 'palace']);
@@ -250,6 +257,8 @@ export const GIFTS: Gift[] = [
   { id: 'lion', name: 'King Lion', coins: 2999 },
   { id: 'jet', name: 'Private Jet', coins: 4999 },
   { id: 'palace', name: 'Gold Palace', coins: 9999 },
+  { id: 'goldheart', name: 'Golden Heart', coins: 25, premium: true },
+  { id: 'diamond', name: 'Diamond', coins: 99, premium: true },
 ];
 
 /** 12400 → "12.4K". */

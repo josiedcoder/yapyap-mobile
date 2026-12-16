@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Alert, FlatList, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Empty, Header, PersonAvatar, Txt, VerifiedTick } from '@/components/ui';
+import { Button, Empty, Header, PersonAvatar, PremiumBadge, Txt, VerifiedTick } from '@/components/ui';
 import { ListSkeleton } from '@/components/skeleton';
 import { api, errorMessage } from '@/lib/api';
 import { makeStyles, useColors } from '@/lib/theme';
@@ -57,6 +57,7 @@ export default function RequestsScreen() {
                       {r.person.name}
                     </Txt>
                     {r.person.verified && <VerifiedTick size={13} />}
+                    {r.person.premium && <PremiumBadge size={13} />}
                     <Txt size={12} color={colors.muted}>
                       · {r.time}
                     </Txt>

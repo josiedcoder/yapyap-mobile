@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GameLogo } from '@/components/game-logo';
 import { Icon } from '@/components/icon';
-import { Button, Empty, LiveBadge, Media, PersonAvatar, SectionHeader, Tag, Txt, UnderlineTabs, VerifiedTick } from '@/components/ui';
+import { Button, Empty, LiveBadge, Media, PersonAvatar, PremiumBadge, SectionHeader, Tag, Txt, UnderlineTabs, VerifiedTick } from '@/components/ui';
 import { games, type Game } from '@/data/sample';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
@@ -239,6 +239,7 @@ function PersonRow({ p }: { p: Person }) {
         <View style={styles.nameRow}>
           <Txt weight="bold">{p.name}</Txt>
           {p.verified && <VerifiedTick size={13} />}
+          {p.premium && <PremiumBadge size={13} />}
         </View>
         <Txt size={12} color={colors.muted} numberOfLines={1}>
           {[p.job, p.city, p.followers && `${p.followers} followers`].filter(Boolean).join(' · ') || `@${p.handle}`}

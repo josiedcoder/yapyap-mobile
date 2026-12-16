@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
-import { Button, ListRow, Sheet, Txt } from '@/components/ui';
+import { Button, ListRow, Sheet, Txt, PremiumBadge } from '@/components/ui';
+import { askPremium } from '@/lib/premium';
 import type { Show } from '@/components/discovery';
 import { countryName, flagOf } from '@/data/countries';
 import { api } from '@/lib/api';
@@ -20,7 +21,24 @@ type Country = { code: string; people: number; cities: { name: string; people: n
 const same = (a: PlaceQuery, b: PlaceQuery) => a.country === b.country && a.city?.toLowerCase() === b.city?.toLowerCase();
 
 /** Everywhere, your own city, or any other country or city that has people in it. */
-export function PlaceFilter({ value, onChange, show, onShow }: { value: PlaceQuery; onChange: (v: PlaceQuery) => void; show: Show; onShow: (s: Show) => void }) {
+/** Premium-only filters on Discover. */
+export type Extras = { online?: boolean; verified?: boolean };
+
+export function PlaceFilter({
+  value,
+  onChange,
+  show,
+  onShow,
+  extras,
+  onExtras,
+}: {
+  value: PlaceQuery;
+  onChange: (v: PlaceQuery) => void;
+  show: Show;
+  onShow: (s: Show) => void;
+  extras: Extras;
+  onExtras: (e: Extras) => void;
+}) {
   const colors = useColors();
   const styles = useStyles();
   const { me } = useSession();
@@ -41,6 +59,11 @@ export function PlaceFilter({ value, onChange, show, onShow }: { value: PlaceQue
     onChange(v);
     setOpen(false);
   };
+  const toggleExtra = (k: keyof Extras, what: string) => {
+    if (!me?.premium) return askPremium(what);
+    haptics.select();
+    onExtras({ ...extras, [k]: !extras[k] });
+  };
   const check = (v: PlaceQuery) => (same(value, v) ? <Icon name="check" color={colors.text} /> : null);
 
   return (
@@ -59,6 +82,9 @@ export function PlaceFilter({ value, onChange, show, onShow }: { value: PlaceQue
             setOpen(true);
           }}
         />
+        <View style={styles.divider} />
+        <Chip icon="bolt" label="Online now" on={!!extras.online} premium={!me?.premium} onPress={() => toggleExtra('online', 'The Online now filter')} />
+        <Chip icon="verified" label="Verified" on={!!extras.verified} premium={!me?.premium} onPress={() => toggleExtra('verified', 'The Verified filter')} />
       </ScrollView>
 
       <Sheet open={showOpen} onClose={() => setShowOpen(false)} title="Show me">
@@ -117,7 +143,7 @@ export function PlaceFilter({ value, onChange, show, onShow }: { value: PlaceQue
 
 const SHOW_LABEL: Record<Show, string> = { women: 'Women', men: 'Men', everyone: 'Everyone' };
 
-function Chip({ icon, label, on, onPress, chevron }: { icon: IconName; label: string; on: boolean; onPress: () => void; chevron?: boolean }) {
+function Chip({ icon, label, on, onPress, chevron, premium }: { icon: IconName; label: string; on: boolean; onPress: () => void; chevron?: boolean; premium?: boolean }) {
   const colors = useColors();
   const styles = useStyles();
   return (
@@ -126,6 +152,7 @@ function Chip({ icon, label, on, onPress, chevron }: { icon: IconName; label: st
       <Txt size={13} weight="semibold" color={on ? colors.bg : colors.text}>
         {label}
       </Txt>
+      {premium && <PremiumBadge size={11} />}
       {chevron && (
         <View style={{ transform: [{ rotate: '90deg' }] }}>
           <Icon name="chevron" size={13} color={colors.muted} strokeWidth={2.4} />

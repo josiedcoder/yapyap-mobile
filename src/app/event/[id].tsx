@@ -5,7 +5,7 @@ import { Alert, Pressable, ScrollView, Share, StyleSheet, View } from 'react-nat
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
-import { AvatarStack, Button, Coin, DarkPill, Empty, Header, Media, PersonAvatar, Sheet, Txt, VerifiedTick } from '@/components/ui';
+import { AvatarStack, Button, Coin, DarkPill, Empty, Header, Media, PersonAvatar, PremiumBadge, Sheet, Txt, VerifiedTick } from '@/components/ui';
 import { DetailSkeleton } from '@/components/skeleton';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
@@ -144,6 +144,7 @@ export default function EventScreen() {
               <View style={styles.nameRow}>
                 <Txt weight="bold">{e.host.name}</Txt>
                 {e.host.verified && <VerifiedTick size={13} />}
+                {e.host.premium && <PremiumBadge size={13} />}
               </View>
               <Txt size={12} color={colors.muted}>
                 {[e.host.job, e.host.followers && `${e.host.followers} followers`].filter(Boolean).join(' · ')}

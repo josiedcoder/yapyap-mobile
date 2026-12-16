@@ -4,7 +4,7 @@ import { FlatList, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
-import { Button, Empty, IconButton, PersonAvatar, SectionHeader, Txt, VerifiedTick } from '@/components/ui';
+import { Button, Empty, IconButton, PersonAvatar, PremiumBadge, SectionHeader, Txt, VerifiedTick } from '@/components/ui';
 import { ListSkeleton } from '@/components/skeleton';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -108,6 +108,7 @@ export default function MessagesScreen() {
                     {c.person.name}
                   </Txt>
                   {c.person.verified && <VerifiedTick size={13} />}
+                  {c.person.premium && <PremiumBadge size={13} />}
                 </View>
                 <Txt size={13} color={c.unread ? colors.text : colors.muted} weight={c.unread ? 'semibold' : 'regular'} numberOfLines={1}>
                   {!c.accepted && c.last.startsWith('You:') ? 'Request sent · ' : ''}

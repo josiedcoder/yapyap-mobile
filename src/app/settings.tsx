@@ -84,7 +84,7 @@ export default function SettingsScreen() {
             <Group title="Account">
               <ListRow icon="user" label="Edit profile" onPress={() => router.push('/edit-profile')} />
               <ListRow icon="mail" label="Email" note={me.email ?? 'Signed in with Apple'} />
-              <ListRow icon="crown" label="Premium" note="Coming soon" onPress={() => router.push('/premium')} last />
+              <ListRow icon="crown" label="Premium" note={me.premium ? 'Active' : '$4.99 a month'} onPress={() => router.push('/premium')} last />
             </Group>
 
             <Group title="Money">

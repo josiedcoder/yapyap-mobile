@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Chips, Coin, Empty, Header, PersonAvatar, Star, Txt, UnderlineTabs, VerifiedTick } from '@/components/ui';
+import { Chips, Coin, Empty, Header, PersonAvatar, PremiumBadge, Star, Txt, UnderlineTabs, VerifiedTick } from '@/components/ui';
 import { ListSkeleton } from '@/components/skeleton';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -94,6 +94,7 @@ export default function RankingsScreen() {
                     {r.person.name}
                   </Txt>
                   {r.person.verified && <VerifiedTick size={13} />}
+                  {r.person.premium && <PremiumBadge size={13} />}
                 </View>
                 {!!r.person.level && (
                   <Txt size={12} color={colors.muted}>

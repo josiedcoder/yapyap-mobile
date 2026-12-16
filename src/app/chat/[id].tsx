@@ -6,7 +6,7 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
-import { Button, Coin, Empty, IconButton, ListRow, Media, PersonAvatar, Sheet, Txt, VerifiedTick } from '@/components/ui';
+import { Button, Coin, Empty, IconButton, ListRow, Media, PersonAvatar, PremiumBadge, Sheet, Txt, VerifiedTick } from '@/components/ui';
 import { ChatSkeleton } from '@/components/skeleton';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
@@ -18,6 +18,7 @@ import { makeStyles, useColors } from '@/lib/theme';
 import { giftEmoji, GIFTS, type DM, type Gift, type Person } from '@/lib/types';
 import { gutter, radius } from '@/theme';
 import { setViewing } from '@/lib/push';
+import { askPremium } from '@/lib/premium';
 
 /** Whether I can start this chat: a few free new chats a month, then coins or Premium. */
 type Access = { locked: boolean; premium: boolean; freePerMonth: number; freeLeft: number; price: number; premiumPrice: string };
@@ -240,6 +241,7 @@ export default function ChatScreen() {
                 {p.name}
               </Txt>
               {p.verified && <VerifiedTick size={13} />}
+              {p.premium && <PremiumBadge size={13} />}
             </View>
             <Txt size={12} color={typing || p.online ? colors.success : colors.muted}>
               {typing ? 'typing…' : p.online ? 'Online now' : `@${p.handle}`}
@@ -322,7 +324,17 @@ export default function ChatScreen() {
             {giftsOpen && (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.giftTray} style={{ flexGrow: 0 }}>
                 {GIFTS.map((g) => (
-                  <Pressable key={g.id} accessibilityRole="button" accessibilityLabel={`${g.name}, ${g.coins} coins`} onPress={() => void sendGift(g)} style={styles.giftItem}>
+                  <Pressable
+                    key={g.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${g.name}, ${g.coins} coins${g.premium ? ', Premium' : ''}`}
+                    onPress={() => (g.premium && !me?.premium ? askPremium(`The ${g.name}`) : void sendGift(g))}
+                    style={styles.giftItem}>
+                    {g.premium && (
+                      <View style={styles.giftCrown}>
+                        <PremiumBadge size={10} />
+                      </View>
+                    )}
                     <Txt size={24}>{giftEmoji[g.id] ?? '🎁'}</Txt>
                     <View style={styles.nameRow}>
                       <Coin size={12} />
@@ -464,6 +476,7 @@ const useStyles = makeStyles((colors) => ({
   giftCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: radius.md, backgroundColor: 'rgba(255,210,31,0.12)', borderWidth: 1, borderColor: 'rgba(255,210,31,0.3)', marginBottom: 8 },
   gate: { gap: 10, marginHorizontal: 12, marginTop: 8, padding: 12, borderRadius: radius.md, backgroundColor: colors.surface },
   giftTray: { flexDirection: 'row', gap: 6, paddingHorizontal: 12, paddingTop: 8 },
+  giftCrown: { position: 'absolute', top: 3, right: 3 },
   giftItem: { width: 58, alignItems: 'center', gap: 2, paddingVertical: 8, borderRadius: 12, backgroundColor: colors.surface },
   notice: { gap: 10, padding: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8 },

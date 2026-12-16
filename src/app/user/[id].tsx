@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
 import { ProfilePhotos } from '@/components/photos';
-import { Button, Empty, Header, LiveBadge, ListRow, Media, Sheet, Star, Tag, Txt, UnderlineTabs, VerifiedTick } from '@/components/ui';
+import { Button, Empty, Header, ListRow, LiveBadge, Media, PremiumBadge, Sheet, Star, Tag, Txt, UnderlineTabs, VerifiedTick } from '@/components/ui';
 import { DetailSkeleton } from '@/components/skeleton';
 import { api, errorMessage } from '@/lib/api';
 import { openChat } from '@/lib/chat';
@@ -135,6 +135,7 @@ export default function UserScreen() {
                 {person.name}
               </Txt>
               {person.verified && <VerifiedTick size={20} />}
+              {person.premium && <PremiumBadge size={20} />}
             </View>
             <View style={styles.nameRow}>
               <Txt size={13} color="rgba(255,255,255,0.8)">

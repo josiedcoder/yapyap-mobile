@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Logo } from '@/components/logo';
 import { Icon } from '@/components/icon';
-import { Button, DarkPill, IconButton, LiveBadge, Media, PersonAvatar, Star, Txt, VerifiedTick } from '@/components/ui';
+import { Button, DarkPill, IconButton, LiveBadge, Media, PersonAvatar, PremiumBadge, Star, Txt, VerifiedTick } from '@/components/ui';
 import { GridSkeleton } from '@/components/skeleton';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -244,6 +244,7 @@ function SoloTile({ live, width, height }: { live: Live; width: number; height: 
             {title}
           </Txt>
           {!named && live.host.verified && <VerifiedTick size={13} />}
+          {!named && live.host.premium && <PremiumBadge size={13} />}
         </View>
         <View style={styles.nameRow}>
           {named && (
@@ -252,6 +253,7 @@ function SoloTile({ live, width, height }: { live: Live; width: number; height: 
                 {live.host.name}
               </Txt>
               {live.host.verified && <VerifiedTick size={11} />}
+              {live.host.premium && <PremiumBadge size={11} />}
             </>
           )}
           {!!where && (

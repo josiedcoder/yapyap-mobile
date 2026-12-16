@@ -5,7 +5,7 @@ import { Alert, FlatList, Pressable, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
-import { Button, Empty, Header, PersonAvatar, Txt, UnderlineTabs, VerifiedTick } from '@/components/ui';
+import { Button, Empty, Header, PersonAvatar, PremiumBadge, Txt, UnderlineTabs, VerifiedTick } from '@/components/ui';
 import { ListSkeleton } from '@/components/skeleton';
 import { api, errorMessage } from '@/lib/api';
 import { openChat } from '@/lib/chat';
@@ -96,6 +96,7 @@ export default function ConnectionsScreen() {
                       {p.name}
                     </Txt>
                     {p.verified && <VerifiedTick size={13} />}
+                    {p.premium && <PremiumBadge size={13} />}
                   </View>
                   <Txt size={12} color={colors.muted} numberOfLines={1}>
                     {[p.job, p.city].filter(Boolean).join(' · ') || `@${p.handle}`}
