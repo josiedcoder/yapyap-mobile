@@ -276,12 +276,6 @@ function YourHouse({ h }: { h: House }) {
             </Txt>
             {h.isHost ? <Icon name="crown" size={14} color={colors.yellow} strokeWidth={2.4} /> : <Icon name={a.icon} size={13} color={colors.muted} strokeWidth={2.2} />}
             {h.muted && <Icon name="bell-off" size={13} color={colors.muted} strokeWidth={2.2} />}
-            <View style={{ flex: 1 }} />
-            {!!h.lastAt && (
-              <Txt size={11} weight={h.unread && !h.muted ? 'bold' : 'regular'} color={h.unread && !h.muted ? colors.yellow : colors.muted}>
-                {shortTime(h.lastAt)}
-              </Txt>
-            )}
           </View>
           {h.expired ? (
             <Txt size={13} color={colors.alert} numberOfLines={1}>
@@ -289,11 +283,9 @@ function YourHouse({ h }: { h: House }) {
             </Txt>
           ) : h.unread ? (
             <View style={styles.meta}>
-              <View style={[styles.newLabel, h.muted && styles.newLabelMuted]}>
-                <Txt size={11} weight="bold" color={h.muted ? colors.muted : '#121212'}>
-                  {h.unread > 99 ? '99+' : h.unread} {h.unread === 1 ? 'new message' : 'new messages'}
-                </Txt>
-              </View>
+              <Txt size={11} color={colors.muted}>
+                {h.members} members
+              </Txt>
               {h.online > 0 && <Online n={h.online} />}
             </View>
           ) : (
@@ -315,6 +307,20 @@ function YourHouse({ h }: { h: House }) {
                   · Hidden
                 </Txt>
               )}
+            </View>
+          )}
+        </View>
+        <View style={styles.side}>
+          {!!h.lastAt && (
+            <Txt size={12} weight={h.unread && !h.muted ? 'semibold' : 'regular'} color={h.unread && !h.muted ? colors.yellow : colors.muted}>
+              {shortTime(h.lastAt)}
+            </Txt>
+          )}
+          {h.unread > 0 && (
+            <View style={[styles.badge, h.muted && styles.badgeMuted]} accessibilityLabel={`${h.unread} unread`}>
+              <Txt size={12} weight="bold" color={h.muted ? colors.text : '#121212'} style={{ lineHeight: 15 }}>
+                {h.unread > 99 ? '99+' : h.unread}
+              </Txt>
             </View>
           )}
         </View>
@@ -450,8 +456,10 @@ const useStyles = makeStyles((colors) => ({
   cover: { width: 62, height: 62, borderRadius: 18 },
   coverLive: { borderWidth: 2, borderColor: colors.live },
   liveTag: { position: 'absolute', bottom: -7, left: 0, right: 0, alignItems: 'center' },
-  newLabel: { height: 22, paddingHorizontal: 9, borderRadius: 11, backgroundColor: colors.yellow, justifyContent: 'center' },
-  newLabelMuted: { backgroundColor: colors.surface2 },
+  side: { alignSelf: 'stretch', alignItems: 'flex-end', justifyContent: 'center', gap: 6, minWidth: 34 },
+  /** WhatsApp-style unread count: a round bubble under the time; grey when the house is muted. */
+  badge: { minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center' },
+  badgeMuted: { backgroundColor: colors.muted },
   lastRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   unreadList: { marginTop: 12, paddingTop: 10, gap: 9, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   unreadMsg: { flexDirection: 'row', alignItems: 'center', gap: 9 },
