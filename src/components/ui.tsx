@@ -362,18 +362,40 @@ export function Button({ label, onPress, variant = 'primary', size = 'md', icon,
   );
 }
 
-export function IconButton({ name, label, onPress, dot, size = 40, color: colorProp }: { name: IconName; label: string; onPress?: () => void; dot?: boolean; size?: number; color?: string }) {
+/** A round icon button. `primary` fills it yellow, for the one main action on a screen. */
+export function IconButton({
+  name,
+  label,
+  onPress,
+  dot,
+  size = 40,
+  color: colorProp,
+  primary,
+}: {
+  name: IconName;
+  label: string;
+  onPress?: () => void;
+  dot?: boolean;
+  size?: number;
+  color?: string;
+  primary?: boolean;
+}) {
   const styles = useStyles();
   const colors = useColors();
-  const color = colorProp ?? colors.muted;
+  const color = colorProp ?? (primary ? '#121212' : colors.muted);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
       hitSlop={4}
-      style={({ pressed }) => [styles.center, { width: size, height: size, borderRadius: size / 2 }, pressed && { backgroundColor: colors.surface2 }]}>
-      <Icon name={name} color={color} />
+      style={({ pressed }) => [
+        styles.center,
+        { width: size, height: size, borderRadius: size / 2 },
+        primary && { backgroundColor: colors.yellow },
+        pressed && (primary ? { opacity: 0.8 } : { backgroundColor: colors.surface2 }),
+      ]}>
+      <Icon name={name} color={color} strokeWidth={primary ? 2.6 : undefined} />
       {dot && <View style={styles.dot} />}
     </Pressable>
   );
@@ -450,13 +472,18 @@ export function SectionHeader({ title, action, onAction }: { title: string; acti
       <Txt size={17} weight="display">
         {title}
       </Txt>
-      {action && (
-        <Pressable onPress={onAction} hitSlop={8}>
+      {action &&
+        (onAction ? (
+          <Pressable onPress={onAction} hitSlop={8}>
+            <Txt size={13} weight="semibold" color={colors.muted}>
+              {action}
+            </Txt>
+          </Pressable>
+        ) : (
           <Txt size={13} weight="semibold" color={colors.muted}>
             {action}
           </Txt>
-        </Pressable>
-      )}
+        ))}
     </View>
   );
 }

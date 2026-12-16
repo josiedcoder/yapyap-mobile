@@ -92,7 +92,7 @@ export function HousesBrowser({ bottom = 0, title = false }: { bottom?: number; 
       {title && (
         <ScreenTitle title="Houses">
           <IconButton name="search" label="Search houses" onPress={() => router.push('/search')} />
-          <IconButton name="plus" label="Create a house" onPress={startCreate} />
+          <IconButton name="plus" label="Create a house" onPress={startCreate} size={36} primary />
         </ScreenTitle>
       )}
       <Chips options={filters} value={filter} onChange={setFilter} />
@@ -102,7 +102,7 @@ export function HousesBrowser({ bottom = 0, title = false }: { bottom?: number; 
           <ListSkeleton rows={6} square style={{ paddingTop: 12 }} />
         ) : (
           <>
-          {signedIn && <SectionHeader title={newMessages ? `Your houses · ${newMessages} new` : 'Your houses'} action={mine.length ? 'Start one' : undefined} onAction={startCreate} />}
+          {signedIn && <SectionHeader title={newMessages ? `Your houses · ${newMessages} new` : 'Your houses'} action={mine.length ? `${mine.length} ${mine.length === 1 ? 'house' : 'houses'}` : undefined} />}
           {signedIn && (
             <View style={styles.cards}>
               {mine.map((h) => (
