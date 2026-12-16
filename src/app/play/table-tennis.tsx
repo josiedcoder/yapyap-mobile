@@ -11,6 +11,7 @@ import { newSeed } from '@/lib/games/rng';
 import { haptics } from '@/lib/haptics';
 import { AlwaysDark } from '@/lib/theme';
 import { palettes } from '@/theme';
+import { resultFor, useReportResult } from '@/lib/game-results';
 
 const palette = palettes.dark;
 const levels: PongLevel[] = ['Easy', 'Medium', 'Hard'];
@@ -27,6 +28,7 @@ export default function TableTennisScreen() {
 function TableTennis() {
   const [level, setLevel] = useState<PongLevel>('Medium');
   const [game, setGame] = useState<PongState | null>(null);
+  useReportResult('table-tennis', resultFor(game?.winner));
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const finger = useRef(0.5);

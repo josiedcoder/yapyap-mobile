@@ -19,6 +19,7 @@ import { haptics } from '@/lib/haptics';
 import { playSound, preloadSounds, setSoundEnabled, soundEnabled } from '@/lib/sound';
 import { AlwaysDark } from '@/lib/theme';
 import { palettes } from '@/theme';
+import { resultFor, useReportResult } from '@/lib/game-results';
 
 const palette = palettes.dark;
 const rival = bots[1];
@@ -44,6 +45,7 @@ export default function ArenaScreen() {
 function Arena() {
   const { width } = useWindowDimensions();
   const [game, setGame] = useState<ArenaState | null>(null);
+  useReportResult('arena', game?.done ? resultFor(game.winner) : null);
   const [coins, setCoins] = useState(START_COINS);
   const [freeReadyAt, setFreeReadyAt] = useState(0);
   const [note, setNote] = useState<string | null>(null);

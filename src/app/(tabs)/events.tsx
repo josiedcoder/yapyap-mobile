@@ -11,6 +11,7 @@ import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import type { YapEvent } from '@/lib/types';
 import { gutter, radius } from '@/theme';
+import { useTabBarSpace } from '@/components/tab-bar-space';
 import { makeStyles, useColors } from '@/lib/theme';
 
 const eventFilters = ['All', 'Online', 'Offline', 'Free', 'Paid', 'This week'] as const;
@@ -21,6 +22,7 @@ function openEvent(id: string) {
 }
 
 export default function EventsScreen() {
+  const space = useTabBarSpace();
   const colors = useColors();
   const styles = useStyles();
   const { requireAuth } = useSession();
@@ -42,7 +44,7 @@ export default function EventsScreen() {
       </ScreenTitle>
       <Chips options={eventFilters} value={filter} onChange={setFilter} />
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 + space }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
         {query.isPending && <CardSkeleton style={{ paddingTop: 8 }} />}
         {fe && (
           <Pressable accessible={false} accessibilityLabel={fe.title} onPress={() => openEvent(fe.id)} style={styles.hero}>

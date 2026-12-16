@@ -9,6 +9,7 @@ import { Icon } from '@/components/icon';
 import { PlaceFilter, type Extras, type PlaceQuery } from '@/components/place-filter';
 import { Button, DarkPill, Empty, GOLD, IconButton, Media, PersonAvatar, PremiumBadge, ScreenTitle, Txt, VerifiedTick } from '@/components/ui';
 import { GridSkeleton } from '@/components/skeleton';
+import { useTabBarSpace } from '@/components/tab-bar-space';
 import { api, errorMessage } from '@/lib/api';
 import { askPremium } from '@/lib/premium';
 import { haptics } from '@/lib/haptics';
@@ -37,6 +38,7 @@ export default function DiscoverScreen() {
   // Null follows the default (the other gender) until they pick in the filter.
   const [picked, setPicked] = useState<Show | null>(null);
   const show = picked ?? defaultShow(me?.gender);
+  const space = useTabBarSpace();
   const [extras, setExtras] = useState<Extras>({});
   // Premium filters only apply while the member is Premium.
   const online = !!(me?.premium && extras.online);
@@ -75,7 +77,7 @@ export default function DiscoverScreen() {
         numColumns={2}
         keyExtractor={(f) => f.person.id}
         columnWrapperStyle={styles.columns}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingBottom: 24 + space }]}
         refreshControl={<RefreshControl refreshing={pulled} onRefresh={() => void refresh()} tintColor={colors.muted} />}
         onEndReachedThreshold={0.6}
         onEndReached={() => people.hasNextPage && !people.isFetchingNextPage && void people.fetchNextPage()}

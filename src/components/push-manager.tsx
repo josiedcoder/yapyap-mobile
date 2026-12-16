@@ -17,7 +17,7 @@ import {
 import { useSession } from '@/lib/session';
 import { makeStyles, useColors } from '@/lib/theme';
 
-const TABS = ['/', '/games', '/events', '/discover', '/me'];
+const TABS = ['/', '/games', '/events', '/discover', '/houses'];
 
 const perks: { icon: IconName; text: string }[] = [
   { icon: 'video', text: 'When people you follow go live' },

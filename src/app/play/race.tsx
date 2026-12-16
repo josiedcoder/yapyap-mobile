@@ -17,6 +17,7 @@ import { haptics } from '@/lib/haptics';
 import { playSound, preloadSounds, setSoundEnabled, soundEnabled } from '@/lib/sound';
 import { AlwaysDark } from '@/lib/theme';
 import { palettes } from '@/theme';
+import { resultFor, useReportResult } from '@/lib/game-results';
 
 const palette = palettes.dark;
 const rival = bots[1];
@@ -51,6 +52,7 @@ function Race() {
   const { width } = useWindowDimensions();
   const [mine, setMine] = useState<VehicleKind>('danfo');
   const [race, setRace] = useState<RaceState | null>(null);
+  useReportResult('race', race?.done ? resultFor(race.winner) : null);
   const [coins, setCoins] = useState(START_COINS);
   const [freeReadyAt, setFreeReadyAt] = useState(0);
   const [note, setNote] = useState<string | null>(null);

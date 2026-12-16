@@ -12,6 +12,7 @@ import { dares, roomChatter, truths } from '@/data/truth-dare';
 import { haptics } from '@/lib/haptics';
 import { AlwaysDark } from '@/lib/theme';
 import { palettes } from '@/theme';
+import { resultFor, useReportResult } from '@/lib/game-results';
 
 const palette = palettes.dark;
 const ROUNDS = 8;
@@ -46,6 +47,7 @@ function TruthOrDare() {
   const [scores, setScores] = useState<number[]>(() => stage.map(() => 0));
   const [chat, setChat] = useState<{ id: number; name: string; text: string }[]>([{ id: 0, name: 'YapLive', text: 'Truth or Dare is on. Keep it fun and keep it kind.' }]);
   const [finished, setFinished] = useState(false);
+  useReportResult('truth-dare', finished ? resultFor(scores.indexOf(Math.max(...scores))) : null);
   const lastTarget = useRef(-1);
   const [angle] = useState(() => new Animated.Value(90));
   const angleNow = useRef(90);

@@ -4,10 +4,14 @@ import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 're
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GameLogo } from '@/components/game-logo';
-import { AvatarStack, Button, Chips, CoinBalance, LiveBadge, Media, PersonAvatar, ScreenTitle, SectionHeader, Tag, Txt } from '@/components/ui';
+import { RankingsBoard } from '@/components/rankings';
+import { useTabBarSpace } from '@/components/tab-bar-space';
+import { AvatarStack, Button, Chips, CoinBalance, LiveBadge, Media, PersonAvatar, ScreenTitle, SectionHeader, Tag, Txt, UnderlineTabs } from '@/components/ui';
 import { gameFilters, gameInvites, gameRooms, games, leaderboard, type Game, type GameFilter } from '@/data/sample';
 import { gutter, radius } from '@/theme';
 import { makeStyles, useColors } from '@/lib/theme';
+
+const views = ['Games', 'Rankings'] as const;
 
 function openGame(id: string) {
   router.push({ pathname: '/game/[id]', params: { id } });
@@ -17,6 +21,8 @@ export default function GamesScreen() {
   const colors = useColors();
   const styles = useStyles();
   const [filter, setFilter] = useState<GameFilter>('All');
+  const [view, setView] = useState<(typeof views)[number]>('Games');
+  const space = useTabBarSpace();
   // On All, the cozy games sit in their own strip above, so Play now skips them.
   const shown = filter === 'All' ? games.filter((g) => !g.playOnLive) : games.filter((g) => g.mode === filter);
   const cozy = games.filter((g) => g.playOnLive);
@@ -28,9 +34,14 @@ export default function GamesScreen() {
       <ScreenTitle title="Games">
         <CoinBalance amount="1,250" />
       </ScreenTitle>
+      <UnderlineTabs options={views} value={view} onChange={setView} />
+      {view === 'Rankings' ? (
+        <RankingsBoard kinds={['Top gamers']} bottom={space} />
+      ) : (
+      <>
       <Chips options={gameFilters} value={filter} onChange={setFilter} />
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 + space }}>
         <View style={styles.hero}>
           <View style={styles.heroIcon} pointerEvents="none">
             <GameLogo id="trivia" size={84} />
@@ -161,6 +172,8 @@ export default function GamesScreen() {
           </View>
         </View>
       </ScrollView>
+      </>
+      )}
     </SafeAreaView>
   );
 }

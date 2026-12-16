@@ -2,10 +2,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, RefreshControl, ScrollView, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
-import { AvatarStack, Button, Coin, DarkPill, Empty, Field, Header, IconButton, Media, Sheet, Txt, UnderlineTabs } from '@/components/ui';
+import { AvatarStack, Button, Chips, Coin, DarkPill, Empty, Field, IconButton, Media, ScreenTitle, SectionHeader, Sheet, Toggle, Txt } from '@/components/ui';
 import { ListSkeleton } from '@/components/skeleton';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
@@ -18,11 +17,12 @@ import { makeStyles, useColors } from '@/lib/theme';
 type HouseAccess = House['access'];
 const PRICES = [50, 100, 250, 500];
 
-const tabs = ['Your houses', 'Discover'] as const;
-type Tab = (typeof tabs)[number];
+const filters = ['All', 'Public', 'Private', 'Paid'] as const;
+type Filter = (typeof filters)[number];
+const filterAccess: Record<Filter, HouseAccess | null> = { All: null, Public: 'free', Private: 'private', Paid: 'paid' };
 
 const accessInfo: Record<HouseAccess, { icon: IconName; label: string; note: string }> = {
-  free: { icon: 'globe', label: 'Free', note: 'Anyone can join' },
+  free: { icon: 'globe', label: 'Public', note: 'Anyone can join' },
   private: { icon: 'lock', label: 'Private', note: 'People ask, you approve' },
   paid: { icon: 'crown', label: 'Paid', note: 'Members pay coins monthly' },
 };
@@ -31,15 +31,22 @@ function openHouse(id: string) {
   router.push({ pathname: '/house/[id]', params: { id } });
 }
 
-export default function HousesScreen() {
+/**
+ * Every house you can see: yours first (hosting, then joined), then the rest.
+ * Used as the Houses tab (with its title row) and as the Houses sub-tab on Home.
+ */
+export function HousesBrowser({ bottom = 0, title = false }: { bottom?: number; title?: boolean }) {
   const colors = useColors();
   const styles = useStyles();
   const qc = useQueryClient();
   const { signedIn, requireAuth } = useSession();
   const query = useQuery({ queryKey: ['houses'], queryFn: () => api<{ mine: House[]; discover: House[] }>('/houses') });
-  const mine = query.data?.mine ?? [];
-  const others = query.data?.discover ?? [];
-  const [tab, setTab] = useState<Tab>(signedIn ? 'Your houses' : 'Discover');
+  const [filter, setFilter] = useState<Filter>('All');
+  const only = filterAccess[filter];
+  // Yours first (hosting, then joined), then every other house you can see.
+  const mine = (query.data?.mine ?? []).filter((h) => !only || h.access === only).sort((a, b) => Number(b.isHost) - Number(a.isHost));
+  const others = (query.data?.discover ?? []).filter((h) => !only || h.access === only);
+  const [hidden, setHiddenChoice] = useState(false);
   const [creating, setCreating] = useState(false);
   const [access, setAccess] = useState<HouseAccess>('free');
   const [name, setName] = useState('');
@@ -61,13 +68,14 @@ export default function HousesScreen() {
     try {
       const h = await api<House>('/houses', {
         method: 'POST',
-        body: { name: name.trim(), about: about.trim(), access, coins: access === 'paid' ? coins : null, cover: cover?.key ?? null },
+        body: { name: name.trim(), about: about.trim(), access, coins: access === 'paid' ? coins : null, cover: cover?.key ?? null, hidden },
       });
       haptics.success();
       setCreating(false);
       setName('');
       setAbout('');
       setCover(null);
+      setHiddenChoice(false);
       void qc.invalidateQueries({ queryKey: ['houses'] });
       openHouse(h.id);
     } catch (e) {
@@ -78,19 +86,28 @@ export default function HousesScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <Header title="Houses">
-        <IconButton name="search" label="Search houses" onPress={() => router.push('/search')} />
-        <IconButton name="plus" label="Create a house" onPress={startCreate} />
-      </Header>
-      <UnderlineTabs options={tabs} value={tab} onChange={setTab} />
+    <View style={styles.screen}>
+      {title && (
+        <ScreenTitle title="Houses">
+          <IconButton name="search" label="Search houses" onPress={() => router.push('/search')} />
+          <IconButton name="plus" label="Create a house" onPress={startCreate} />
+        </ScreenTitle>
+      )}
+      <Chips options={filters} value={filter} onChange={setFilter} />
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 + bottom }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
         {query.isPending ? (
           <ListSkeleton rows={6} square style={{ paddingTop: 12 }} />
-        ) : tab === 'Your houses' ? (
-          <View style={{ paddingTop: 6 }}>
-            {!mine.length && <Empty icon="house" title="No houses yet" note="Join a house from Discover, or start your own." />}
+        ) : (
+          <>
+          {signedIn && <SectionHeader title="Your houses" />}
+          {signedIn && (
+          <View>
+            {!mine.length && (
+              <Txt size={13} color={colors.muted} style={{ paddingHorizontal: gutter, paddingBottom: 6 }}>
+                {only ? `You’re not in any ${filter.toLowerCase()} houses.` : 'You haven’t joined a house yet. Pick one below, or start your own.'}
+              </Txt>
+            )}
             {mine.map((h) => (
               <Pressable key={h.id} accessibilityRole="button" onPress={() => openHouse(h.id)} style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]}>
                 <Media source={h.cover} style={styles.thumb} iconSize={22} />
@@ -99,22 +116,16 @@ export default function HousesScreen() {
                     <Txt weight="bold" numberOfLines={1} style={{ flexShrink: 1 }}>
                       {h.name}
                     </Txt>
-                    {h.access !== 'free' && <Icon name={accessInfo[h.access].icon} size={13} color={colors.muted} strokeWidth={2.2} />}
-                    {h.isHost && (
-                      <Txt size={11} weight="bold" color={colors.muted}>
-                        · HOST
-                      </Txt>
-                    )}
+                  </View>
+                  <View style={styles.badges}>
+                    <AccessBadge h={h} />
+                    {h.hidden && <Badge icon="eye" label="Hidden" />}
+                    {h.isHost && <Badge icon="crown" label="Host" />}
                   </View>
                   <Txt size={13} color={h.unread ? colors.text : colors.muted} weight={h.unread ? 'semibold' : 'regular'} numberOfLines={1}>
                     {h.expired ? 'Membership ended. Renew to read and post.' : (h.last ?? h.about)}
                   </Txt>
-                  <View style={styles.online}>
-                    <View style={styles.greenDot} />
-                    <Txt size={11} color={colors.muted}>
-                      {h.online} online
-                    </Txt>
-                  </View>
+
                 </View>
                 {!!h.unread && (
                   <View style={styles.count}>
@@ -137,13 +148,15 @@ export default function HousesScreen() {
               </View>
             </Pressable>
           </View>
-        ) : (
-          <View style={{ gap: 12, padding: gutter }}>
+          )}
+          <SectionHeader title={signedIn ? 'More houses' : 'Houses'} />
+          <View style={{ gap: 12, paddingHorizontal: gutter }}>
             {others.map((h) => (
               <HouseCard key={h.id} h={h} />
             ))}
-            {!others.length && <Empty icon="house" title="You’re in every house" note="Start your own and invite your people." />}
+            {!others.length && <Empty icon="house" title={only ? `No other ${filter.toLowerCase()} houses` : 'You’re in every house'} note="Start your own and invite your people." />}
           </View>
+          </>
         )}
       </ScrollView>
 
@@ -190,6 +203,16 @@ export default function HousesScreen() {
             );
           })}
         </View>
+        <View style={styles.hideRow}>
+          <Icon name="eye" color={colors.muted} />
+          <View style={{ flex: 1 }}>
+            <Txt weight="bold">Hide this house</Txt>
+            <Txt size={12} color={colors.muted}>
+              Only members see it in Houses and search. Invite people with the link.
+            </Txt>
+          </View>
+          <Toggle value={hidden} onChange={setHiddenChoice} label="Hide this house" />
+        </View>
         {access === 'paid' && (
           <View style={{ flexDirection: 'row', gap: 6 }}>
             {PRICES.map((c) => (
@@ -204,7 +227,7 @@ export default function HousesScreen() {
         )}
         <Button label={saving ? 'Creating…' : 'Create house'} size="lg" block disabled={name.trim().length < 3 || saving} onPress={create} />
       </Sheet>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -216,7 +239,7 @@ function HouseCard({ h }: { h: House }) {
     <Pressable accessible={false} onPress={() => openHouse(h.id)} style={styles.card}>
       <Media source={h.cover} scrim style={{ height: 130 }}>
         <View style={{ position: 'absolute', left: 10, top: 10 }}>
-          <DarkPill icon={a.icon}>{h.access === 'paid' ? `${h.coins} coins / month` : a.label}</DarkPill>
+          <DarkPill icon={a.icon}>{h.access === 'paid' ? `Paid · ${h.coins} coins / month` : a.label}</DarkPill>
         </View>
         <Txt size={20} weight="display" color={colors.white} style={{ position: 'absolute', left: 12, bottom: 10 }}>
           {h.name}
@@ -244,7 +267,28 @@ function HouseCard({ h }: { h: House }) {
   );
 }
 
+function Badge({ icon, label }: { icon: IconName; label: string }) {
+  const colors = useColors();
+  const styles = useStyles();
+  return (
+    <View style={styles.badge}>
+      <Icon name={icon} size={11} color={colors.muted} strokeWidth={2.4} />
+      <Txt size={11} weight="semibold" color={colors.muted}>
+        {label}
+      </Txt>
+    </View>
+  );
+}
+
+function AccessBadge({ h }: { h: House }) {
+  const a = accessInfo[h.access];
+  return <Badge icon={a.icon} label={a.label} />;
+}
+
 const useStyles = makeStyles((colors) => ({
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 20, paddingHorizontal: 7, borderRadius: 10, backgroundColor: colors.surface2 },
+  hideRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.md, backgroundColor: colors.surface },
   screen: { flex: 1, backgroundColor: colors.bg },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: gutter, paddingVertical: 10 },
   thumb: { width: 56, height: 56, borderRadius: 14 },

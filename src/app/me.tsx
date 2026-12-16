@@ -28,7 +28,8 @@ function GuestMe() {
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
       <View style={styles.top}>
-        <Txt size={15} weight="bold" style={{ flex: 1, paddingLeft: 8 }}>
+        <IconButton name="back" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+        <Txt size={15} weight="bold" style={{ flex: 1 }}>
           Guest
         </Txt>
         <IconButton name="settings" label="Settings" onPress={() => router.push('/settings')} />
@@ -46,7 +47,6 @@ function GuestMe() {
         </View>
         <View style={[styles.menu, { marginHorizontal: 0 }]}>
           <MenuRow icon="trophy" label="Rankings" to="/rankings" />
-          <MenuRow icon="house" label="Houses" to="/houses" />
           <MenuRow icon="settings" label="Settings" to="/settings" last />
         </View>
       </ScrollView>
@@ -75,11 +75,11 @@ function MyProfile() {
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
       <View style={styles.top}>
-        <Txt size={15} weight="bold" style={{ flex: 1, paddingLeft: 8 }}>
+        <IconButton name="back" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+        <Txt size={15} weight="bold" style={{ flex: 1 }}>
           @{me.handle}
         </Txt>
         <IconButton name="share" label="Share profile" onPress={() => void Share.share({ message: `Find me on YapLive: @${me.handle}` })} />
-        <IconButton name="trophy" label="Rankings" onPress={() => router.push('/rankings')} />
         <IconButton name="settings" label="Settings" onPress={() => router.push('/settings')} />
       </View>
 
@@ -221,7 +221,6 @@ function MyProfile() {
         <View style={styles.menu}>
           <MenuRow icon="wallet" label="Wallet and earnings" note={w ? `${compact(w.earnings.month)} Gold this month` : undefined} to="/wallet" />
           <MenuRow icon="calendar" label="My events and tickets" note={upcoming ? `${upcoming} upcoming` : undefined} to="/tickets" />
-          <MenuRow icon="house" label="Houses" to="/houses" />
           <MenuRow icon="trophy" label="Rankings" to="/rankings" />
           {!me.verified && <MenuRow icon="verified" label="Get verified" note="Two selfies for the blue tick" to="/verify" />}
           <MenuRow icon="crown" label="Premium" note={me.premium ? 'Active' : 'Unlimited chats and more'} to="/premium" />

@@ -12,6 +12,7 @@ import { haptics } from '@/lib/haptics';
 import { AlwaysDark } from '@/lib/theme';
 import { botMove, canPlay, deal, goMarket, play, shapeName, shapes, top, type Card, type Event, type Shape, type WhotState } from '@/lib/games/whot';
 import { palettes } from '@/theme';
+import { resultFor, useReportResult } from '@/lib/game-results';
 
 const palette = palettes.dark;
 
@@ -38,6 +39,7 @@ export default function WhotScreen() {
 function WhotTable() {
   const [opponents, setOpponents] = useState<(typeof opponentOptions)[number]>('3 players');
   const [game, setGame] = useState<WhotState | null>(null);
+  useReportResult('whot', resultFor(game?.winner));
   const [asking, setAsking] = useState<Card | null>(null);
   const [nope, setNope] = useState(false);
   const seen = useRef(0);

@@ -7,8 +7,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Logo } from '@/components/logo';
 import { Icon } from '@/components/icon';
-import { Button, DarkPill, IconButton, LiveBadge, Media, PersonAvatar, PremiumBadge, Star, Txt, VerifiedTick } from '@/components/ui';
+import { HousesBrowser } from '@/components/houses-browser';
+import { Button, Chips, DarkPill, IconButton, LiveBadge, Media, PersonAvatar, PremiumBadge, Star, Txt, VerifiedTick } from '@/components/ui';
 import { GridSkeleton } from '@/components/skeleton';
+import { RankingsBoard } from '@/components/rankings';
+import { useTabBarSpace } from '@/components/tab-bar-space';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { clipOf, liveTitle, type Live } from '@/lib/types';
@@ -16,8 +19,11 @@ import { haptics } from '@/lib/haptics';
 import { gutter } from '@/theme';
 import { makeStyles, useColors } from '@/lib/theme';
 
-const liveTabs = ['Popular', 'Following', 'Nearby', 'Group', 'New'] as const;
-type LiveTab = (typeof liveTabs)[number];
+const homeTabs = ['Live', 'Houses', 'Rankings'] as const;
+type HomeTab = (typeof homeTabs)[number];
+/** How the Live grid is sorted; each one is a `tab` the API's /lives understands. */
+const liveSorts = ['Popular', 'Group', 'Nearby', 'New'] as const;
+type LiveSort = (typeof liveSorts)[number];
 
 /** Unread counts for the bell and messages. */
 export function useBadges() {
@@ -36,14 +42,18 @@ const GRID_GAP = 8;
 export default function HomeScreen() {
   const colors = useColors();
   const styles = useStyles();
-  const [tab, setTab] = useState<LiveTab>('Popular');
+  const [tab, setTab] = useState<HomeTab>('Live');
+  const [sort, setSort] = useState<LiveSort>('Popular');
   const { width } = useWindowDimensions();
   const tileWidth = (Math.min(width, 600) - GRID_PAD * 2 - GRID_GAP) / 2;
-  const { signedIn, requireAuth } = useSession();
+  const { requireAuth, me } = useSession();
   const badges = useBadges();
+  const space = useTabBarSpace();
+  const live = tab === 'Live';
   const query = useQuery({
-    queryKey: ['lives', tab],
-    queryFn: () => api<{ lives: Live[] }>(`/lives?tab=${encodeURIComponent(tab)}`),
+    enabled: live,
+    queryKey: ['lives', sort],
+    queryFn: () => api<{ lives: Live[] }>(`/lives?tab=${encodeURIComponent(sort)}`),
     refetchInterval: 30_000,
   });
   const items = query.data?.lives ?? [];
@@ -56,13 +66,15 @@ export default function HomeScreen() {
           <Logo size={32} text={24} />
         </View>
         <IconButton name="search" label="Search" onPress={() => router.push('/search')} />
-        <IconButton name="trophy" label="Rankings" onPress={() => router.push('/rankings')} />
         <IconButton name="bell" label="Notifications" dot={!!badges?.notifications} onPress={() => requireAuth('see your notifications') && router.push('/notifications')} />
         <IconButton name="chat" label="Messages" dot={!!badges?.messages} onPress={() => requireAuth('message people') && router.push('/messages')} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Me" onPress={() => router.push('/me')} hitSlop={6} style={styles.meButton}>
+          {me ? <PersonAvatar person={me} size={32} ring="transparent" /> : <Icon name="user" color={colors.muted} />}
+        </Pressable>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} horizontal showsHorizontalScrollIndicator={false} style={styles.tabsScroll} contentContainerStyle={styles.tabs}>
-        {liveTabs.map((t) => {
+      <View style={styles.tabs}>
+        {homeTabs.map((t) => {
           const on = t === tab;
           return (
             <Pressable
@@ -78,10 +90,14 @@ export default function HomeScreen() {
             </Pressable>
           );
         })}
-      </ScrollView>
+      </View>
 
+      {tab === 'Rankings' && <RankingsBoard bottom={space} />}
+      {tab === 'Houses' && <HousesBrowser bottom={space} />}
+      {live && <Chips options={liveSorts} value={sort} onChange={setSort} />}
+      {live && (
       <ScrollView showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.grid}
+        contentContainerStyle={[styles.grid, { paddingBottom: 110 + space }]}
         refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
         {!query.isLoading &&
           columns.map((col, c) => (
@@ -99,18 +115,14 @@ export default function HomeScreen() {
         {!query.isLoading && items.length === 0 && (
           <View style={styles.empty}>
             <Txt color={colors.muted} style={{ textAlign: 'center' }}>
-              {query.isError
-                ? "Couldn't load lives. Pull down to try again."
-                : tab === 'Following' && !signedIn
-                  ? 'Sign up to follow people and see their lives here.'
-                  : 'Nobody is live here right now.'}
+              {query.isError ? "Couldn't load lives. Pull down to try again." : 'Nobody is live here right now.'}
             </Txt>
-            {tab === 'Following' && !signedIn && <Button label="Sign up" style={{ marginTop: 12 }} onPress={() => requireAuth('follow people')} />}
           </View>
         )}
       </ScrollView>
+      )}
 
-      <Button label="Go Live" icon="video" size="lg" haptic="press" onPress={() => requireAuth('go live') && router.push('/go-live')} style={styles.fab} />
+      {live && <Button label="Go Live" icon="video" size="lg" haptic="press" onPress={() => requireAuth('go live') && router.push('/go-live')} style={[styles.fab, { bottom: 16 + space }]} />}
     </SafeAreaView>
   );
 }
@@ -271,8 +283,7 @@ const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   top: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 8 },
   logo: { flex: 1 },
-  tabsScroll: { flexGrow: 0, flexShrink: 0, height: 44, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
-  tabs: { gap: 20, paddingHorizontal: gutter },
+  tabs: { flexDirection: 'row', gap: 24, height: 44, paddingHorizontal: gutter, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   tab: { justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },
   tabOn: { borderBottomColor: colors.yellow },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP, padding: GRID_PAD, paddingBottom: 110, maxWidth: 600, width: '100%', alignSelf: 'center' },
@@ -289,4 +300,5 @@ const useStyles = makeStyles((colors) => ({
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   empty: { width: '100%', paddingVertical: 60, alignItems: 'center' },
   fab: { position: 'absolute', right: gutter, bottom: 16, shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
+  meButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
 }));

@@ -12,6 +12,7 @@ import { createSnakes, FINISH, ladders, rollSnakes, snakes, squareCell, type Sna
 import { haptics } from '@/lib/haptics';
 import { AlwaysDark } from '@/lib/theme';
 import { palettes } from '@/theme';
+import { resultFor, useReportResult } from '@/lib/game-results';
 
 const palette = palettes.dark;
 const tokenColors = ['#2F7FE0', '#E2483D', '#2FA35B', '#EDB92E'];
@@ -46,6 +47,7 @@ function SnakesAndLadders() {
   const { width } = useWindowDimensions();
   const [opponents, setOpponents] = useState<(typeof opponentOptions)[number]>('3 players');
   const [game, setGame] = useState<SnakesState | null>(null);
+  useReportResult('snakes', resultFor(game?.winner));
   const [shown, setShown] = useState<number[]>([]);
   const [queue, setQueue] = useState<Frame[]>([]);
   const [rollingFace, setRollingFace] = useState<number | null>(null);

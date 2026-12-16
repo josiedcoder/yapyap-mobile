@@ -28,6 +28,18 @@ export default function HouseScreen() {
   const { requireAuth, me } = useSession();
   const houseQuery = useQuery({ queryKey: ['house', id], queryFn: () => api<House>(`/houses/${id}`) });
   const h = houseQuery.data;
+  /** Host only: hidden houses show in lists and search just for members. */
+  const setHidden = async (hidden: boolean) => {
+    try {
+      const updated = await api<House>(`/houses/${id}`, { method: 'PATCH', body: { hidden } });
+      qc.setQueryData<House>(['house', id], (old) => (old ? { ...old, hidden: updated.hidden } : old));
+      void qc.invalidateQueries({ queryKey: ['houses'] });
+      haptics.success();
+      Alert.alert(hidden ? 'House hidden' : 'House visible', hidden ? 'Only members see it in Houses and search. Share the link to invite people.' : 'Anyone can find it in Houses and search again.');
+    } catch (e) {
+      Alert.alert('House', errorMessage(e));
+    }
+  };
   const member = !!h && (h.joined || h.isHost) && !h.expired;
   const canRead = !!h && (member || h.access === 'free');
   const postsQuery = useQuery({ queryKey: ['house', id, 'posts'], enabled: canRead, queryFn: () => api<Posts>(`/houses/${id}/posts`) });
@@ -346,6 +358,21 @@ export default function HouseScreen() {
           />
           {member && !h.isHost && <ListRow icon="logout" label="Leave house" danger onPress={leave} right={null} last />}
         </View>
+        {h.isHost && (
+          <View style={styles.sheetGroup}>
+            <ListRow
+              icon={h.hidden ? 'eye' : 'lock'}
+              label={h.hidden ? 'Show in Houses and search' : 'Hide from people outside'}
+              note={h.hidden ? 'Hidden' : undefined}
+              onPress={() => {
+                setMenu(false);
+                void setHidden(!h.hidden);
+              }}
+              right={null}
+              last
+            />
+          </View>
+        )}
         {!h.isHost && (
           <View style={styles.sheetGroup}>
             <ListRow

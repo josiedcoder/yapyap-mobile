@@ -128,6 +128,8 @@ export type House = {
   cover: string | null;
   about: string;
   access: 'free' | 'private' | 'paid';
+  /** Only members see it in lists and search; others need the link. */
+  hidden?: boolean;
   coins: number | null;
   members: string;
   memberCount: number;

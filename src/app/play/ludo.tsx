@@ -12,6 +12,7 @@ import { newSeed } from '@/lib/games/rng';
 import { haptics } from '@/lib/haptics';
 import { AlwaysDark } from '@/lib/theme';
 import { palettes } from '@/theme';
+import { resultFor, useReportResult } from '@/lib/game-results';
 
 const palette = palettes.dark;
 const tint: Record<Color, string> = { red: '#E2483D', green: '#2FA35B', yellow: '#EDB92E', blue: '#2F7FE0' };
@@ -32,6 +33,7 @@ function Ludo() {
   const { width } = useWindowDimensions();
   const [opponents, setOpponents] = useState<(typeof opponentOptions)[number]>('3 players');
   const [game, setGame] = useState<LudoState | null>(null);
+  useReportResult('ludo', resultFor(game?.winner));
   const [rollingFace, setRollingFace] = useState<number | null>(null);
   const seen = useRef(0);
   const players = [me, ...bots];

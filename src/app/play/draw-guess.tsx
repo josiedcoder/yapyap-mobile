@@ -16,6 +16,7 @@ import { newSeed } from '@/lib/games/rng';
 import { haptics } from '@/lib/haptics';
 import { AlwaysDark } from '@/lib/theme';
 import { palettes } from '@/theme';
+import { resultFor, useReportResult } from '@/lib/game-results';
 
 const palette = palettes.dark;
 const players = [me, bots[0], bots[1]];
@@ -39,6 +40,8 @@ function DrawGuess() {
   const { width } = useWindowDimensions();
   const size = Math.min(width - 32, 360);
   const [game, setGame] = useState<DrawGame | null>(null);
+  // Top score wins; seat 0 is you.
+  useReportResult('draw', game?.phase === 'done' ? resultFor(game.scores.indexOf(Math.max(...game.scores))) : null);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [ink, setInk] = useState(inks[0]);
   const [draft, setDraft] = useState('');
