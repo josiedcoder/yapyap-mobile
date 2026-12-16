@@ -17,7 +17,7 @@ export const pushCategories: { key: PushCategory; label: string; note: string }[
   { key: 'gifts', label: 'Gifts and Gold', note: 'Gifts you get in chats, and Gold you earn' },
   { key: 'follows', label: 'New followers', note: 'When someone follows you' },
   { key: 'events', label: 'Events', note: 'New events, tickets sold, and reminders before they start' },
-  { key: 'houses', label: 'Houses', note: 'Join requests, new members and house lives' },
+  { key: 'houses', label: 'Houses', note: 'New messages, polls, join requests and house lives' },
 ];
 
 export const isPushSupported = Platform.OS === 'ios' || Platform.OS === 'android';

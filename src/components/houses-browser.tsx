@@ -1,10 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
-import { AvatarStack, Button, Chips, Coin, DarkPill, Empty, Field, IconButton, LiveBadge, Media, ScreenTitle, SectionHeader, Sheet, Toggle, Txt } from '@/components/ui';
+import { AvatarStack, Button, Chips, Coin, DarkPill, Empty, Field, IconButton, LiveBadge, Media, PersonAvatar, ScreenTitle, SectionHeader, Sheet, Toggle, Txt } from '@/components/ui';
 import { ListSkeleton } from '@/components/skeleton';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
@@ -43,8 +43,9 @@ export function HousesBrowser({ bottom = 0, title = false }: { bottom?: number; 
   const query = useQuery({ queryKey: ['houses'], queryFn: () => api<{ mine: House[]; requests?: House[]; discover: House[] }>('/houses') });
   const [filter, setFilter] = useState<Filter>('All');
   const only = filterAccess[filter];
-  // Yours first (hosting, then joined), then every other house you can see.
-  const mine = (query.data?.mine ?? []).filter((h) => !only || h.access === only).sort((a, b) => Number(b.isHost) - Number(a.isHost));
+  // Yours first, like an inbox (live ones, then the latest message), then every other house you can see.
+  const mine = (query.data?.mine ?? []).filter((h) => !only || h.access === only);
+  const newMessages = mine.reduce((n, h) => n + (h.muted ? 0 : h.unread), 0);
   const others = (query.data?.discover ?? []).filter((h) => !only || h.access === only);
   const requests = (query.data?.requests ?? []).filter((h) => !only || h.access === only);
   const [hidden, setHiddenChoice] = useState(false);
@@ -101,7 +102,7 @@ export function HousesBrowser({ bottom = 0, title = false }: { bottom?: number; 
           <ListSkeleton rows={6} square style={{ paddingTop: 12 }} />
         ) : (
           <>
-          {signedIn && <SectionHeader title={mine.length ? `Your houses · ${mine.length}` : 'Your houses'} action={mine.length ? 'Start one' : undefined} onAction={startCreate} />}
+          {signedIn && <SectionHeader title={newMessages ? `Your houses · ${newMessages} new` : 'Your houses'} action={mine.length ? 'Start one' : undefined} onAction={startCreate} />}
           {signedIn && (
             <View style={styles.cards}>
               {mine.map((h) => (
@@ -249,71 +250,157 @@ export function HouseCard({ h }: { h: House }) {
 }
 
 /** One of your houses: cover (ringed red when it's live), role, the latest message, who's around, unread. */
+/** Your house in Houses: like a chat in an inbox, with your unread messages right on it. */
 function YourHouse({ h }: { h: House }) {
   const colors = useColors();
   const styles = useStyles();
   const live = !!h.liveId;
   const a = accessInfo[h.access];
+  const preview = h.expired ? [] : (h.unreadPreview ?? []);
+  const more = h.unread - preview.length;
+  const label = `${h.name}${h.unread ? `, ${h.unread} new` : ''}${live ? ', live now' : ''}${h.muted ? ', muted' : ''}`;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${h.name}${h.unread ? `, ${h.unread} new` : ''}${live ? ', live now' : ''}`} onPress={() => openHouse(h.id)} style={({ pressed }) => [styles.yours, pressed && { opacity: 0.85 }]}>
-      <View>
-        <View style={[styles.coverRing, live && { borderColor: colors.live }]}>
-          <Media source={h.cover} style={styles.cover} iconSize={22} />
-        </View>
-        {live && (
-          <View style={styles.liveTag}>
-            <LiveBadge />
+    <View style={[styles.houseCard, !!h.unread && styles.houseCardNew]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => openHouse(h.id)} style={({ pressed }) => [styles.houseTop, pressed && { opacity: 0.8 }]}>
+        <View>
+          <View style={[styles.coverRing, live && { borderColor: colors.live }]}>
+            <Media source={h.cover} style={styles.cover} iconSize={22} />
           </View>
-        )}
-      </View>
-      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-        <View style={styles.nameRow}>
-          <Txt size={15} weight="bold" numberOfLines={1} style={{ flexShrink: 1 }}>
-            {h.name}
-          </Txt>
-          <Icon name={a.icon} size={13} color={colors.muted} strokeWidth={2.2} />
-          {h.isHost && (
-            <View style={styles.host}>
-              <Icon name="crown" size={10} color={colors.yellow} strokeWidth={2.4} />
-              <Txt size={10} weight="bold" color={colors.yellow}>
-                HOST
-              </Txt>
+          {live && (
+            <View style={styles.liveTag}>
+              <LiveBadge />
             </View>
           )}
         </View>
-        <Txt size={13} color={h.expired ? colors.alert : h.unread ? colors.text : colors.muted} weight={h.unread ? 'semibold' : 'regular'} numberOfLines={1}>
-          {h.expired ? 'Membership ended · renew to read and post' : (h.last ?? h.about)}
-        </Txt>
-        <View style={styles.meta}>
-          <Txt size={11} color={colors.muted}>
-            {h.members} members
-          </Txt>
-          {h.online > 0 && (
-            <>
-              <View style={styles.greenDot} />
-              <Txt size={11} color={colors.muted}>
-                {h.online} online
-              </Txt>
-            </>
+        <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+          <View style={styles.nameRow}>
+            <Txt size={15} weight="bold" numberOfLines={1} style={{ flexShrink: 1 }}>
+              {h.name}
+            </Txt>
+            <Icon name={a.icon} size={13} color={colors.muted} strokeWidth={2.2} />
+            {h.muted && <Icon name="bell-off" size={13} color={colors.muted} strokeWidth={2.2} />}
+            {h.isHost && (
+              <View style={styles.host}>
+                <Icon name="crown" size={10} color={colors.yellow} strokeWidth={2.4} />
+                <Txt size={10} weight="bold" color={colors.yellow}>
+                  HOST
+                </Txt>
+              </View>
+            )}
+          </View>
+          {h.expired ? (
+            <Txt size={13} color={colors.alert} numberOfLines={1}>
+              Membership ended · renew to read and post
+            </Txt>
+          ) : (
+            !preview.length && (
+              <View style={styles.lastRow}>
+                {h.lastBy && <PersonAvatar person={h.lastBy} size={16} ring="transparent" />}
+                <Txt size={13} color={colors.muted} numberOfLines={1} style={{ flex: 1 }}>
+                  {h.last ?? h.about}
+                </Txt>
+              </View>
+            )
           )}
-          {h.hidden && (
+          <View style={styles.meta}>
             <Txt size={11} color={colors.muted}>
-              · Hidden
+              {h.members} members
+            </Txt>
+            {h.online > 0 && (
+              <>
+                <View style={styles.greenDot} />
+                <Txt size={11} color={colors.muted}>
+                  {h.online} online
+                </Txt>
+              </>
+            )}
+            {h.hidden && (
+              <Txt size={11} color={colors.muted}>
+                · Hidden
+              </Txt>
+            )}
+          </View>
+        </View>
+        <View style={styles.side}>
+          {!!h.lastAt && (
+            <Txt size={11} weight={h.unread ? 'bold' : 'regular'} color={h.unread && !h.muted ? colors.yellow : colors.muted}>
+              {shortTime(h.lastAt)}
             </Txt>
           )}
+          {h.unread ? (
+            <View style={[styles.count, h.muted && { backgroundColor: colors.surface2 }]}>
+              <Txt size={12} weight="bold" color={h.muted ? colors.muted : '#121212'}>
+                {h.unread > 99 ? '99+' : h.unread}
+              </Txt>
+            </View>
+          ) : (
+            <Icon name="chevron" size={16} color={colors.muted} />
+          )}
         </View>
-      </View>
-      {h.unread ? (
-        <View style={styles.count}>
-          <Txt size={12} weight="bold" color="#121212">
-            {h.unread > 99 ? '99+' : h.unread}
-          </Txt>
-        </View>
-      ) : (
-        <Icon name="chevron" size={16} color={colors.muted} />
+      </Pressable>
+
+      {preview.length > 0 && (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Read ${h.unread} new in ${h.name}`} onPress={() => openHouse(h.id)} style={({ pressed }) => [styles.unreadBox, pressed && { opacity: 0.8 }]}>
+          {preview.map((m) => (
+            <View key={m.at + m.by.id} style={styles.unreadMsg}>
+              <PersonAvatar person={m.by} size={26} ring="transparent" />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={styles.nameRow}>
+                  <Txt size={12} weight="bold" numberOfLines={1} style={{ flexShrink: 1 }}>
+                    {m.by.name}
+                  </Txt>
+                  <Txt size={11} color={colors.muted}>
+                    {shortTime(m.at)}
+                  </Txt>
+                </View>
+                <Txt size={13} numberOfLines={2} style={{ lineHeight: 18 }}>
+                  {m.text}
+                </Txt>
+              </View>
+            </View>
+          ))}
+          <View style={styles.seeAll}>
+            <Txt size={12} weight="bold" color={colors.yellow}>
+              {more > 0 ? `See all ${h.unread} new messages` : 'Open the chat'}
+            </Txt>
+            <Icon name="chevron" size={13} color={colors.yellow} strokeWidth={2.6} />
+          </View>
+        </Pressable>
       )}
-    </Pressable>
+
+      {live && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Join ${h.name}'s live`}
+          onPress={() => router.push({ pathname: '/live/[id]', params: { id: h.liveId! } })}
+          style={({ pressed }) => [styles.liveRow, pressed && { opacity: 0.8 }]}
+        >
+          <View style={styles.liveDot} />
+          <Txt size={12} weight="bold" style={{ flex: 1 }} numberOfLines={1}>
+            Live now in {h.name}
+          </Txt>
+          <Txt size={12} weight="bold" color={colors.live}>
+            Join
+          </Txt>
+        </Pressable>
+      )}
+    </View>
   );
+}
+
+/** "now", "5m", "3h", "Yesterday", "Mon", then "12 Dec": for message times in lists. */
+function shortTime(iso: string) {
+  const t = new Date(iso);
+  const mins = Math.floor((Date.now() - t.getTime()) / 60000);
+  if (mins < 1) return 'now';
+  if (mins < 60) return `${mins}m`;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  if (t >= today) return `${Math.floor(mins / 60)}h`;
+  const days = Math.ceil((today.getTime() - t.getTime()) / 86400000);
+  if (days <= 1) return 'Yesterday';
+  if (days < 7) return t.toLocaleDateString('en', { weekday: 'short' });
+  return t.toLocaleDateString('en', { day: 'numeric', month: 'short' });
 }
 
 function since(iso: string | null | undefined) {
@@ -326,7 +413,6 @@ function since(iso: string | null | undefined) {
   return days === 1 ? 'yesterday' : `${days} days ago`;
 }
 
-/** A house you asked to join: waiting for the host, or they said no. */
 /** A host's no stands for a week: when they can ask again, as "tomorrow" or "on Monday". */
 export function askAgain(at?: string | null) {
   if (!at) return 'next week';
@@ -336,6 +422,7 @@ export function askAgain(at?: string | null) {
   return `on ${when.toLocaleDateString('en', { weekday: 'long' })}`;
 }
 
+/** A house you asked to join: waiting for the host, or they said no. */
 function RequestCard({ h, onChange }: { h: House; onChange: () => void }) {
   const colors = useColors();
   const styles = useStyles();
@@ -388,7 +475,17 @@ const useStyles = makeStyles((colors) => ({
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   greenDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.success },
   count: { minWidth: 22, height: 22, paddingHorizontal: 7, borderRadius: 11, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center' },
-  cards: { gap: 8, paddingHorizontal: gutter },
+  cards: { gap: 10, paddingHorizontal: gutter },
+  houseCard: { borderRadius: radius.lg, backgroundColor: colors.surface, overflow: 'hidden', borderWidth: 1, borderColor: 'transparent' },
+  houseCardNew: { borderColor: 'rgba(255,210,31,0.22)' },
+  houseTop: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
+  lastRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  side: { alignSelf: 'stretch', alignItems: 'flex-end', justifyContent: 'space-between', paddingVertical: 4, gap: 8 },
+  unreadBox: { marginHorizontal: 12, marginBottom: 12, padding: 10, gap: 10, borderRadius: radius.md, backgroundColor: colors.surface2 },
+  unreadMsg: { flexDirection: 'row', alignItems: 'flex-start', gap: 9 },
+  seeAll: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: 35 },
+  liveRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, height: 40, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.live },
   yours: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingRight: 14, borderRadius: radius.lg, backgroundColor: colors.surface },
   requestTap: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
   coverRing: { borderRadius: 19, borderWidth: 2, borderColor: 'transparent', padding: 2 },

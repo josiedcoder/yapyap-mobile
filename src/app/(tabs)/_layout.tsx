@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '@/components/icon';
 import { BAR_HEIGHT, FLOATING_BAR, useBarBottom } from '@/components/tab-bar-space';
 import { Txt } from '@/components/ui';
+import { useBadges, useLiveBadges } from '@/lib/badges';
 import { haptics } from '@/lib/haptics';
 import { makeStyles, useColors, useTheme } from '@/lib/theme';
 
@@ -33,25 +34,39 @@ function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const { scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const barBottom = useBarBottom();
+  useLiveBadges();
+  const badges = useBadges();
+  /** A count on a tab's icon: unread house messages on Houses. */
+  const counts: Record<string, number> = { houses: badges?.houses ?? 0 };
 
   const items = state.routes.map((route, index) => {
     const tab = tabs.find((t) => t.name === route.name);
     if (!tab) return null;
     const focused = state.index === index;
     const color = focused ? colors.text : colors.muted;
+    const count = counts[route.name] ?? 0;
     return (
       <Pressable
         key={route.key}
         accessibilityRole="tab"
         accessibilityState={{ selected: focused }}
-        accessibilityLabel={tab.label}
+        accessibilityLabel={count ? `${tab.label}, ${count} unread` : tab.label}
         onPress={() => {
           if (!focused) haptics.select();
           const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
           if (!focused && !event.defaultPrevented) navigateToTab(route.key);
         }}
         style={FLOATING_BAR ? [styles.floatTab, focused && { backgroundColor: scheme === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.07)' }] : styles.tab}>
-        <Icon name={tab.icon} color={color} size={FLOATING_BAR ? 22 : 24} />
+        <View>
+          <Icon name={tab.icon} color={color} size={FLOATING_BAR ? 22 : 24} />
+          {count > 0 && (
+            <View style={styles.badge}>
+              <Txt size={10} weight="bold" color="#121212" style={{ lineHeight: 13 }}>
+                {count > 99 ? '99+' : count}
+              </Txt>
+            </View>
+          )}
+        </View>
         <Txt size={10} weight="semibold" color={color}>
           {tab.label}
         </Txt>
@@ -111,6 +126,20 @@ const useStyles = makeStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 6,
+  },
+  badge: {
+    position: 'absolute',
+    top: -5,
+    left: 14,
+    minWidth: 17,
+    height: 17,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    backgroundColor: colors.yellow,
+    borderWidth: 2,
+    borderColor: FLOATING_BAR ? 'transparent' : colors.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   frosted: { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
   floatTab: { flex: 1, height: BAR_HEIGHT - 12, borderRadius: (BAR_HEIGHT - 12) / 2, alignItems: 'center', justifyContent: 'center', gap: 2 },

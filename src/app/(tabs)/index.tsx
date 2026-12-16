@@ -13,6 +13,7 @@ import { GRID_GAP, GRID_PAD, LiveGrid, useTileWidth } from '@/components/live-gr
 import { RankingsBoard } from '@/components/rankings';
 import { useTabBarSpace } from '@/components/tab-bar-space';
 import { api } from '@/lib/api';
+import { useBadges } from '@/lib/badges';
 import { useSession } from '@/lib/session';
 import type { House, Live } from '@/lib/types';
 import { gutter } from '@/theme';
@@ -23,17 +24,6 @@ type HomeTab = (typeof homeTabs)[number];
 /** How the Live grid is sorted; each one is a `tab` the API's /lives understands. */
 const liveSorts = ['Popular', 'Following', 'Group', 'Nearby', 'New', 'PK', 'Games'] as const;
 type LiveSort = (typeof liveSorts)[number];
-
-/** Unread counts for the bell and messages. */
-export function useBadges() {
-  const { signedIn } = useSession();
-  return useQuery({
-    queryKey: ['badges'],
-    queryFn: () => api<{ notifications: number; messages: number }>('/badges'),
-    enabled: signedIn,
-    refetchInterval: 60_000,
-  }).data;
-}
 
 
 export default function HomeScreen() {

@@ -19,7 +19,7 @@ import type { House, HousePost } from '@/lib/types';
 import { gutter, radius } from '@/theme';
 import { makeStyles, useColors } from '@/lib/theme';
 
-type Posts = { posts: HousePost[]; locked: boolean };
+type Posts = { posts: HousePost[]; locked: boolean; readUpTo?: string | null };
 
 export default function HouseScreen() {
   const colors = useColors();
@@ -51,6 +51,35 @@ export default function HouseScreen() {
   const [attach, setAttach] = useState(false);
   const [pollOpen, setPollOpen] = useState(false);
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  // Where you'd read up to when you opened it: a "New messages" line goes above the first one after.
+  const [readUpTo, setReadUpTo] = useState<string | null | undefined>(undefined);
+  if (readUpTo === undefined && postsQuery.data) setReadUpTo(postsQuery.data.readUpTo ?? null);
+  const firstNew = readUpTo ? posts.findIndex((p) => p.kind !== 'system' && !!p.at && p.at > readUpTo && p.by?.id !== me?.id) : -1;
+  const newCount = firstNew < 0 ? 0 : posts.slice(firstNew).filter((p) => p.kind !== 'system' && p.by?.id !== me?.id).length;
+  const dividerY = useRef<number | null>(null);
+  const placed = useRef<{ atDivider: boolean; count: number }>({ atDivider: false, count: 0 });
+  /** First open: to the "New messages" line if there is one, else the end. After that, to the end when a message comes in. */
+  const onContentSize = () => {
+    const s = placed.current;
+    if (!s.atDivider && dividerY.current !== null && s.count === 0) {
+      scroll.current?.scrollTo({ y: Math.max(0, dividerY.current - 12), animated: false });
+      s.atDivider = true;
+    } else if (!s.atDivider || posts.length !== s.count) {
+      scroll.current?.scrollToEnd({ animated: s.count > 0 });
+    }
+    s.count = posts.length;
+  };
+  const setMuted = async (muted: boolean) => {
+    try {
+      await api(`/houses/${id}/mute`, { method: 'POST', body: { muted } });
+      qc.setQueryData<House>(['house', id], (old) => (old ? { ...old, muted } : old));
+      void qc.invalidateQueries({ queryKey: ['houses'] });
+      void qc.invalidateQueries({ queryKey: ['badges'] });
+      haptics.success();
+    } catch (e) {
+      Alert.alert('House', errorMessage(e));
+    }
+  };
 
   // Live posts and votes from other members.
   useEffect(() => (h?.uuid ? joinHouse(h.uuid) : undefined), [h?.uuid]);
@@ -59,12 +88,20 @@ export default function HouseScreen() {
   useSocketEvent<{ houseId: string; post: HousePost }>('house:post', (e) => {
     if (e.houseId !== h?.id) return;
     setPosts((old) => (old.some((p) => p.id === e.post.id) ? old : [...old, e.post]));
+    // You're looking at it, so it's read: no unread count and no push for it.
+    if (member) void api(`/houses/${e.houseId}/read`, { method: 'POST' }).catch(() => {});
   });
   useSocketEvent<{ houseId: string; postId: string; options: { label: string; votes: number }[] }>('house:poll', (e) => {
     if (e.houseId !== h?.id) return;
     setPosts((old) => old.map((p) => (p.id === e.postId && p.kind === 'poll' ? { ...p, options: e.options } : p)));
   });
-  useEffect(() => () => void qc.invalidateQueries({ queryKey: ['houses'] }), [qc]);
+  useEffect(
+    () => () => {
+      void qc.invalidateQueries({ queryKey: ['houses'] });
+      void qc.invalidateQueries({ queryKey: ['badges'] });
+    },
+    [qc],
+  );
 
   if (!h) {
     return (
@@ -312,10 +349,28 @@ export default function HouseScreen() {
               </Txt>
             </Pressable>
           )}
-          <ScrollView showsVerticalScrollIndicator={false} ref={scroll} contentContainerStyle={styles.feed} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}>
+          <ScrollView showsVerticalScrollIndicator={false} ref={scroll} contentContainerStyle={styles.feed} onContentSizeChange={onContentSize}>
             {postsQuery.isPending && <ChatSkeleton />}
-            {posts.map((p) => (
-              <Post key={p.id} p={p} mine={p.kind !== 'system' && !!p.by && p.by.id === me?.id} onVote={(i) => void vote(p.id, i)} />
+            {posts.map((p, i) => (
+              <View key={p.id} style={{ gap: 10 }}>
+                {i === firstNew && (
+                  <View
+                    style={styles.newLine}
+                    onLayout={(e) => {
+                      dividerY.current = e.nativeEvent.layout.y;
+                    }}
+                    accessibilityRole="text"
+                    accessibilityLabel={`${newCount} new messages`}
+                  >
+                    <View style={styles.newRule} />
+                    <Txt size={11} weight="bold" color={colors.yellow}>
+                      {newCount === 1 ? '1 new message' : `${newCount} new messages`}
+                    </Txt>
+                    <View style={styles.newRule} />
+                  </View>
+                )}
+                <Post p={p} mine={p.kind !== 'system' && !!p.by && p.by.id === me?.id} onVote={(i) => void vote(p.id, i)} />
+              </View>
             ))}
           </ScrollView>
           {member && (
@@ -366,8 +421,21 @@ export default function HouseScreen() {
               setMenu(false);
               router.push({ pathname: '/user/[id]', params: { id: h.host.id } });
             }}
-            last={!member || h.isHost}
+            last={!member}
           />
+          {member && (
+            <ListRow
+              icon={h.muted ? 'bell' : 'bell-off'}
+              label={h.muted ? 'Unmute new messages' : 'Mute new messages'}
+              note={h.muted ? 'Muted' : undefined}
+              onPress={() => {
+                setMenu(false);
+                void setMuted(!h.muted);
+              }}
+              right={null}
+              last={h.isHost}
+            />
+          )}
           {member && !h.isHost && <ListRow icon="logout" label="Leave house" danger onPress={leave} right={null} last />}
         </View>
         {h.isHost && (
@@ -557,6 +625,8 @@ const useStyles = makeStyles((colors) => ({
   perks: { gap: 12, padding: 14, borderRadius: radius.md, backgroundColor: colors.surface },
   liveBar: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 12, marginTop: 10, padding: 10, borderRadius: radius.md, backgroundColor: colors.surface },
   feed: { flexGrow: 1, justifyContent: 'flex-end', padding: 12, gap: 14 },
+  newLine: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
+  newRule: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.yellow, opacity: 0.6 },
   system: { flexDirection: 'row', gap: 8, padding: 12, borderRadius: radius.md, backgroundColor: colors.surface },
   post: { flexDirection: 'row', gap: 10 },
   bubble: { maxWidth: '90%', paddingHorizontal: 14, paddingVertical: 9, borderRadius: 18, backgroundColor: colors.surface2 },

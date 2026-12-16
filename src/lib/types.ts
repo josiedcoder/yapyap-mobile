@@ -145,7 +145,13 @@ export type House = {
   expired: boolean;
   until: string | null;
   unread: number;
+  /** You muted its new-message pushes; it stays out of the Houses tab's count. */
+  muted?: boolean;
   last?: string;
+  lastAt?: string | null;
+  lastBy?: Person | null;
+  /** Up to two of your unread messages, oldest first. */
+  unreadPreview?: { by: Person; text: string; at: string }[];
   tags: string[];
   isHost: boolean;
   liveId: string | null;
@@ -153,10 +159,10 @@ export type House = {
 };
 
 export type HousePost =
-  | { id: string; kind: 'text'; by: Person | null; text: string; time: string; mine?: boolean; image?: null }
-  | { id: string; kind: 'photo'; by: Person | null; image: string; text?: string | null; time: string; mine?: boolean }
-  | { id: string; kind: 'poll'; by: Person | null; question: string; options: { label: string; votes: number }[]; myVote: number | null; closes: string; closed: boolean; time: string }
-  | { id: string; kind: 'system'; text: string; time: string };
+  | { id: string; kind: 'text'; by: Person | null; text: string; time: string; at?: string; mine?: boolean; image?: null }
+  | { id: string; kind: 'photo'; by: Person | null; image: string; text?: string | null; time: string; at?: string; mine?: boolean }
+  | { id: string; kind: 'poll'; by: Person | null; question: string; options: { label: string; votes: number }[]; myVote: number | null; closes: string; closed: boolean; time: string; at?: string }
+  | { id: string; kind: 'system'; text: string; time: string; at?: string };
 
 export type StoryRailItem = { id: string; person: Person; seen: boolean; following: boolean; mine: boolean };
 export type StoryFrame = { id: string; image: string | null; video: string | null; caption: string | null; ago: string };
