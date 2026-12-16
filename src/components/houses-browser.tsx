@@ -290,7 +290,7 @@ function YourHouse({ h }: { h: House }) {
           {!h.expired && (
             <View style={styles.meta}>
               <Txt size={11} color={colors.muted}>
-                {h.members} members
+                {membersLabel(h)}
               </Txt>
               {h.online > 0 && <Online n={h.online} />}
               {h.hidden && (
@@ -369,14 +369,49 @@ function shortTime(iso: string) {
   return t.toLocaleDateString('en', { day: 'numeric', month: 'short' });
 }
 
-function since(iso: string | null | undefined) {
+/** "651 members", "1 member". */
+function membersLabel(h: House) {
+  return h.memberCount === 1 ? '1 member' : `${h.members} members`;
+}
+
+/** "just now", "5 min ago", "3 h ago", "2 days ago". */
+function shortAgo(iso?: string | null) {
   if (!iso) return '';
-  const mins = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  if (mins < 1) return 'just now';
   if (mins < 60) return `${mins} min ago`;
-  const hrs = Math.round(mins / 60);
+  const hrs = Math.floor(mins / 60);
   if (hrs < 24) return `${hrs} h ago`;
-  const days = Math.round(hrs / 24);
+  const days = Math.floor(hrs / 24);
   return days === 1 ? 'yesterday' : `${days} days ago`;
+}
+
+/** One stop on a request's way in: done, happening now, a no, or still to come. */
+function Step({ state, icon, label, note }: { state: 'done' | 'now' | 'no' | 'next' | 'off'; icon: IconName; label: string; note?: string }) {
+  const colors = useColors();
+  const styles = useStyles();
+  const look = {
+    done: { bg: colors.yellow, fg: '#121212', border: colors.yellow, text: colors.text },
+    now: { bg: 'rgba(255,210,31,0.14)', fg: colors.yellow, border: colors.yellow, text: colors.yellow },
+    no: { bg: colors.surface2, fg: colors.alert, border: colors.alert, text: colors.text },
+    next: { bg: 'transparent', fg: colors.muted, border: colors.line, text: colors.muted },
+    off: { bg: colors.surface2, fg: colors.muted, border: colors.surface2, text: colors.muted },
+  }[state];
+  return (
+    <View style={styles.step}>
+      <View style={[styles.stepDot, { backgroundColor: look.bg, borderColor: look.border }]}>
+        <Icon name={icon} size={13} color={look.fg} strokeWidth={2.6} />
+      </View>
+      <Txt size={11} weight="bold" color={look.text} numberOfLines={1} style={{ textAlign: 'center' }}>
+        {label}
+      </Txt>
+      {!!note && (
+        <Txt size={10} color={colors.muted} numberOfLines={1} style={{ textAlign: 'center' }}>
+          {note}
+        </Txt>
+      )}
+    </View>
+  );
 }
 
 /** A host's no stands for a week: when they can ask again, as "tomorrow" or "on Monday". */
@@ -406,31 +441,60 @@ function RequestCard({ h, onChange }: { h: House; onChange: () => void }) {
       setBusy(false);
     }
   };
+  const a = accessInfo[h.access];
+  const host = h.host.name.split(' ')[0];
   return (
-    <View style={styles.yours}>
+    <View style={styles.houseCard}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${h.name}, ${waiting ? `waiting for ${h.host.name}` : 'not accepted'}`}
         onPress={() => openHouse(h.id)}
-        style={({ pressed }) => [styles.requestTap, pressed && { opacity: 0.85 }]}
+        style={({ pressed }) => [styles.houseTop, pressed && { opacity: 0.85 }]}
       >
-      <Media source={h.cover} style={[styles.cover, { width: 52, height: 52, borderRadius: 14 }]} iconSize={20} />
-      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-        <Txt weight="bold" numberOfLines={1}>
-          {h.name}
-        </Txt>
-        <View style={[styles.status, waiting ? styles.statusWaiting : styles.statusNo]}>
-          <Icon name={waiting ? 'clock' : 'x'} size={11} color={waiting ? colors.yellow : colors.muted} strokeWidth={2.6} />
-          <Txt size={11} weight="bold" color={waiting ? colors.yellow : colors.muted}>
-            {waiting ? `Waiting for ${h.host.name}` : 'Not accepted'}
-          </Txt>
+        <View>
+          <Media source={h.cover} style={[styles.cover, !waiting && { opacity: 0.45 }]} iconSize={22} />
+          <View style={[styles.coverBadge, { backgroundColor: waiting ? colors.yellow : colors.surface2 }]}>
+            <Icon name={waiting ? 'clock' : 'x'} size={12} color={waiting ? '#121212' : colors.muted} strokeWidth={2.8} />
+          </View>
         </View>
-        <Txt size={11} color={colors.muted}>
-          {waiting ? `Asked ${since(h.requestedAt)}` : `You can ask again ${askAgain(h.requestedAt)}`}
-        </Txt>
-      </View>
+        <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
+          <View style={styles.nameRow}>
+            <Txt size={16} weight="bold" numberOfLines={1} style={{ flexShrink: 1 }} color={waiting ? colors.text : colors.muted}>
+              {h.name}
+            </Txt>
+            <Icon name={a.icon} size={13} color={colors.muted} strokeWidth={2.2} />
+          </View>
+          <View style={styles.meta}>
+            <PersonAvatar person={h.host} size={16} ring="transparent" />
+            <Txt size={12} color={colors.muted} numberOfLines={1} style={{ flexShrink: 1 }}>
+              Hosted by {h.host.name}
+            </Txt>
+          </View>
+          <View style={styles.meta}>
+            <Txt size={11} color={colors.muted}>
+              {membersLabel(h)}
+            </Txt>
+            {h.online > 0 && <Online n={h.online} />}
+          </View>
+        </View>
       </Pressable>
-      {waiting && <Button label={busy ? '…' : 'Cancel'} variant="ghost" size="sm" disabled={busy} onPress={() => void clear()} />}
+
+      {/* Where the request is: asked, the host deciding, then in (or a no, and when to ask again). */}
+      <View style={styles.steps}>
+        <Step state={waiting ? 'done' : 'off'} icon="check" label="Asked" note={waiting ? shortAgo(h.requestedAt) : undefined} />
+        <View style={[styles.stepLine, waiting && { backgroundColor: colors.yellow }]} />
+        <Step state={waiting ? 'now' : 'no'} icon={waiting ? 'clock' : 'x'} label={waiting ? 'In review' : 'Not accepted'} note={waiting ? `with ${host}` : shortAgo(h.requestedAt)} />
+        <View style={styles.stepLine} />
+        <Step state="next" icon={waiting ? 'house' : 'calendar'} label={waiting ? 'You’re in' : 'Ask again'} note={waiting ? undefined : askAgain(h.requestedAt).replace(/^on /, '')} />
+      </View>
+
+      {waiting && (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Cancel your request to join ${h.name}`} onPress={() => void clear()} disabled={busy} style={({ pressed }) => [styles.cancel, pressed && { opacity: 0.7 }]}>
+          <Txt size={13} weight="semibold" color={colors.muted}>
+            {busy ? 'Cancelling…' : 'Cancel request'}
+          </Txt>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -453,13 +517,14 @@ const useStyles = makeStyles((colors) => ({
   badgeMuted: { backgroundColor: colors.muted },
   unreadList: { marginTop: 12, paddingTop: 10, gap: 9, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   unreadMsg: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  yours: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, paddingRight: 14, borderRadius: 22, backgroundColor: colors.surface },
-  requestTap: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  coverBadge: { position: 'absolute', right: -4, bottom: -4, width: 24, height: 24, borderRadius: 12, borderWidth: 3, borderColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  steps: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 14, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  step: { width: 100, alignItems: 'center', gap: 3 },
+  stepDot: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginBottom: 3 },
+  stepLine: { flex: 1, height: 2, borderRadius: 1, marginTop: 13, marginHorizontal: -22, backgroundColor: colors.line, zIndex: -1 },
+  cancel: { marginTop: 14, height: 40, borderRadius: 20, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
   host: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 18, paddingHorizontal: 6, borderRadius: 9, backgroundColor: 'rgba(255,210,31,0.14)' },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  status: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', height: 22, paddingHorizontal: 8, borderRadius: 11 },
-  statusWaiting: { backgroundColor: 'rgba(255,210,31,0.12)' },
-  statusNo: { backgroundColor: colors.surface2 },
   create: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.md, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line },
   createIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
   card: { borderRadius: radius.lg, backgroundColor: colors.surface, overflow: 'hidden' },
