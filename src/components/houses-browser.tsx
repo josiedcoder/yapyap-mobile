@@ -45,7 +45,6 @@ export function HousesBrowser({ bottom = 0, title = false }: { bottom?: number; 
   const only = filterAccess[filter];
   // Yours first, like an inbox (live ones, then the latest message), then every other house you can see.
   const mine = (query.data?.mine ?? []).filter((h) => !only || h.access === only);
-  const newMessages = mine.reduce((n, h) => n + (h.muted ? 0 : h.unread), 0);
   const others = (query.data?.discover ?? []).filter((h) => !only || h.access === only);
   const requests = (query.data?.requests ?? []).filter((h) => !only || h.access === only);
   const [hidden, setHiddenChoice] = useState(false);
@@ -102,7 +101,7 @@ export function HousesBrowser({ bottom = 0, title = false }: { bottom?: number; 
           <ListSkeleton rows={6} square style={{ paddingTop: 12 }} />
         ) : (
           <>
-          {signedIn && <SectionHeader title={newMessages ? `Your houses · ${newMessages} new` : 'Your houses'} action={mine.length ? `${mine.length} ${mine.length === 1 ? 'house' : 'houses'}` : undefined} />}
+          {signedIn && <SectionHeader title="Your houses" action={mine.length ? `${mine.length} ${mine.length === 1 ? 'house' : 'houses'}` : undefined} />}
           {signedIn && (
             <View style={styles.cards}>
               {mine.map((h) => (
