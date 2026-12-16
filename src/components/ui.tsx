@@ -387,13 +387,16 @@ export function Chips<T extends string>({
   value,
   onChange,
   style,
-  height = 52,
+  height,
+  small,
 }: {
   options: readonly T[];
   value: T;
   onChange: (v: T) => void;
   style?: StyleProp<ViewStyle>;
   height?: number;
+  /** Smaller outlined chips, for a choice nested under tabs. */
+  small?: boolean;
 }) {
   const styles = useStyles();
   const colors = useColors();
@@ -402,7 +405,7 @@ export function Chips<T extends string>({
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={[styles.chips, style]}
-      style={{ flexGrow: 0, flexShrink: 0, height }}>
+      style={{ flexGrow: 0, flexShrink: 0, height: height ?? (small ? 40 : 52) }}>
       {options.map((o) => {
         const on = o === value;
         return (
@@ -414,8 +417,8 @@ export function Chips<T extends string>({
               if (!on) haptics.select();
               onChange(o);
             }}
-            style={[styles.chip, on && { backgroundColor: colors.text }]}>
-            <Txt size={13} weight="semibold" color={on ? colors.bg : colors.muted}>
+            style={small ? [styles.chipSmall, on && { borderColor: colors.text }] : [styles.chip, on && { backgroundColor: colors.text }]}>
+            <Txt size={small ? 12 : 13} weight="semibold" color={on ? (small ? colors.text : colors.bg) : colors.muted}>
               {o}
             </Txt>
           </Pressable>
@@ -516,6 +519,64 @@ export function UnderlineTabs<T extends string>({ options, value, onChange, scro
     );
   }
   return <View style={[styles.utabsScroll, styles.utabsInner, { flexDirection: 'row' }]}>{items}</View>;
+}
+
+/** Main sub-tabs: each option sits in a round pill; the chosen one is filled. */
+export function PillTabs<T extends string>({ options, value, onChange }: { options: readonly T[]; value: T; onChange: (v: T) => void }) {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillTabsScroll} contentContainerStyle={styles.pillTabs}>
+      {options.map((t) => {
+        const on = t === value;
+        return (
+          <Pressable
+            key={t}
+            onPress={() => {
+              if (!on) haptics.select();
+              onChange(t);
+            }}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            style={[styles.pillTab, on && { backgroundColor: colors.text }]}>
+            <Txt size={15} weight="bold" color={on ? colors.bg : colors.muted}>
+              {t}
+            </Txt>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+/** Quiet tabs one level down: plain text, the chosen one bright with a small dot under it. */
+export function TextTabs<T extends string>({ options, value, onChange, style }: { options: readonly T[]; value: T; onChange: (v: T) => void; style?: StyleProp<ViewStyle> }) {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.textTabsScroll} contentContainerStyle={[styles.textTabs, style]}>
+      {options.map((t) => {
+        const on = t === value;
+        return (
+          <Pressable
+            key={t}
+            onPress={() => {
+              if (!on) haptics.select();
+              onChange(t);
+            }}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            hitSlop={{ top: 6, bottom: 6, left: 8, right: 8 }}
+            style={styles.textTab}>
+            <Txt size={14} weight={on ? 'bold' : 'semibold'} color={on ? colors.text : colors.muted}>
+              {t}
+            </Txt>
+            <View style={[styles.textTabDot, on && { backgroundColor: colors.yellow }]} />
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
 }
 
 /** A row in a grouped list: icon, label, note, chevron (or anything on the right). */
@@ -675,6 +736,14 @@ const useStyles = makeStyles((colors) => ({
   button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: radius.pill },
   dot: { position: 'absolute', top: 9, right: 9, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.alert, borderWidth: 2, borderColor: colors.bg },
   chips: { gap: 8, paddingHorizontal: gutter, alignItems: 'center' },
+  chipSmall: { height: 28, paddingHorizontal: 11, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line, justifyContent: 'center' },
+  pillTabsScroll: { flexGrow: 0, flexShrink: 0, height: 52 },
+  pillTabs: { gap: 8, paddingHorizontal: gutter, alignItems: 'center' },
+  pillTab: { height: 38, paddingHorizontal: 18, borderRadius: radius.pill, backgroundColor: colors.surface2, justifyContent: 'center' },
+  textTabsScroll: { flexGrow: 0, flexShrink: 0, height: 40 },
+  textTabs: { gap: 22, paddingHorizontal: gutter, alignItems: 'center' },
+  textTab: { alignItems: 'center', gap: 4, paddingTop: 4 },
+  textTabDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: 'transparent' },
   chip: { height: 34, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.surface2, justifyContent: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 10 },
   sectionHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: gutter, paddingTop: 22, paddingBottom: 10 },

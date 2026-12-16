@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { Chips, Coin, Empty, PersonAvatar, PremiumBadge, Star, Txt, UnderlineTabs, VerifiedTick } from '@/components/ui';
+import { Chips, Coin, Empty, PersonAvatar, PremiumBadge, Star, TextTabs, Txt, VerifiedTick } from '@/components/ui';
 import { ListSkeleton } from '@/components/skeleton';
 import { games as gameList } from '@/data/sample';
 import { api } from '@/lib/api';
@@ -57,9 +57,9 @@ export function RankingsBoard({ kinds = RANKING_KINDS, bottom = 0 }: { kinds?: r
 
   return (
     <View style={{ flex: 1 }}>
-      {kinds.length > 1 && <UnderlineTabs options={kinds} value={kind} onChange={setKind} />}
-      <Chips options={periods} value={period} onChange={setPeriod} height={48} />
-      {t === 'games' && <Chips options={gameNames} value={game} onChange={setGame} height={44} style={{ paddingTop: 0 }} />}
+      {kinds.length > 1 && <TextTabs options={kinds} value={kind} onChange={setKind} />}
+      <Chips small options={periods} value={period} onChange={setPeriod} />
+      {t === 'games' && <Chips small options={gameNames} value={game} onChange={setGame} height={36} style={{ paddingBottom: 4 }} />}
       {query.isPending ? (
         <ListSkeleton rows={9} />
       ) : (

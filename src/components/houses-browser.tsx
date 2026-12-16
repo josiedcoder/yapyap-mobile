@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Alert, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
-import { AvatarStack, Button, Chips, Coin, DarkPill, Empty, Field, IconButton, Media, ScreenTitle, SectionHeader, Sheet, Toggle, Txt } from '@/components/ui';
+import { AvatarStack, Button, Chips, Coin, DarkPill, Empty, Field, IconButton, Media, ScreenTitle, SectionHeader, Sheet, TextTabs, Toggle, Txt } from '@/components/ui';
 import { ListSkeleton } from '@/components/skeleton';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
@@ -35,7 +35,7 @@ function openHouse(id: string) {
  * Every house you can see: yours first (hosting, then joined), then the rest.
  * Used as the Houses tab (with its title row) and as the Houses sub-tab on Home.
  */
-export function HousesBrowser({ bottom = 0, title = false }: { bottom?: number; title?: boolean }) {
+export function HousesBrowser({ bottom = 0, title = false, subtle = false }: { bottom?: number; title?: boolean; subtle?: boolean }) {
   const colors = useColors();
   const styles = useStyles();
   const qc = useQueryClient();
@@ -93,7 +93,7 @@ export function HousesBrowser({ bottom = 0, title = false }: { bottom?: number; 
           <IconButton name="plus" label="Create a house" onPress={startCreate} />
         </ScreenTitle>
       )}
-      <Chips options={filters} value={filter} onChange={setFilter} />
+      {subtle ? <TextTabs options={filters} value={filter} onChange={setFilter} /> : <Chips options={filters} value={filter} onChange={setFilter} />}
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 + bottom }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
         {query.isPending ? (

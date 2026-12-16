@@ -8,14 +8,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Logo } from '@/components/logo';
 import { Icon } from '@/components/icon';
 import { HousesBrowser } from '@/components/houses-browser';
-import { Button, Chips, DarkPill, IconButton, LiveBadge, Media, PersonAvatar, PremiumBadge, Star, Txt, VerifiedTick } from '@/components/ui';
+import { Button, DarkPill, IconButton, LiveBadge, Media, PillTabs, PersonAvatar, PremiumBadge, Star, TextTabs, Txt, VerifiedTick } from '@/components/ui';
 import { GridSkeleton } from '@/components/skeleton';
 import { RankingsBoard } from '@/components/rankings';
 import { useTabBarSpace } from '@/components/tab-bar-space';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { clipOf, liveTitle, type Live } from '@/lib/types';
-import { haptics } from '@/lib/haptics';
 import { gutter } from '@/theme';
 import { makeStyles, useColors } from '@/lib/theme';
 
@@ -73,28 +72,11 @@ export default function HomeScreen() {
         </Pressable>
       </View>
 
-      <View style={styles.tabs}>
-        {homeTabs.map((t) => {
-          const on = t === tab;
-          return (
-            <Pressable
-              key={t}
-              onPress={() => {
-                if (!on) haptics.select();
-                setTab(t);
-              }}
-              accessibilityRole="tab" accessibilityState={{ selected: on }} style={[styles.tab, on && styles.tabOn]}>
-              <Txt weight="semibold" color={on ? colors.text : colors.muted}>
-                {t}
-              </Txt>
-            </Pressable>
-          );
-        })}
-      </View>
+      <PillTabs options={homeTabs} value={tab} onChange={setTab} />
 
       {tab === 'Rankings' && <RankingsBoard bottom={space} />}
-      {tab === 'Houses' && <HousesBrowser bottom={space} />}
-      {live && <Chips options={liveSorts} value={sort} onChange={setSort} />}
+      {tab === 'Houses' && <HousesBrowser bottom={space} subtle />}
+      {live && <TextTabs options={liveSorts} value={sort} onChange={setSort} />}
       {live && (
       <ScrollView showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.grid, { paddingBottom: 110 + space }]}
@@ -283,9 +265,6 @@ const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   top: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 8 },
   logo: { flex: 1 },
-  tabs: { flexDirection: 'row', gap: 24, height: 44, paddingHorizontal: gutter, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
-  tab: { justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },
-  tabOn: { borderBottomColor: colors.yellow },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP, padding: GRID_PAD, paddingBottom: 110, maxWidth: 600, width: '100%', alignSelf: 'center' },
   column: { gap: GRID_GAP },
   tile: { borderRadius: 14, overflow: 'hidden', backgroundColor: colors.surface },
