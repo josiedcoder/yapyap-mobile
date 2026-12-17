@@ -72,6 +72,8 @@ export type Live = {
   demo: boolean;
   /** In a PK battle right now. */
   pk?: boolean;
+  /** Group lives: the host asks everyone who comes in on stage. */
+  inviteToStage?: boolean;
   startedAt: string;
   status: 'live' | 'ended';
 };

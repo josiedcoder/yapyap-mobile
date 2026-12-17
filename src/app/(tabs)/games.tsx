@@ -5,13 +5,14 @@ import { Pressable, RefreshControl, ScrollView, useWindowDimensions, View } from
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GameLogo } from '@/components/game-logo';
+import { Icon } from '@/components/icon';
 import { GameRequests, NewMatchSheet } from '@/components/game-requests';
 import { LiveGrid, useTileWidth } from '@/components/live-grid';
 import { RankingsBoard } from '@/components/rankings';
 import { GridSkeleton } from '@/components/skeleton';
 import { useTabBarSpace } from '@/components/tab-bar-space';
-import { AvatarStack, Button, CoinBalance, Empty, LiveBadge, PillTabs, ScreenTitle, SectionHeader, Tag, TextTabs, Txt } from '@/components/ui';
-import { categoryInfo, gameCategories, games, leaderboard, type Game, type GameCategory } from '@/data/sample';
+import { AvatarStack, Button, CoinBalance, Empty, LiveBadge, PillTabs, ScreenTitle, SectionHeader, Tag, Txt } from '@/components/ui';
+import { categoryInfo, games, leaderboard, type Game, type GameCategory } from '@/data/sample';
 import { api } from '@/lib/api';
 import { useGameRequests } from '@/lib/match';
 import { useSession } from '@/lib/session';
@@ -35,12 +36,8 @@ export default function GamesScreen() {
   const requests = useGameRequests(signedIn);
   const waiting = (requests.data?.incoming.length ?? 0) + (requests.data?.mine.filter((m) => m.myTurn).length ?? 0);
   const space = useTabBarSpace();
-  // All shows every kind in its own section; a tab shows just that kind. Cozy games are a strip.
-  const sections = (filter === 'All' ? (['Board', 'Cards', 'Sports', 'Party'] as const) : filter === 'Cozy' ? [] : [filter]).map((c) => ({
-    category: c,
-    list: games.filter((g) => g.category === c),
-  }));
-  const cozy = games.filter((g) => g.category === 'Cozy');
+  // The category tiles sit at the top; one tapped shows all its games. All shows everything.
+  const shown = filter === 'All' ? games : games.filter((g) => g.category === filter);
   const { width } = useWindowDimensions();
   const cardWidth = (width - gutter * 2 - 10) / 2;
 
@@ -55,9 +52,9 @@ export default function GamesScreen() {
       {view === 'Requests' && <GameRequests bottom={space} />}
       {view === 'Games' && (
       <>
-      <TextTabs options={gameCategories} value={filter} onChange={setFilter} />
-
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 + space }}>
+        {filter === 'All' && (
+        <>
         <View style={styles.hero}>
           <View style={styles.heroIcon} pointerEvents="none">
             <GameLogo id="trivia" size={84} />
@@ -101,40 +98,42 @@ export default function GamesScreen() {
           </View>
         </Pressable>
 
-        {sections.map(({ category, list }) => (
-          <View key={category}>
-            <SectionHeader title={categoryInfo[category].title} action={String(list.length)} />
+        </>
+        )}
+
+        {filter === 'All' &&
+          sectionOrder.map((c) => (
+            <View key={c}>
+              <SectionHeader title={categoryInfo[c].title} action="See all" onAction={() => setFilter(c)} />
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.rowScroll} contentContainerStyle={styles.rowList}>
+                {games
+                  .filter((g) => g.category === c)
+                  .map((g) => (
+                    <GameCard key={g.id} game={g} width={180} />
+                  ))}
+              </ScrollView>
+            </View>
+          ))}
+
+        {filter !== 'All' && (
+          <>
+            <Pressable accessibilityRole="button" onPress={() => setFilter('All')} hitSlop={8} style={styles.back}>
+              <Icon name="back" size={16} color={colors.muted} />
+              <Txt size={13} weight="semibold" color={colors.muted}>
+                All games
+              </Txt>
+            </Pressable>
+            <SectionHeader title={categoryInfo[filter].title} action={String(shown.length)} />
             <Txt size={13} color={colors.muted} style={styles.cozyNote}>
-              {categoryInfo[category].note}
+              {categoryInfo[filter].note}
             </Txt>
             <View style={styles.grid}>
-              {list.map((g) => (
+              {shown.map((g) => (
                 <GameCard key={g.id} game={g} width={cardWidth} />
               ))}
             </View>
-          </View>
-        ))}
-
-        {(filter === 'All' || filter === 'Cozy') && (
-          <>
-            <SectionHeader title={categoryInfo.Cozy.title} />
-            <Txt size={13} color={colors.muted} style={styles.cozyNote}>
-              {categoryInfo.Cozy.note}
-            </Txt>
-            <ScrollView showsVerticalScrollIndicator={false} horizontal showsHorizontalScrollIndicator={false} style={styles.cozyScroll} contentContainerStyle={styles.cozyRow}>
-              {cozy.map((g) => (
-                <Pressable key={g.id} accessibilityRole="button" accessibilityLabel={`${g.name}, coming soon`} onPress={() => openGame(g.id)} style={styles.cozy}>
-                  <GameLogo id={g.id} size={56} />
-                  <Txt size={14} weight="bold" numberOfLines={1}>
-                    {g.name}
-                  </Txt>
-                  <Tag>Coming soon</Tag>
-                </Pressable>
-              ))}
-            </ScrollView>
           </>
         )}
-
       </ScrollView>
       </>
       )}
@@ -170,6 +169,9 @@ function GameLives({ bottom = 0 }: { bottom?: number }) {
     </ScrollView>
   );
 }
+
+/** The sections on the Games page, in order. */
+const sectionOrder = ['Board', 'Party', 'Cards', 'Sports', 'Cozy'] as const;
 
 const shortMode = { Cozy: 'Cozy', 'With friends': 'Friends', 'Vs computer': 'Vs CPU', 'In lives': 'In lives' } as const;
 
@@ -211,6 +213,9 @@ const useStyles = makeStyles((colors) => ({
   cozyScroll: { flexGrow: 0, flexShrink: 0 },
   cozyRow: { gap: 10, paddingHorizontal: gutter },
   cozy: { width: 132, padding: 12, gap: 8, borderRadius: radius.md, backgroundColor: colors.surface },
+  rowScroll: { flexGrow: 0, flexShrink: 0 },
+  rowList: { gap: 10, paddingHorizontal: gutter },
+  back: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: gutter, marginTop: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: gutter },
   game: { minHeight: 150, padding: 14, gap: 10, borderRadius: radius.md, backgroundColor: colors.surface },
   gameTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

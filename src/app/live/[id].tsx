@@ -78,6 +78,9 @@ function LiveRoomScreenBody() {
   const [viewers, setViewers] = useState<number | null>(null);
   const [stage, setStage] = useState<Person[]>([]);
   const [myStage, setMyStage] = useState<LiveDetail['myStage']>(null);
+  /** The host asks everyone up (a setting), and whether we're showing that ask: 'open' for that, 'invite' for a personal invitation. */
+  const [inviteAll, setInviteAll] = useState(false);
+  const [stageAsk, setStageAsk] = useState<'open' | 'invite' | null>(null);
   const [ended, setEnded] = useState(false);
   const [grant, setGrant] = useState<MediaGrant | null>(null);
   const [banners, setBanners] = useState<(GiftEvent & { key: string })[]>([]);
@@ -126,6 +129,7 @@ function LiveRoomScreenBody() {
     setStars(d.live.starCount);
     setStage(d.stage.on);
     setMyStage(d.myStage);
+    setInviteAll(!!d.live.inviteToStage);
     setFollowing(d.live.following);
     setEnded(d.live.status === 'ended');
   }
@@ -180,11 +184,20 @@ function LiveRoomScreenBody() {
   useSocketEvent<{ liveId: string; host: string }>('stage:invited', (e) => {
     if (e.liveId !== id) return;
     setMyStage('invited');
-    Alert.alert('Join the stage?', `${e.host} invited you on stage. Your camera and mic will go live.`, [
-      { text: 'Not now', style: 'cancel', onPress: () => void api(`/lives/${id}/stage/me`, { method: 'DELETE' }).catch(() => {}) },
-      { text: 'Join', onPress: () => void askStage() },
-    ]);
+    setStageAsk('invite');
   });
+  useSocketEvent<{ liveId: string; inviteToStage: boolean }>('live:settings', (e) => e.liveId === id && setInviteAll(e.inviteToStage));
+
+  // When the host asks everyone up, people who come in (and are signed in) get asked once, after a moment.
+  const askable = !!d && !d.isHost && !!me && inviteAll && d.live.kind === 'group' && myStage === null && !ended && !pkOn && !stageAsked.has(id);
+  useEffect(() => {
+    if (!askable) return;
+    const t = setTimeout(() => {
+      stageAsked.add(id);
+      setStageAsk('open');
+    }, 2500);
+    return () => clearTimeout(t);
+  }, [askable, id]);
   useSocketEvent<{ liveId: string }>('stage:removed', (e) => e.liveId === id && setMyStage(null));
 
   const send = async () => {
@@ -446,6 +459,20 @@ function LiveRoomScreenBody() {
         />
         <RankSheet open={rankOpen} onClose={() => setRankOpen(false)} gifters={top} stars={stars} />
         <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} live={live} requireAuth={requireAuth} />
+        <StageAskSheet
+          open={!!stageAsk && myStage !== 'on'}
+          host={live.host}
+          personal={stageAsk === 'invite'}
+          onJoin={() => {
+            setStageAsk(null);
+            void askStage();
+          }}
+          onClose={() => {
+            if (stageAsk === 'invite') void api(`/lives/${id}/stage/me`, { method: 'DELETE' }).catch(() => {});
+            if (myStage === 'invited') setMyStage(null);
+            setStageAsk(null);
+          }}
+        />
       </SafeAreaView>
       </View>
     </LiveMedia>
@@ -592,6 +619,33 @@ function GiftSheet({
           They earn Gold for every coin you send.
         </Txt>
         <Button label="Top up coins" variant="ghost" block onPress={() => (onClose(), leaveLiveTo('/wallet'))} />
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+/** Lives where this person has already been asked on stage, so leaving and coming back doesn't ask again. */
+const stageAsked = new Set<string>();
+
+/** The host wants you on stage: join (camera and mic go live) or not now. */
+function StageAskSheet({ open, host, personal, onJoin, onClose }: { open: boolean; host: Person; personal: boolean; onJoin: () => void; onClose: () => void }) {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose} />
+      <SafeAreaView edges={['bottom']} style={[styles.sheet, { alignItems: 'center', gap: 10 }]}>
+        <PersonAvatar person={host} size={64} ring="transparent" />
+        <Txt size={20} weight="display" style={{ textAlign: 'center' }}>
+          {personal ? `${host.name} invited you on stage` : `${host.name} wants you on stage`}
+        </Txt>
+        <Txt color={colors.muted} style={{ textAlign: 'center', maxWidth: 300 }}>
+          Your camera and mic go live when you join. You can leave the stage any time.
+        </Txt>
+        <View style={{ alignSelf: 'stretch', gap: 8, marginTop: 6 }}>
+          <Button label="Join the stage" icon="mic" size="lg" block haptic="success" onPress={onJoin} />
+          <Button label="Not now" variant="ghost" size="lg" block onPress={onClose} />
+        </View>
       </SafeAreaView>
     </Modal>
   );

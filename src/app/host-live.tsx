@@ -79,6 +79,9 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
   const [chat, setChat] = useState<LiveMessage[]>([{ id: 's', kind: 'system', text: 'You are live. Say hi to people as they join.', user: null }]);
   const [requests, setRequests] = useState<Person[]>([]);
   const [guests, setGuests] = useState<Person[]>([]);
+  /** Group lives have a stage; inviteAll asks everyone who comes in on it. */
+  const [group, setGroup] = useState(false);
+  const [inviteAll, setInviteAll] = useState(false);
   const [banners, setBanners] = useState<(GiftEvent & { key: string })[]>([]);
   const [shows, setShows] = useState<GiftShow[]>([]);
   const [draft, setDraft] = useState('');
@@ -112,6 +115,8 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
       setStars(d.live.starCount);
       setRequests(d.stage.requests);
       setGuests(d.stage.on);
+      setGroup(d.live.kind === 'group');
+      setInviteAll(!!d.live.inviteToStage);
       setDetailGame(d.game ?? null);
     });
   }, [id]);
@@ -200,6 +205,21 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
     setRequests((r) => r.filter((x) => x.id !== p.id));
     setGuests((g) => g.filter((x) => x.id !== p.id));
     await api(`/lives/${id}/stage/${p.id}`, { method: 'DELETE' }).catch(() => {});
+  };
+
+  const toggleInviteAll = async () => {
+    const next = !inviteAll;
+    setInviteAll(next);
+    add({
+      id: `invite-${Date.now()}`,
+      kind: 'system',
+      text: next ? 'Everyone who comes in is asked on stage.' : 'Stopped asking everyone up. People can still ask to join.',
+      user: null,
+    });
+    await api(`/lives/${id}`, { method: 'PATCH', body: { inviteToStage: next } }).catch((e) => {
+      setInviteAll(!next);
+      Alert.alert('Stage', errorMessage(e));
+    });
   };
 
   const end = async () => {
@@ -370,6 +390,7 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
               <Tool icon="video" label={controls.camOn ? 'Camera' : 'Camera off'} onPress={controls.toggleCamera} on={!controls.camOn} />
               {!battle && !searching && <Tool icon="swords" label="PK" onPress={() => setPkOpen(true)} />}
               {!battle && !searching && <Tool icon="games" label="Game" onPress={() => setGameOpen(true)} />}
+              {group && <Tool icon="users" label={inviteAll ? 'Asking all' : 'Ask all up'} onPress={() => void toggleInviteAll()} on={inviteAll} />}
             </View>
           </View>
 

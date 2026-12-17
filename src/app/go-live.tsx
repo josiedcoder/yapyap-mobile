@@ -47,6 +47,7 @@ function GoLiveScreenBody() {
   const [type, setType] = useState<'solo' | 'group' | 'game'>(fromGame ? 'game' : 'group');
   const [title, setTitle] = useState(fromGame ? `Playing ${MATCH_NAMES[fromGame]} · ask to play me` : '');
   const [showCity, setShowCity] = useState(true);
+  const [inviteAll, setInviteAll] = useState(false);
   const [category, setCategory] = useState<Category>('Music');
   const [front, setFront] = useState(true);
   const [starting, setStarting] = useState(false);
@@ -58,7 +59,7 @@ function GoLiveScreenBody() {
     try {
       const res = await api<{ live: { id: string } }>('/lives', {
         method: 'POST',
-        body: { title: title.trim() || null, category: type === 'game' ? 'Games' : category, kind: house || type !== 'solo' ? 'group' : 'solo', house: house ?? null },
+        body: { title: title.trim() || null, category: type === 'game' ? 'Games' : category, kind: house || type !== 'solo' ? 'group' : 'solo', house: house ?? null, inviteToStage: inviteAll },
       });
       if (fromGame) {
         // The game restarts in the live; if that fails, the Game button in the live still works.
@@ -148,7 +149,17 @@ function GoLiveScreenBody() {
               </View>
             </View>
 
-            {type !== 'solo' && <OptionRow title="Who can join the stage" note="Guests ask, you accept" value="Anyone can ask" />}
+            {(type !== 'solo' || !!house) && (
+              <View style={styles.optRow}>
+                <View style={{ flex: 1 }}>
+                  <Txt weight="bold">Invite viewers on stage</Txt>
+                  <Txt size={12} color={colors.muted}>
+                    {inviteAll ? 'Everyone who comes in is asked to join. Change it any time while live.' : 'People ask to join and you accept. Change it any time while live.'}
+                  </Txt>
+                </View>
+                <Toggle value={inviteAll} onChange={setInviteAll} label="Invite viewers on stage" />
+              </View>
+            )}
             <OptionRow title="Who can watch" value="Everyone" />
             <View style={styles.optRow}>
               <View style={{ flex: 1 }}>
