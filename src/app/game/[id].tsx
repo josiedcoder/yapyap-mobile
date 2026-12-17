@@ -31,6 +31,7 @@ const practice: Partial<Record<string, Href>> = {
   basketball: '/play/basketball',
   bowling: '/play/bowling',
   golf: '/play/golf',
+  pool: '/play/pool',
 };
 
 const cpuNote: Record<string, string> = {
@@ -46,6 +47,7 @@ const cpuNote: Record<string, string> = {
   basketball: 'Easy, Medium or Hard · five racks each',
   bowling: 'Easy, Medium or Hard · ten frames each',
   golf: 'Easy, Medium or Hard · nine holes',
+  pool: 'Easy, Medium or Hard · 8-ball',
 };
 
 function modesFor(id: string): Mode[] {

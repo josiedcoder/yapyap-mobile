@@ -1,11 +1,13 @@
 import { Basketball } from '@/app/play/basketball';
 import { Bowling } from '@/app/play/bowling';
 import { Golf } from '@/app/play/golf';
+import { Pool } from '@/app/play/pool';
 import { Ludo } from '@/app/play/ludo';
 import { WhotTable } from '@/app/play/whot';
 import { ptsLabel, total, type BasketballState } from '@/lib/games/basketball';
 import { scoreNow, type BowlingState } from '@/lib/games/bowling';
 import { totalStrokes, type GolfState } from '@/lib/games/golf';
+import { groupOf, left, type PoolState } from '@/lib/games/pool';
 import { HOME, type LudoState } from '@/lib/games/ludo';
 import type { WhotState } from '@/lib/games/whot';
 import type { MatchGame, OnlineTable } from '@/lib/match';
@@ -26,6 +28,8 @@ export function MatchTable({ game, online }: { game: MatchGame; online: OnlineTa
       return <Bowling online={online as OnlineTable<BowlingState>} />;
     case 'golf':
       return <Golf online={online as OnlineTable<GolfState>} />;
+    case 'pool':
+      return <Pool online={online as OnlineTable<PoolState>} />;
   }
 }
 
@@ -47,8 +51,13 @@ export function seatLine(game: MatchGame, state: unknown, seat: number): string 
       const n = totalStrokes((state as GolfState).strokes[seat] ?? []);
       return `${n} ${n === 1 ? 'stroke' : 'strokes'}`;
     }
+    case 'pool': {
+      const s = state as PoolState;
+      const g = groupOf(s, seat);
+      return g ? `${left(s, g)} ${g} left` : 'Open table';
+    }
   }
 }
 
 /** Board games fill the space they're given; the others leave room for the live's chat. */
-export const fillsLive = (game: MatchGame) => game === 'ludo' || game === 'basketball' || game === 'bowling' || game === 'golf';
+export const fillsLive = (game: MatchGame) => game === 'ludo' || game === 'basketball' || game === 'bowling' || game === 'golf' || game === 'pool';
