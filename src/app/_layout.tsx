@@ -15,9 +15,10 @@ import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, router, ThemeProvider, usePathname, type Theme } from 'expo-router';
 import { Stack } from 'expo-router/stack';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { LaunchIntro } from '@/components/launch-intro';
 import { MiniLive } from '@/components/mini-live';
 import { PushManager } from '@/components/push-manager';
 import { useAppUpdate, useRecheckOnForeground } from '@/lib/app-version';
@@ -91,12 +92,22 @@ function Root() {
   });
 
   const { ready } = useSession();
-  useEffect(() => {
-    if ((loaded || error) && ready) SplashScreen.hideAsync();
-  }, [loaded, error, ready]);
+  // The animated logo covers launch: it hides the native launch screen itself, and stays
+  // until the session is ready underneath.
+  const [intro, setIntro] = useState(true);
+  const endIntro = useCallback(() => setIntro(false), []);
 
-  if ((!loaded && !error) || !ready) return null;
+  if (!loaded && !error) return null;
 
+  return (
+    <>
+      {ready && <App scheme={scheme} colors={colors} />}
+      {intro && <LaunchIntro ready={ready} onDone={endIntro} />}
+    </>
+  );
+}
+
+function App({ scheme, colors }: { scheme: Scheme; colors: Palette }) {
   return (
     // Expo Router reports zero insets on web; this provider measures the real ones
     // (notch, home bar) there too. On phones it reports the same insets as before.
