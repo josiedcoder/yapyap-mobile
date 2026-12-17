@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 
 /**
- * Gift sounds. Each sound has a few players so quick repeats can overlap, and a
+ * Gift and game sounds. Each sound has a few players so quick repeats can overlap, and a
  * short minimum gap so a burst of gifts doesn't turn into noise. Respects the
  * phone's silent switch (expo-audio's default).
  */
@@ -15,6 +15,15 @@ const files = {
   'gift-lion': require('../../assets/sounds/gift-lion.m4a'),
   'gift-jet': require('../../assets/sounds/gift-jet.m4a'),
   'gift-palace': require('../../assets/sounds/gift-palace.m4a'),
+  // Penalty Shootout (scripts/make_penalty_sfx.py).
+  'pen-crowd': require('../../assets/sounds/pen-crowd.m4a'),
+  'pen-cheer': require('../../assets/sounds/pen-cheer.m4a'),
+  'pen-groan': require('../../assets/sounds/pen-groan.m4a'),
+  'pen-whistle': require('../../assets/sounds/pen-whistle.m4a'),
+  'pen-kick': require('../../assets/sounds/pen-kick.m4a'),
+  'pen-net': require('../../assets/sounds/pen-net.m4a'),
+  'pen-save': require('../../assets/sounds/pen-save.m4a'),
+  'pen-post': require('../../assets/sounds/pen-post.m4a'),
 } as const;
 
 export type SoundName = keyof typeof files;
@@ -52,7 +61,7 @@ export function playSound(name: SoundName, volume = 1) {
     if (at - pool.lastAt < MIN_GAP_MS) return;
     pool.lastAt = at;
     const player = pool.players[pool.next];
-    pool.next = (pool.next + 1) % POOL;
+    pool.next = (pool.next + 1) % pool.players.length;
     player.volume = volume;
     player.seekTo(0).catch(() => {});
     player.play();
@@ -65,5 +74,26 @@ export function playSound(name: SoundName, volume = 1) {
 export function preloadSounds(names: SoundName[]) {
   for (const n of names) {
     if (!pools[n]) pools[n] = { players: Array.from({ length: n.startsWith('gift-') ? 1 : POOL }, () => make(n)), next: 0, lastAt: 0 };
+  }
+}
+
+/** A sound that repeats until stopped, like a crowd in the background. Returns the stop. */
+export function playLoop(name: SoundName, volume = 0.5): () => void {
+  if (!enabled) return () => {};
+  try {
+    const player = make(name);
+    player.loop = true;
+    player.volume = volume;
+    player.play();
+    return () => {
+      try {
+        player.pause();
+        player.remove();
+      } catch {
+        // already gone
+      }
+    };
+  } catch {
+    return () => {};
   }
 }
