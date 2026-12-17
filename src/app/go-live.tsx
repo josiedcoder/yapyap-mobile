@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -10,6 +11,7 @@ import { CameraPreview } from '@/components/live-media';
 import { api, errorMessage } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { haptics } from '@/lib/haptics';
+import { createMatch, MATCH_NAMES } from '@/lib/match';
 import { miniLive } from '@/lib/mini-live';
 import { gutter, radius } from '@/theme';
 import { AlwaysDark, makeStyles, useColors } from '@/lib/theme';
@@ -38,15 +40,18 @@ function GoLiveScreenBody() {
   const colors = useColors();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
-  const [type, setType] = useState<'solo' | 'group' | 'game'>('group');
-  const [title, setTitle] = useState('');
+  // From a house you host: the live is the house's group live.
+  const { house, game, computers } = useLocalSearchParams<{ house?: string; game?: 'ludo' | 'whot'; computers?: string }>();
+  // From a game against the computer: the live is a game live, and the game starts in it.
+  const fromGame = game === 'ludo' || game === 'whot' ? game : undefined;
+  const [type, setType] = useState<'solo' | 'group' | 'game'>(fromGame ? 'game' : 'group');
+  const [title, setTitle] = useState(fromGame ? `Playing ${MATCH_NAMES[fromGame]} · ask to play me` : '');
   const [showCity, setShowCity] = useState(true);
   const [category, setCategory] = useState<Category>('Music');
   const [front, setFront] = useState(true);
   const [starting, setStarting] = useState(false);
   const { me } = useSession();
-  // From a house you host: the live is the house's group live.
-  const { house } = useLocalSearchParams<{ house?: string }>();
+  const qc = useQueryClient();
 
   const start = async () => {
     setStarting(true);
@@ -55,6 +60,11 @@ function GoLiveScreenBody() {
         method: 'POST',
         body: { title: title.trim() || null, category: type === 'game' ? 'Games' : category, kind: house || type !== 'solo' ? 'group' : 'solo', house: house ?? null },
       });
+      if (fromGame) {
+        // The game restarts in the live; if that fails, the Game button in the live still works.
+        await createMatch(fromGame, [], res.live.id, Math.min(3, Math.max(1, Number(computers) || 1))).catch(() => {});
+      }
+      void qc.invalidateQueries({ queryKey: ['my-live'] });
       router.replace({ pathname: '/host-live', params: { id: res.live.id } });
     } catch (e) {
       Alert.alert("Couldn't go live", errorMessage(e));
@@ -104,6 +114,11 @@ function GoLiveScreenBody() {
                 style={styles.input}
                 maxLength={60}
               />
+              {fromGame && (
+                <Txt size={12} color={colors.muted}>
+                  Your {MATCH_NAMES[fromGame]} game against the computer starts again in your live. People watching can ask to play you.
+                </Txt>
+              )}
             </View>
 
             <View style={{ gap: 6 }}>

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { GoLiveButton } from '@/components/game-ui';
 import { Icon } from '@/components/icon';
 import { Avatar, Button, Chips, Coin, PersonAvatar, Sheet, Txt } from '@/components/ui';
 import { CardBack, ShapeMark, WhotCard } from '@/components/whot-card';
@@ -284,7 +285,7 @@ export function WhotTable({ online }: { online?: OnlineTable<WhotState> }) {
               {online ? 'Online match' : 'You vs the computer'}
             </Txt>
           </View>
-          <View style={{ width: 40 }} />
+          {online ? <View style={{ width: 40 }} /> : <GoLiveButton game="whot" computers={game.hands.length - 1} />}
         </View>
 
         <View style={styles.seats}>
@@ -392,6 +393,8 @@ function Setup({ opponents, setOpponents, onStart }: { opponents: (typeof oppone
           <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} hitSlop={8} style={styles.round}>
             <Icon name="x" color={palette.white} />
           </Pressable>
+          <View style={{ flex: 1 }} />
+          <GoLiveButton game="whot" computers={opponentOptions.indexOf(opponents) + 1} />
         </View>
         <View style={styles.setup}>
           <View style={styles.fan}>

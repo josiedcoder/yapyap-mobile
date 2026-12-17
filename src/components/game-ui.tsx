@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -5,6 +6,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { Avatar, Button, Coin, PersonAvatar, Sheet, Txt } from '@/components/ui';
 import type { Person } from '@/data/sample';
+import { api } from '@/lib/api';
+import { haptics } from '@/lib/haptics';
+import { useSession } from '@/lib/session';
 import { palettes } from '@/theme';
 
 /** Game screens always sit inside AlwaysDark, so they use the dark palette directly. */
@@ -29,6 +33,38 @@ export function GameTop({ title, subtitle, right, onClose }: { title: string; su
       </View>
       <View style={styles.side}>{right}</View>
     </View>
+  );
+}
+
+/**
+ * Playing the computer and not live: take the game live, where people watch and can ask to
+ * play you. Hidden while you're already live.
+ */
+export function GoLiveButton({ game, computers }: { game: 'ludo' | 'whot'; computers: number }) {
+  const { me, requireAuth } = useSession();
+  const myLive = useQuery({
+    queryKey: ['my-live', me?.id],
+    enabled: !!me,
+    queryFn: () => api<{ liveId: string | null }>(`/users/${me!.id}`).then((p) => p.liveId),
+    staleTime: 30_000,
+  });
+  if (me && (myLive.isPending || myLive.data)) return null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Go live with this game"
+      onPress={() => {
+        if (!requireAuth('go live')) return;
+        haptics.press();
+        router.push({ pathname: '/go-live', params: { game, computers: String(computers) } });
+      }}
+      hitSlop={6}
+      style={styles.goLive}>
+      <View style={styles.goLiveDot} />
+      <Txt size={13} weight="bold" color="#fff">
+        Go live
+      </Txt>
+    </Pressable>
   );
 }
 
@@ -147,6 +183,8 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingTop: 4, height: 52 },
   round: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.25)' },
   side: { minWidth: 40, alignItems: 'flex-end' },
+  goLive: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 12, borderRadius: 17, backgroundColor: '#E5243F' },
+  goLiveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#fff' },
   cpu: { paddingHorizontal: 4, paddingVertical: 1, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.15)' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6, paddingRight: 10, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.25)', borderWidth: 1, borderColor: 'transparent' },

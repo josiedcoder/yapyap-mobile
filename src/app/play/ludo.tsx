@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Polygon } from 'react-native-svg';
 
-import { Die, GameTop, PlayerChip, ResultSheet } from '@/components/game-ui';
+import { Die, GameTop, GoLiveButton, PlayerChip, ResultSheet } from '@/components/game-ui';
 import { Button, Chips, Txt } from '@/components/ui';
 import { bots } from '@/data/bots';
 import { me } from '@/data/sample';
@@ -132,7 +132,7 @@ export function Ludo({ online }: { online?: OnlineTable<LudoState> }) {
     return (
       <View style={styles.screen}>
         <SafeAreaView style={{ flex: 1 }}>
-          <GameTop title="Ludo" subtitle="You vs the computer" />
+          <GameTop title="Ludo" subtitle="You vs the computer" right={<GoLiveButton game="ludo" computers={opponentOptions.indexOf(opponents) + 1} />} />
           <View style={styles.setup}>
             <MiniBoard />
             <Txt size={30} weight="display" color={palette.white}>
@@ -252,7 +252,7 @@ export function Ludo({ online }: { online?: OnlineTable<LudoState> }) {
   return (
     <View style={styles.screen}>
       <SafeAreaView style={{ flex: 1 }}>
-        <GameTop title="Ludo" subtitle={subtitle} onClose={online?.onLeave} />
+        <GameTop title="Ludo" subtitle={subtitle} onClose={online?.onLeave} right={online ? undefined : <GoLiveButton game="ludo" computers={game.colors.length - 1} />} />
         <View style={styles.chips}>
           {game.colors.map((c, seat) => (
             <PlayerChip key={c} person={players[seat]!} you={seat === 0} cpu={isBot(seat)} active={game.turn === seat && game.winner === undefined}>
