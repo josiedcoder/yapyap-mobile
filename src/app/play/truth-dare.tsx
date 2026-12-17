@@ -5,11 +5,13 @@ import { Animated, Easing, Platform, Pressable, StyleSheet, useWindowDimensions,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 
+import { OutcomeMoment } from '@/components/game-ui';
 import { Icon } from '@/components/icon';
 import { Button, Coin, DarkPill, LiveBadge, PersonAvatar, Sheet, Txt } from '@/components/ui';
 import { me, people, type Person } from '@/data/sample';
 import { dares, roomChatter, truths } from '@/data/truth-dare';
 import { haptics } from '@/lib/haptics';
+import { playSound } from '@/lib/sound';
 import { AlwaysDark } from '@/lib/theme';
 import { palettes } from '@/theme';
 import { resultFor, useReportResult } from '@/lib/game-results';
@@ -61,6 +63,7 @@ function TruthOrDare() {
 
   const spin = () => {
     haptics.press();
+    playSound('g-spin', 0.75);
     const choices = stage.map((_, i) => i).filter((i) => i !== lastTarget.current);
     const target = randomOf(choices);
     lastTarget.current = target;
@@ -77,6 +80,7 @@ function TruthOrDare() {
 
   const choose = (target: number, pick: Pick) => {
     haptics.select();
+    playSound('g-card', 0.6);
     setPhase({ kind: 'prompt', target, pick, text: randomOf(pick === 'truth' ? truths : dares), shuffled: false });
     say(randomOf(roomChatter[pick]));
   };
@@ -87,6 +91,8 @@ function TruthOrDare() {
     const points = passed ? POINTS[pick] : target === 0 ? -1 : 0;
     setScores((s) => s.map((v, i) => (i === target ? v + points : v)));
     setPhase({ kind: 'result', target, pick, passed, points });
+    if (passed) playSound('g-right', target === 0 ? 0.75 : 0.45);
+    else playSound('g-wrong', target === 0 ? 0.6 : 0.4);
     if (target === 0) {
       if (passed) haptics.success();
       else haptics.warning();
@@ -119,6 +125,7 @@ function TruthOrDare() {
       const lean = phase.target === 0 ? 0.82 : phase.pick === 'dare' ? 0.72 : 0.64;
       const add = 3 + Math.floor(Math.random() * 9);
       const yes = Math.round(add * (lean + (Math.random() - 0.5) * 0.3));
+      if (phase.ticks % 2 === 0) playSound('g-tick', 0.3);
       setPhase({ ...phase, yes: phase.yes + yes, no: phase.no + (add - yes), ticks: phase.ticks + 1 });
     }, 300);
     return () => clearTimeout(t);
@@ -208,6 +215,7 @@ function TruthOrDare() {
 
       <Sheet open={finished} onClose={() => router.back()}>
         <View style={{ alignItems: 'center', gap: 6, paddingVertical: 10 }}>
+          <OutcomeMoment open={finished} outcome={leader === 0 ? 'win' : 'lose'} cup={false} />
           <PersonAvatar person={stage[leader]} size={64} ring="transparent" />
           <Txt size={24} weight="display">
             {leader === 0 ? 'You won the night!' : `${stage[leader].name} won the night`}

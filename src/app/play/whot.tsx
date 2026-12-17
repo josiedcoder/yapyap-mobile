@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { GoLiveButton } from '@/components/game-ui';
+import { GoLiveButton, OutcomeMoment, useTurnChime } from '@/components/game-ui';
 import { Icon } from '@/components/icon';
 import { Avatar, Button, Chips, Coin, PersonAvatar, Sheet, Txt } from '@/components/ui';
 import { CardBack, ShapeMark, WhotCard } from '@/components/whot-card';
 import { me } from '@/data/sample';
 import { haptics } from '@/lib/haptics';
+import { playSound } from '@/lib/sound';
 import { AlwaysDark } from '@/lib/theme';
 import { botMove, canPlay, deal, goMarket, play, shapeName, shapes, top, type Card, type Event, type Shape, type WhotState } from '@/lib/games/whot';
 import { palettes } from '@/theme';
@@ -75,6 +76,7 @@ export function WhotTable({ online }: { online?: OnlineTable<WhotState> }) {
   const start = () => {
     haptics.press();
     seen.current = 0;
+    playSound('g-shuffle', 0.7);
     setGame(deal(1 + opponentOptions.indexOf(opponents) + 1));
   };
 
@@ -97,6 +99,11 @@ export function WhotTable({ online }: { online?: OnlineTable<WhotState> }) {
     const fresh = game.events.slice(seen.current);
     seen.current = game.events.length;
     if (watching) return;
+    if (fresh.some((e) => e.kind === 'reshuffle')) playSound('g-shuffle', 0.6);
+    if (fresh.some((e) => e.kind === 'market' && e.seat === 0 && (e.reason === 'pick2' || e.reason === 'pick3'))) playSound('g-wrong', 0.6);
+    else if (fresh.some((e) => e.kind === 'play' && (e.card.n === 2 || e.card.n === 5 || e.card.n === 8 || e.card.shape === 'whot'))) playSound('g-take', 0.6);
+    else if (fresh.some((e) => e.kind === 'play')) playSound('g-card', 0.7);
+    else if (fresh.some((e) => e.kind === 'market')) playSound('g-draw', 0.6);
     if (game.winner !== undefined && fresh.length) {
       if (game.winner === 0) haptics.success();
       else haptics.warning();
@@ -105,6 +112,8 @@ export function WhotTable({ online }: { online?: OnlineTable<WhotState> }) {
     if (fresh.some((e) => e.kind === 'market' && e.seat === 0 && (e.reason === 'pick2' || e.reason === 'pick3'))) haptics.warning();
     else if (fresh.some((e) => e.kind === 'skip' && e.seat === 0)) haptics.warning();
   }, [game, watching]);
+
+  useTurnChime(!!game && !watching && game.turn === 0 && game.winner === undefined, !!online);
 
   if (!game) return online ? <View style={styles.screen} /> : <Setup opponents={opponents} setOpponents={setOpponents} onStart={start} />;
 
@@ -331,6 +340,7 @@ export function WhotTable({ online }: { online?: OnlineTable<WhotState> }) {
 
       <Sheet open={game.winner !== undefined} onClose={() => router.back()}>
         <View style={{ alignItems: 'center', gap: 8, paddingVertical: 12 }}>
+          <OutcomeMoment open={game.winner !== undefined} outcome={watching || game.winner === undefined ? undefined : game.winner === 0 ? 'win' : 'lose'} />
           {game.winner === 0 ? (
             <>
               <Txt size={26} weight="display">

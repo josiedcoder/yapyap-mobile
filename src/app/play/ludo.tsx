@@ -3,13 +3,14 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Polygon } from 'react-native-svg';
 
-import { Die, GameTop, GoLiveButton, PlayerChip, ResultSheet } from '@/components/game-ui';
+import { Die, GameTop, GoLiveButton, PlayerChip, ResultSheet, useTurnChime } from '@/components/game-ui';
 import { Button, Chips, Txt } from '@/components/ui';
 import { bots } from '@/data/bots';
 import { me } from '@/data/sample';
 import { applyLudo, baseCorner, createLudo, HOME, homeCells, ludoBot, movableTokens, safeSquares, startIndex, tokenCell, trackCells, type Color, type LudoAction, type LudoEvent, type LudoState } from '@/lib/games/ludo';
 import { newSeed } from '@/lib/games/rng';
 import { haptics } from '@/lib/haptics';
+import { playSound } from '@/lib/sound';
 import { AlwaysDark } from '@/lib/theme';
 import { palettes } from '@/theme';
 import { resultFor, useReportResult } from '@/lib/game-results';
@@ -59,6 +60,7 @@ export function Ludo({ online }: { online?: OnlineTable<LudoState> }) {
 
   /** Dice tumble for a moment before the real roll lands. */
   const act = (seat: number, action: LudoAction) => {
+    if (action.type === 'roll' && !watching) playSound('g-dice', 0.7);
     if (online) {
       if (sending) return;
       setSending(true);
@@ -120,12 +122,19 @@ export function Ludo({ online }: { online?: OnlineTable<LudoState> }) {
     const fresh = game.events.slice(seen.current);
     seen.current = game.events.length;
     if (watching) return;
+    if (online && fresh.some((e) => e.kind === 'roll' && e.seat !== 0)) playSound('g-dice', 0.6);
+    if (fresh.some((e) => e.kind === 'capture')) playSound('g-capture', 0.8);
+    else if (fresh.some((e) => e.kind === 'home')) playSound('g-home', 0.7);
+    else if (fresh.some((e) => e.kind === 'move')) playSound('g-hop', 0.6);
+    else if (fresh.some((e) => e.kind === 'three-sixes')) playSound('g-wrong', 0.5);
     if (game.winner !== undefined && fresh.length) {
       if (game.winner === 0) haptics.success();
       else haptics.warning();
     } else if (fresh.some((e) => e.kind === 'capture' && e.victim === 0)) haptics.warning();
     else if (fresh.some((e) => e.kind === 'capture' && e.seat === 0)) haptics.success();
-  }, [game, watching]);
+  }, [game, watching, online]);
+
+  useTurnChime(!!game && !watching && game.turn === 0 && game.winner === undefined, !!online);
 
   if (!game) {
     if (online) return <View style={styles.screen} />;
@@ -276,6 +285,7 @@ export function Ludo({ online }: { online?: OnlineTable<LudoState> }) {
 
       <ResultSheet
         open={game.winner !== undefined}
+        outcome={watching || game.winner === undefined ? undefined : game.winner === 0 ? 'win' : 'lose'}
         title={game.winner === 0 ? 'You won!' : `${players[game.winner ?? 1]?.name} won`}
         coins={game.winner === 0 && !online ? 40 : undefined}
         note={

@@ -14,6 +14,7 @@ import { me } from '@/data/sample';
 import { afterReveal, beginDrawing, createDrawGame, guess, maskWord, ROUND_MS, strokePath, tickDrawGame, type DrawGame, type Point, type Stroke } from '@/lib/games/draw-guess';
 import { newSeed } from '@/lib/games/rng';
 import { haptics } from '@/lib/haptics';
+import { playSound } from '@/lib/sound';
 import { AlwaysDark } from '@/lib/theme';
 import { palettes } from '@/theme';
 import { resultFor, useReportResult } from '@/lib/game-results';
@@ -90,8 +91,12 @@ function DrawGuess() {
   useEffect(() => {
     if (!lastLine || lastLine.id <= heard.current) return;
     heard.current = lastLine.id;
+    if (lastLine.tone === 'right') playSound('g-right', lastLine.seat === 0 || youDraw ? 0.75 : 0.45);
     if (lastLine.tone === 'right' && (lastLine.seat === 0 || youDraw)) haptics.success();
-    else if (lastLine.tone === 'close' && lastLine.seat === 0) haptics.select();
+    else if (lastLine.tone === 'close' && lastLine.seat === 0) {
+      haptics.select();
+      playSound('g-tick', 0.5);
+    }
   }, [lastLine, youDraw]);
 
   const pick = (w: string) => {
@@ -284,6 +289,7 @@ function DrawGuess() {
 
       <ResultSheet
         open={phase === 'done'}
+        outcome={order[0].i === 0 ? 'win' : 'lose'}
         title={order[0].i === 0 ? 'You won!' : `${order[0].p.name} won`}
         coins={order[0].i === 0 ? 25 : undefined}
         onAgain={start}

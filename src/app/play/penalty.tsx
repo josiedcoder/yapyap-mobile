@@ -3,7 +3,7 @@ import { Animated, Easing, Image, Pressable, StyleSheet, useWindowDimensions, Vi
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 
-import { GameTop, PlayerChip, ResultSheet } from '@/components/game-ui';
+import { Confetti, GameTop, PlayerChip, ResultSheet } from '@/components/game-ui';
 import { Button, Chips, Txt } from '@/components/ui';
 import { bots, difficulties, type Difficulty } from '@/data/bots';
 import { me } from '@/data/sample';
@@ -611,6 +611,7 @@ function Shootout() {
         note={`${goals(kicks.me)} – ${goals(kicks.cpu)}${suddenDeath ? ' after sudden death' : ''}.${winner === 0 ? ' Practice games are free. Real matches pay out to the winner.' : ''}`}
         onAgain={() => setKicks(null)}
         againLabel="New shootout"
+        outcome={winner === 0 ? 'win' : 'lose'}
       />
     </View>
   );
@@ -912,42 +913,6 @@ function CameraFlashes({ width, height, progress }: { width: number; height: num
             styles.flash,
             { left: f.x * width, top: f.y * height, opacity: progress.interpolate({ inputRange: [0, f.at, f.at + 0.04, f.at + 0.12, 1], outputRange: [0, 0, 1, 0, 0] }) },
           ]}
-        />
-      ))}
-    </View>
-  );
-}
-
-const CONFETTI_COLOURS = ['#F6D446', '#FFFFFF', '#E5243F', '#2FA35B', '#3B82F6'];
-
-/** Paper falling over the pitch after your goal or your save. */
-function Confetti({ width, height, progress, seed }: { width: number; height: number; progress: Animated.Value; seed: number }) {
-  const [pieces] = useState(() =>
-    Array.from({ length: 42 }, (_, i) => {
-      const r = (n: number) => (((Math.sin(seed + i * 12.9898 + n * 78.233) * 43758.5453) % 1) + 1) % 1;
-      return { x: r(1) * width, drift: (r(2) - 0.5) * 80, speed: 0.7 + r(3) * 0.6, spin: (r(4) - 0.5) * 1400, colour: CONFETTI_COLOURS[i % CONFETTI_COLOURS.length], w: 5 + r(5) * 5 };
-    }),
-  );
-  return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      {pieces.map((p, i) => (
-        <Animated.View
-          key={i}
-          style={{
-            position: 'absolute',
-            left: p.x,
-            top: -20,
-            width: p.w,
-            height: p.w * 1.6,
-            backgroundColor: p.colour,
-            borderRadius: 1.5,
-            opacity: progress.interpolate({ inputRange: [0, 0.85, 1], outputRange: [1, 1, 0] }),
-            transform: [
-              { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [0, (height + 40) * p.speed] }) },
-              { translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [0, p.drift] }) },
-              { rotate: progress.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${p.spin}deg`] }) },
-            ],
-          }}
         />
       ))}
     </View>

@@ -8,6 +8,7 @@ import { Button, Chips, Txt } from '@/components/ui';
 import { bots, difficulties } from '@/data/bots';
 import { me } from '@/data/sample';
 import { haptics } from '@/lib/haptics';
+import { playSound } from '@/lib/sound';
 import { answerQuiz, createQuiz, current, nextQuestion, quizBot, revealQuiz, type BotSkill, type DealtQuestion, type QuizAnswer, type QuizQuestion, type QuizState } from '@/lib/games/quiz';
 import { newSeed } from '@/lib/games/rng';
 import { palettes } from '@/theme';
@@ -82,8 +83,13 @@ export function QuizGame({
   const revealed = !!game?.revealed && !game.done;
   useEffect(() => {
     if (!revealed || !game) return;
-    if (game.gained[0] > 0) haptics.success();
-    else if (game.answers[0]) haptics.error();
+    if (game.gained[0] > 0) {
+      haptics.success();
+      playSound('g-right', 0.7);
+    } else {
+      if (game.answers[0]) haptics.error();
+      playSound('g-wrong', 0.55);
+    }
     const t = setTimeout(() => {
       const n = nextQuestion(game);
       if (n.done) haptics.success();
@@ -96,6 +102,12 @@ export function QuizGame({
     }, REVEAL_MS);
     return () => clearTimeout(t);
   }, [revealed, game, skill]);
+
+  // The clock ticks out loud for the last five seconds, until you answer.
+  const tickSec = live && game && !game.answers[0] ? Math.ceil((game.limitMs - elapsed) / 1000) : 0;
+  useEffect(() => {
+    if (tickSec > 0 && tickSec <= 5) playSound('g-tick', 0.5);
+  }, [tickSec]);
 
   if (!game) {
     return (
@@ -132,6 +144,7 @@ export function QuizGame({
   const choose = (choice: number) => {
     if (mine || game.revealed) return;
     haptics.tap();
+    playSound('g-card', 0.5);
     setGame(answerQuiz(game, 0, choice, elapsed));
   };
 
@@ -197,6 +210,7 @@ export function QuizGame({
 
       <ResultSheet
         open={game.done}
+        outcome={order[0].i === 0 ? 'win' : 'lose'}
         title={order[0].i === 0 ? 'You won!' : `${order[0].p.name} won`}
         coins={order[0].i === 0 ? 30 : undefined}
         onAgain={start}

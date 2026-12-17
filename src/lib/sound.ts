@@ -24,14 +24,36 @@ const files = {
   'pen-net': require('../../assets/sounds/pen-net.m4a'),
   'pen-save': require('../../assets/sounds/pen-save.m4a'),
   'pen-post': require('../../assets/sounds/pen-post.m4a'),
+  // Shared game sounds (scripts/make_game_sfx.py).
+  'g-dice': require('../../assets/sounds/g-dice.m4a'),
+  'g-hop': require('../../assets/sounds/g-hop.m4a'),
+  'g-capture': require('../../assets/sounds/g-capture.m4a'),
+  'g-home': require('../../assets/sounds/g-home.m4a'),
+  'g-card': require('../../assets/sounds/g-card.m4a'),
+  'g-draw': require('../../assets/sounds/g-draw.m4a'),
+  'g-shuffle': require('../../assets/sounds/g-shuffle.m4a'),
+  'g-move': require('../../assets/sounds/g-move.m4a'),
+  'g-take': require('../../assets/sounds/g-take.m4a'),
+  'g-check': require('../../assets/sounds/g-check.m4a'),
+  'g-crown': require('../../assets/sounds/g-crown.m4a'),
+  'g-ladder': require('../../assets/sounds/g-ladder.m4a'),
+  'g-snake': require('../../assets/sounds/g-snake.m4a'),
+  'g-right': require('../../assets/sounds/g-right.m4a'),
+  'g-wrong': require('../../assets/sounds/g-wrong.m4a'),
+  'g-tick': require('../../assets/sounds/g-tick.m4a'),
+  'g-turn': require('../../assets/sounds/g-turn.m4a'),
+  'g-win': require('../../assets/sounds/g-win.m4a'),
+  'g-lose': require('../../assets/sounds/g-lose.m4a'),
+  'g-spin': require('../../assets/sounds/g-spin.m4a'),
 } as const;
 
 export type SoundName = keyof typeof files;
 
 const POOL = 3;
 // In a live, LiveKit owns the phone's audio session. Keeping it active stops expo-audio
-// switching it off after a gift sound ends, which would cut the stream's sound.
-const make = (name: SoundName) => createAudioPlayer(files[name], { keepAudioSessionActive: name.startsWith('gift-') });
+// switching it off after a gift or game sound ends, which would cut the stream's sound.
+// Games are played inside lives too, so their sounds get the same care.
+const make = (name: SoundName) => createAudioPlayer(files[name], { keepAudioSessionActive: name.startsWith('gift-') || name.startsWith('g-') });
 const MIN_GAP_MS = 55;
 const pools: Partial<Record<SoundName, { players: AudioPlayer[]; next: number; lastAt: number }>> = {};
 

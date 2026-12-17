@@ -10,6 +10,7 @@ import { me } from '@/data/sample';
 import { newSeed } from '@/lib/games/rng';
 import { createSnakes, FINISH, ladders, rollSnakes, snakes, squareCell, type SnakesEvent, type SnakesState } from '@/lib/games/snakes';
 import { haptics } from '@/lib/haptics';
+import { playSound } from '@/lib/sound';
 import { AlwaysDark } from '@/lib/theme';
 import { palettes } from '@/theme';
 import { resultFor, useReportResult } from '@/lib/game-results';
@@ -63,6 +64,7 @@ function SnakesAndLadders() {
 
   /** Dice tumble, then the real roll, then the hops. */
   const roll = (g: SnakesState, seat: number) => {
+    playSound('g-dice', 0.7);
     let ticks = 0;
     const spin = setInterval(() => {
       setRollingFace(1 + Math.floor(Math.random() * 6));
@@ -82,7 +84,10 @@ function SnakesAndLadders() {
   useEffect(() => {
     const f = queue[0];
     if (!f) return;
+    // The climb or the slide sounds as it starts; plain hops sound as they land.
+    if (f.kind) playSound(f.kind === 'ladder' ? 'g-ladder' : 'g-snake', 0.75);
     const t = setTimeout(() => {
+      if (!f.kind) playSound('g-hop', 0.45);
       setShown((s) => s.map((p, i) => (i === f.seat ? f.pos : p)));
       setQueue((q) => q.slice(1));
       if (f.kind && f.seat === 0) {
@@ -198,6 +203,7 @@ function SnakesAndLadders() {
 
       <ResultSheet
         open={over}
+        outcome={game.winner === 0 ? 'win' : 'lose'}
         title={game.winner === 0 ? 'You won!' : `${players[game.winner ?? 1].name} won`}
         coins={game.winner === 0 ? 20 : undefined}
         note={game.winner === 0 ? 'Practice games are free. Real matches pay out to the winner.' : `You got to square ${game.positions[0]}.`}

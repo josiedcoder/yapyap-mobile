@@ -11,6 +11,7 @@ import { me } from '@/data/sample';
 import { resultFor, useReportResult } from '@/lib/game-results';
 import { computerMove } from '@/lib/games/chess-ai';
 import { haptics } from '@/lib/haptics';
+import { playSound } from '@/lib/sound';
 import { AlwaysDark } from '@/lib/theme';
 import { palettes } from '@/theme';
 
@@ -67,6 +68,18 @@ function ChessGame() {
                 ? { winner: 'draw', why: '50 moves each without a capture or a pawn move.' }
                 : null;
   useReportResult('chess', resultFor(over?.winner));
+
+  // Every move is heard: a wooden tap, a heavier knock for a capture, a bell for check.
+  useEffect(() => {
+    if (!moves?.length) return;
+    const h = g.history({ verbose: true });
+    const m = h[h.length - 1];
+    if (!m) return;
+    if (g.inCheck()) playSound('g-check', 0.7);
+    else if (m.promotion) playSound('g-crown', 0.7);
+    else if (m.captured) playSound('g-take', 0.75);
+    else playSound('g-move', 0.7);
+  }, [moves, g]);
 
   const start = () => {
     haptics.press();
@@ -236,6 +249,7 @@ function ChessGame() {
 
       <ResultSheet
         open={!!over}
+        outcome={!over ? undefined : over.winner === 0 ? 'win' : over.winner === 'draw' ? 'draw' : 'lose'}
         title={over?.winner === 0 ? 'Checkmate. You won!' : over?.winner === 'draw' ? "It's a draw" : `${opponent.name} won`}
         coins={over?.winner === 0 ? 20 : undefined}
         note={over?.winner === 0 ? 'Practice games are free. Real matches pay out to the winner.' : over?.why}

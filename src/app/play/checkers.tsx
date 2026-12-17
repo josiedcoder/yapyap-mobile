@@ -10,6 +10,7 @@ import { me } from '@/data/sample';
 import { resultFor, useReportResult } from '@/lib/game-results';
 import { computerMove, count, isKing, legalMoves, newCheckers, play, sideOf, type CheckersMove, type CheckersState } from '@/lib/games/checkers';
 import { haptics } from '@/lib/haptics';
+import { playSound } from '@/lib/sound';
 import { AlwaysDark } from '@/lib/theme';
 import { palettes } from '@/theme';
 
@@ -73,7 +74,11 @@ function CheckersGame() {
     const t = setTimeout(() => {
       setShown(f.board);
       setHops((h) => h.slice(1));
-      if (f.board.filter(Boolean).length < (shown ?? []).filter(Boolean).length) haptics.press();
+      const before = shown ?? [];
+      const crowned = f.board.filter((p) => isKing(p)).length > before.filter((p) => isKing(p)).length;
+      const took = f.board.filter(Boolean).length < before.filter(Boolean).length;
+      playSound(crowned ? 'g-crown' : took ? 'g-take' : 'g-move', 0.7);
+      if (took) haptics.press();
       else haptics.select();
     }, f.wait);
     return () => clearTimeout(t);
@@ -181,6 +186,7 @@ function CheckersGame() {
         </View>
       </SafeAreaView>
       <ResultSheet
+        outcome={!over ? undefined : game.winner === 0 ? 'win' : game.winner === 'draw' ? 'draw' : 'lose'}
         open={over}
         title={game.winner === 0 ? 'You won!' : game.winner === 'draw' ? "It's a draw" : `${opponent.name} won`}
         coins={game.winner === 0 ? 20 : undefined}

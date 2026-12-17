@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Path, Polygon, RadialGradient, Stop } from 'react-native-svg';
 
 import { Icon } from '@/components/icon';
 import { Avatar, Button, Coin, PersonAvatar, Sheet, Txt } from '@/components/ui';
@@ -9,6 +10,7 @@ import type { Person } from '@/data/sample';
 import { api } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { useSession } from '@/lib/session';
+import { playSound } from '@/lib/sound';
 import { palettes } from '@/theme';
 
 /** Game screens always sit inside AlwaysDark, so they use the dark palette directly. */
@@ -105,9 +107,12 @@ export function ResultSheet({
   onAgain,
   againLabel = 'Play again',
   standings,
+  outcome,
 }: {
   open: boolean;
   title: string;
+  /** How it went for you: a fanfare and confetti for a win, a softer sting for a loss. */
+  outcome?: 'win' | 'lose' | 'draw';
   note?: string;
   coins?: number;
   onAgain: () => void;
@@ -117,6 +122,7 @@ export function ResultSheet({
   return (
     <Sheet open={open} onClose={() => router.back()}>
       <View style={{ alignItems: 'center', gap: 6, paddingVertical: 10 }}>
+        <OutcomeMoment open={open} outcome={outcome} />
         <Txt size={26} weight="display">
           {title}
         </Txt>
@@ -156,6 +162,125 @@ export function ResultSheet({
       </View>
     </Sheet>
   );
+}
+
+/**
+ * The top of a result sheet: a gold cup with turning rays and falling paper for a win,
+ * a silver one for a draw, a quiet one for a loss, each with its sound.
+ */
+export function OutcomeMoment({ open, outcome, cup = true }: { open: boolean; outcome?: 'win' | 'lose' | 'draw'; cup?: boolean }) {
+  const [pop] = useState(() => new Animated.Value(0));
+  const [fall] = useState(() => new Animated.Value(0));
+  const [turn] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (!open || !outcome) return;
+    if (outcome === 'win') playSound('g-win', 0.8);
+    else if (outcome === 'lose') playSound('g-lose', 0.6);
+    else playSound('g-turn', 0.6);
+    pop.setValue(0);
+    fall.setValue(0);
+    turn.setValue(0);
+    Animated.spring(pop, { toValue: 1, friction: 4, tension: 110, delay: 120, useNativeDriver: true }).start();
+    Animated.timing(fall, { toValue: 1, duration: 2800, easing: Easing.linear, useNativeDriver: true }).start();
+    const spin = Animated.loop(Animated.timing(turn, { toValue: 1, duration: 9000, easing: Easing.linear, useNativeDriver: true }));
+    spin.start();
+    return () => spin.stop();
+  }, [open, outcome, pop, fall, turn]);
+  if (!outcome) return null;
+  const metal = outcome === 'win' ? ['#FFF3B0', '#F6D446', '#C8961E'] : outcome === 'draw' ? ['#FFFFFF', '#C9CED6', '#8A929E'] : ['#8A8F98', '#5B6069', '#3A3E45'];
+  return (
+    <>
+      {outcome === 'win' && (
+        <View pointerEvents="none" style={{ position: 'absolute', left: -20, right: -20, top: -24, height: 380 }}>
+          <Confetti width={400} height={380} progress={fall} seed={7} />
+        </View>
+      )}
+      {cup && (
+      <Animated.View style={{ width: 120, height: 96, alignItems: 'center', justifyContent: 'center', opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) }] }}>
+        {outcome !== 'lose' && (
+          <Animated.View style={{ position: 'absolute', transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
+            <Svg width={150} height={150} viewBox="-75 -75 150 150">
+              <Defs>
+                <RadialGradient id="rays" cx="0" cy="0" r="75" gradientUnits="userSpaceOnUse">
+                  <Stop offset="0.2" stopColor={metal[1]} stopOpacity="0.55" />
+                  <Stop offset="1" stopColor={metal[1]} stopOpacity="0" />
+                </RadialGradient>
+              </Defs>
+              {Array.from({ length: 12 }, (_, i) => {
+                const a = (i / 12) * Math.PI * 2;
+                const b = a + 0.13;
+                return <Polygon key={i} points={`0,0 ${Math.cos(a) * 75},${Math.sin(a) * 75} ${Math.cos(b) * 75},${Math.sin(b) * 75}`} fill="url(#rays)" />;
+              })}
+            </Svg>
+          </Animated.View>
+        )}
+        <Svg width={70} height={80} viewBox="0 0 70 80">
+          <Defs>
+            <LinearGradient id="cup" x1="0" y1="0" x2="1" y2="0">
+              <Stop offset="0" stopColor={metal[2]} />
+              <Stop offset="0.35" stopColor={metal[0]} />
+              <Stop offset="0.6" stopColor={metal[1]} />
+              <Stop offset="1" stopColor={metal[2]} />
+            </LinearGradient>
+          </Defs>
+          <Path d="M14 10 C2 10 2 30 18 34" stroke={metal[2]} strokeWidth={4} fill="none" />
+          <Path d="M56 10 C68 10 68 30 52 34" stroke={metal[2]} strokeWidth={4} fill="none" />
+          <Path d="M12 4 H58 V18 C58 36 46 46 35 46 C24 46 12 36 12 18 Z" fill="url(#cup)" />
+          <Path d="M20 9 C20 26 26 36 32 40" stroke="#FFFFFF" strokeOpacity={0.55} strokeWidth={3} strokeLinecap="round" fill="none" />
+          <Path d="M30 46 H40 V58 H30 Z" fill="url(#cup)" />
+          <Path d="M20 58 H50 L54 70 H16 Z" fill="url(#cup)" />
+          <Path d="M14 70 H56 V76 H14 Z" fill={metal[2]} />
+          {outcome === 'win' && <Path d="M35 13 L37.6 19.6 L44.6 20 L39.2 24.4 L41 31.2 L35 27.4 L29 31.2 L30.8 24.4 L25.4 20 L32.4 19.6 Z" fill="#FFFFFF" fillOpacity={0.9} />}
+        </Svg>
+      </Animated.View>
+      )}
+    </>
+  );
+}
+
+const CONFETTI_COLOURS = ['#F6D446', '#FFFFFF', '#E5243F', '#2FA35B', '#3B82F6'];
+
+/** Paper falling, for wins and big moments. `progress` runs 0 to 1 over the fall. */
+export function Confetti({ width, height, progress, seed, count = 42 }: { width: number; height: number; progress: Animated.Value; seed: number; count?: number }) {
+  const [pieces] = useState(() =>
+    Array.from({ length: count }, (_, i) => {
+      const r = (n: number) => (((Math.sin(seed + i * 12.9898 + n * 78.233) * 43758.5453) % 1) + 1) % 1;
+      return { x: r(1) * width, drift: (r(2) - 0.5) * 80, speed: 0.7 + r(3) * 0.6, spin: (r(4) - 0.5) * 1400, colour: CONFETTI_COLOURS[i % CONFETTI_COLOURS.length], w: 5 + r(5) * 5, delay: r(6) * 0.25 };
+    }),
+  );
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
+      {pieces.map((p, i) => (
+        <Animated.View
+          key={i}
+          style={{
+            position: 'absolute',
+            left: p.x,
+            top: -20,
+            width: p.w,
+            height: p.w * 1.6,
+            backgroundColor: p.colour,
+            borderRadius: 1.5,
+            opacity: progress.interpolate({ inputRange: [0, 0.85, 1], outputRange: [1, 1, 0] }),
+            transform: [
+              { translateY: progress.interpolate({ inputRange: [0, p.delay, 1], outputRange: [0, 0, (height + 40) * p.speed] }) },
+              { translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [0, p.drift] }) },
+              { rotate: progress.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${p.spin}deg`] }) },
+            ],
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+
+/** A chime when it becomes your turn (not on the first look). For games against people. */
+export function useTurnChime(myTurn: boolean, on = true) {
+  const was = useRef(myTurn);
+  useEffect(() => {
+    if (myTurn && !was.current && on) playSound('g-turn', 0.6);
+    was.current = myTurn;
+  }, [myTurn, on]);
 }
 
 const pips: Record<number, [number, number][]> = {
