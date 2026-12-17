@@ -1,8 +1,10 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Polygon } from 'react-native-svg';
 
+import { BoardSheen, Glide, GlossyToken, TableBackdrop, WoodFrame } from '@/components/game-art';
 import { Die, GameTop, GoLiveButton, PlayerChip, ResultSheet, useTurnChime } from '@/components/game-ui';
 import { Button, Chips, Txt } from '@/components/ui';
 import { bots } from '@/data/bots';
@@ -140,6 +142,7 @@ export function Ludo({ online }: { online?: OnlineTable<LudoState> }) {
     if (online) return <View style={styles.screen} />;
     return (
       <View style={styles.screen}>
+        <TableBackdrop base="#0C0E16" glow="#3A4A8A" />
         <SafeAreaView style={{ flex: 1 }}>
           <GameTop title="Ludo" subtitle="You vs the computer" right={<GoLiveButton game="ludo" computers={opponentOptions.indexOf(opponents) + 1} />} />
           <View style={styles.setup}>
@@ -165,7 +168,9 @@ export function Ludo({ online }: { online?: OnlineTable<LudoState> }) {
 
   // In a live the board takes the space it's given, leaving room for the dice row under it.
   const size = embedded ? Math.floor(Math.min(embedded.width, embedded.height - DICE_ROW)) : Math.min(width - 16, 560);
-  const cell = size / 15;
+  const frame = embedded ? 4 : Math.round(size * 0.025) + 4;
+  const inner = size - frame * 2;
+  const cell = inner / 15;
   const myTurn = !watching && game.turn === 0 && game.winner === undefined;
   const mine = myTurn ? movableTokens(game, 0) : [];
   const last = game.events[game.events.length - 1];
@@ -189,7 +194,8 @@ export function Ludo({ online }: { online?: OnlineTable<LudoState> }) {
 
   const table = (
     <>
-      <View style={[styles.board, { width: size, height: size }]}>
+      <WoodFrame size={size} frame={frame}>
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: paper }]} />
         <BoardArt cell={cell} />
         {game.colors.flatMap((c, seat) =>
           game.tokens[seat].map((p, k) => {
@@ -200,36 +206,31 @@ export function Ludo({ online }: { online?: OnlineTable<LudoState> }) {
             const canMove = seat === 0 && mine.includes(k);
             const d = cell * (p === HOME ? 0.5 : 0.78);
             return (
-              <Pressable
+              <Glide
                 key={`${c}-${k}`}
-                accessibilityRole="button"
-                accessibilityLabel={`${seat === 0 && !watching ? 'Your' : players[seat].name + '’s'} ${c} token ${k + 1}`}
-                disabled={!canMove}
-                onPress={() => {
-                  haptics.tap();
-                  act(0, { type: 'move', token: k });
-                }}
-                hitSlop={6}
-                style={[
-                  styles.token,
-                  {
-                    width: d,
-                    height: d,
-                    borderRadius: d / 2,
-                    left: (col + 0.5) * cell - d / 2 + shift,
-                    top: (row + 0.5) * cell - d / 2 + shift * 0.4,
-                    backgroundColor: tint[c],
-                    borderColor: canMove ? '#111' : '#fff',
-                    borderWidth: canMove ? 3 : 2,
-                    transform: [{ scale: canMove ? 1.12 : 1 }],
-                    zIndex: canMove ? 3 : 2,
-                  },
-                ]}
-              />
+                x={(col + 0.5) * cell - d / 2 + shift}
+                y={(row + 0.5) * cell - d / 2 + shift * 0.4}
+                ms={280}
+                hop={0.25}
+                style={{ zIndex: canMove ? 3 : 2 }}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${seat === 0 && !watching ? 'Your' : players[seat].name + '’s'} ${c} token ${k + 1}`}
+                  disabled={!canMove}
+                  onPress={() => {
+                    haptics.tap();
+                    act(0, { type: 'move', token: k });
+                  }}
+                  hitSlop={6}
+                  style={{ width: d, height: d, transform: [{ scale: canMove ? 1.15 : 1 }] }}>
+                  <GlossyToken size={d} colour={tint[c]} ready={canMove} />
+                </Pressable>
+              </Glide>
             );
           }),
         )}
-      </View>
+        <BoardSheen size={inner} />
+      </WoodFrame>
 
       <View style={[styles.bottom, embedded && styles.bottomEmbedded]}>
         <Pressable
@@ -240,7 +241,7 @@ export function Ludo({ online }: { online?: OnlineTable<LudoState> }) {
             haptics.press();
             act(0, { type: 'roll' });
           }}>
-          <Die value={rollingFace ?? game.dice ?? lastRoll(game.events)} color={game.winner === undefined ? tint[game.colors[game.turn]] : '#888'} glow={myTurn && game.dice === undefined && rollingFace === null} />
+          <Die tumbling={rollingFace !== null} value={rollingFace ?? game.dice ?? lastRoll(game.events)} color={game.winner === undefined ? tint[game.colors[game.turn]] : '#888'} glow={myTurn && game.dice === undefined && rollingFace === null} />
         </Pressable>
         <View style={{ flex: 1, gap: 2 }}>
           {last && (
@@ -260,6 +261,7 @@ export function Ludo({ online }: { online?: OnlineTable<LudoState> }) {
 
   return (
     <View style={styles.screen}>
+      <TableBackdrop base="#0C0E16" glow="#3A4A8A" />
       <SafeAreaView style={{ flex: 1 }}>
         <GameTop title="Ludo" subtitle={subtitle} onClose={online?.onLeave} right={online ? undefined : <GoLiveButton game="ludo" computers={game.colors.length - 1} />} />
         <View style={styles.chips}>
@@ -339,7 +341,26 @@ function BoardArt({ cell }: { cell: number }) {
         const [x, y] = baseCorner[c];
         return (
           <View key={c} style={[styles.yard, { left: x * cell, top: y * cell, width: cell * 6, height: cell * 6, backgroundColor: tint[c] }]}>
-            <View style={[styles.yardInner, { margin: cell, borderRadius: cell * 0.6 }]} />
+            <LinearGradient colors={['rgba(255,255,255,0.3)', 'rgba(255,255,255,0)', 'rgba(0,0,0,0.22)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+            <View style={[styles.yardInner, { margin: cell, borderRadius: cell * 0.6 }]}>
+              {[0, 1, 2, 3].map((k) => (
+                <View
+                  key={k}
+                  style={{
+                    position: 'absolute',
+                    left: cell * (0.5 + (k % 2) * 2) + cell * 0.1,
+                    top: cell * (0.5 + Math.floor(k / 2) * 2) + cell * 0.1,
+                    width: cell * 0.8,
+                    height: cell * 0.8,
+                    borderRadius: cell,
+                    backgroundColor: tint[c],
+                    opacity: 0.22,
+                    borderWidth: 2,
+                    borderColor: 'rgba(0,0,0,0.35)',
+                  }}
+                />
+              ))}
+            </View>
           </View>
         );
       })}
@@ -384,7 +405,6 @@ const styles = StyleSheet.create({
   yard: { position: 'absolute' },
   yardInner: { flex: 1, backgroundColor: '#fff' },
   cell: { position: 'absolute', borderWidth: StyleSheet.hairlineWidth, borderColor: '#CFC8BA', alignItems: 'center', justifyContent: 'center' },
-  token: { position: 'absolute', shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 3, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
   bottom: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 14 },
   bottomEmbedded: { alignSelf: 'stretch', paddingHorizontal: 4, paddingVertical: 12 },
 });

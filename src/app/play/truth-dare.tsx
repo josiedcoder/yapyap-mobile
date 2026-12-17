@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient as SvgGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { OutcomeMoment } from '@/components/game-ui';
 import { Icon } from '@/components/icon';
@@ -173,6 +173,7 @@ function TruthOrDare() {
         </View>
 
         <View style={[styles.circle, { width: size, height: size }]}>
+          <Spotlight size={size} />
           <Animated.View style={[styles.bottle, { transform: [{ rotate }] }]}>
             <Bottle />
           </Animated.View>
@@ -404,14 +405,47 @@ function PromptCard({ pick, who, text }: { pick: Pick; who: string; text: string
   );
 }
 
-/** A bottle drawn pointing right; the screen rotates it. */
+/** A green glass bottle drawn pointing right; the screen rotates it. */
 function Bottle() {
   return (
     <Svg width={120} height={44} viewBox="0 0 120 44">
-      <Rect x={8} y={8} width={62} height={28} rx={12} fill="rgba(120,205,160,0.85)" stroke="rgba(255,255,255,0.5)" strokeWidth={1.5} />
-      <Path d="M68 15h26a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H68z" fill="rgba(120,205,160,0.85)" stroke="rgba(255,255,255,0.5)" strokeWidth={1.5} />
-      <Rect x={96} y={14} width={10} height={16} rx={2.5} fill="#E9E4DA" />
-      <Rect x={16} y={13} width={34} height={5} rx={2.5} fill="rgba(255,255,255,0.45)" />
+      <Defs>
+        <SvgGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#B8F2D2" />
+          <Stop offset="0.35" stopColor="#3FB57A" />
+          <Stop offset="0.75" stopColor="#1C7A4C" />
+          <Stop offset="1" stopColor="#0E4A2D" />
+        </SvgGradient>
+        <SvgGradient id="cap" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#FFF3B0" />
+          <Stop offset="0.5" stopColor="#E0B23A" />
+          <Stop offset="1" stopColor="#8A6512" />
+        </SvgGradient>
+      </Defs>
+      <Rect x={10} y={33} width={88} height={6} rx={3} fill="#000" fillOpacity={0.3} />
+      <Path d="M8 10 Q8 6 14 6 H58 Q66 6 72 12 L80 15 H96 Q98 15 98 17 V27 Q98 29 96 29 H80 L72 32 Q66 38 58 38 H14 Q8 38 8 34 Z" fill="url(#glass)" stroke="#0B3A23" strokeOpacity={0.6} strokeWidth={1} />
+      <Rect x={22} y={10} width={28} height={24} rx={2} fill="#F4EAD2" fillOpacity={0.95} />
+      <Rect x={22} y={10} width={28} height={4} rx={1} fill="#E5243F" />
+      <Rect x={22} y={30} width={28} height={4} rx={1} fill="#E5243F" />
+      <Path d="M12 12 H58 Q63 12 67 15" stroke="#FFFFFF" strokeOpacity={0.7} strokeWidth={2.5} strokeLinecap="round" fill="none" />
+      <Rect x={96} y={13.5} width={11} height={17} rx={2.5} fill="url(#cap)" />
+      <Path d="M99 14 V30 M102 14 V30 M105 14 V30" stroke="#8A6512" strokeOpacity={0.6} strokeWidth={0.8} />
+    </Svg>
+  );
+}
+
+/** A pool of light on the floor where the bottle spins. */
+function Spotlight({ size }: { size: number }) {
+  return (
+    <Svg width={size} height={size} style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Defs>
+        <RadialGradient id="spot" cx="50%" cy="50%" r="50%">
+          <Stop offset="0" stopColor="#FFD9A8" stopOpacity="0.22" />
+          <Stop offset="0.6" stopColor="#E5243F" stopOpacity="0.06" />
+          <Stop offset="1" stopColor="#000" stopOpacity="0" />
+        </RadialGradient>
+      </Defs>
+      <Circle cx={size / 2} cy={size / 2} r={size / 2} fill="url(#spot)" />
     </Svg>
   );
 }

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 
+import { BoardSheen, discShades, GlossyDisc, SlideIn, TableBackdrop, WoodFrame } from '@/components/game-art';
 import { GameTop, PlayerChip, ResultSheet } from '@/components/game-ui';
 import { Button, Chips, Txt } from '@/components/ui';
 import { bots, difficulties, type Difficulty } from '@/data/bots';
@@ -15,8 +15,8 @@ import { AlwaysDark } from '@/lib/theme';
 import { palettes } from '@/theme';
 
 const palette = palettes.dark;
-const LIGHT = '#F1E3C6';
-const DARK = '#3F6B4A';
+const LIGHT = '#EAD9B6';
+const DARK = '#2F5B3C';
 const MINE = '#E5243F';
 const THEIRS = '#1E1B19';
 const HOP_MS = 260;
@@ -36,7 +36,9 @@ function CheckersGame() {
   const [game, setGame] = useState<CheckersState | null>(null);
   /** The board on screen; trails `game` while a jump plays back hop by hop. */
   const [shown, setShown] = useState<number[] | null>(null);
-  const [hops, setHops] = useState<{ board: number[]; wait: number }[]>([]);
+  const [hops, setHops] = useState<{ board: number[]; wait: number; from: number; to: number }[]>([]);
+  /** The last hop, so the piece can slide along it. */
+  const [slide, setSlide] = useState<{ from: number; to: number; key: number } | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
   useReportResult('checkers', resultFor(game?.winner));
 
@@ -46,20 +48,21 @@ function CheckersGame() {
     setGame(g);
     setShown(g.board);
     setHops([]);
+    setSlide(null);
     setPicked(null);
   };
 
   /** Plays a move, and queues each hop of a multi-jump so you can follow it. */
   const move = (g: CheckersState, m: CheckersMove) => {
     const next = play(g, m);
-    const frames: { board: number[]; wait: number }[] = [];
+    const frames: { board: number[]; wait: number; from: number; to: number }[] = [];
     let b = g.board.slice();
     for (let i = 1; i < m.path.length; i++) {
       b = b.slice();
       b[m.path[i]] = b[m.path[i - 1]];
       b[m.path[i - 1]] = 0;
       if (m.jumped[i - 1] !== undefined) b[m.jumped[i - 1]] = 0;
-      frames.push({ board: i === m.path.length - 1 ? next.board : b, wait: i === 1 ? 0 : HOP_MS });
+      frames.push({ board: i === m.path.length - 1 ? next.board : b, wait: i === 1 ? 0 : HOP_MS, from: m.path[i - 1], to: m.path[i] });
     }
     setHops((h) => [...h, ...frames]);
     setGame(next);
@@ -73,6 +76,7 @@ function CheckersGame() {
     if (!f) return;
     const t = setTimeout(() => {
       setShown(f.board);
+      setSlide((s) => ({ from: f.from, to: f.to, key: (s?.key ?? 0) + 1 }));
       setHops((h) => h.slice(1));
       const before = shown ?? [];
       const crowned = f.board.filter((p) => isKing(p)).length > before.filter((p) => isKing(p)).length;
@@ -97,6 +101,7 @@ function CheckersGame() {
   if (!game || !shown) {
     return (
       <View style={styles.screen}>
+        <TableBackdrop base="#0A120D" glow="#2F6B45" />
         <SafeAreaView style={{ flex: 1 }}>
           <GameTop title="Checkers" subtitle="You vs the computer" />
           <View style={styles.setup}>
@@ -160,6 +165,7 @@ function CheckersGame() {
 
   return (
     <View style={styles.screen}>
+      <TableBackdrop base="#0A120D" glow="#2F6B45" />
       <SafeAreaView style={{ flex: 1 }}>
         <GameTop title="Checkers" subtitle={`You vs the computer · ${level}`} />
         <View style={styles.body}>
@@ -174,6 +180,7 @@ function CheckersGame() {
             movable={myTurn && picked === null ? movable : undefined}
             targets={targets.map((t) => t.path[t.path.length - 1])}
             last={busy ? undefined : game.last?.path}
+            slide={slide ?? undefined}
             onTap={tap}
           />
           <View style={styles.sideRow}>
@@ -216,9 +223,11 @@ function Board({
   movable,
   targets = [],
   last,
+  slide,
   onTap,
 }: {
   size: number;
+  slide?: { from: number; to: number; key: number };
   board: number[];
   picked?: number | null;
   movable?: Set<number>;
@@ -226,52 +235,43 @@ function Board({
   last?: number[];
   onTap?: (sq: number) => void;
 }) {
-  // The frame sits outside the squares.
-  const cell = (size - 6) / 8;
-  const d = cell * 0.78;
+  // A wooden frame around the squares.
+  const frame = Math.round(size * 0.03) + 4;
+  const inner = size - frame * 2;
+  const cell = inner / 8;
+  const d = cell * 0.84;
   return (
-    <View style={[styles.board, { width: size, height: size }]}>
+    <WoodFrame size={size} frame={frame} wood="ebony">
       {board.map((p, sq) => {
         const r = Math.floor(sq / 8);
         const c = sq % 8;
         const dark = (r + c) % 2 === 1;
         const side = sideOf(p);
-        const colour = side === 0 ? MINE : THEIRS;
+        const sliding = slide && slide.to === sq;
+        const disc = p > 0 && <GlossyDisc size={d} shade={side === 0 ? discShades.red : discShades.black} king={isKing(p)} ready={movable?.has(sq)} />;
         return (
           <Pressable
             key={sq}
             disabled={!onTap || !dark}
             onPress={() => onTap?.(sq)}
             accessibilityLabel={p ? `${side === 0 ? 'Your' : 'Computer'} ${isKing(p) ? 'king' : 'piece'}` : undefined}
-            style={[styles.square, { left: c * cell, top: r * cell, width: cell, height: cell, backgroundColor: dark ? DARK : LIGHT }]}>
+            style={[styles.square, { left: c * cell, top: r * cell, width: cell, height: cell, backgroundColor: dark ? DARK : LIGHT, zIndex: sliding ? 2 : 1 }]}>
             {last?.includes(sq) && <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(246, 212, 70, 0.3)' }]} />}
             {picked === sq && <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(246, 212, 70, 0.6)' }]} />}
-            {p > 0 && (
-              <View
-                style={[
-                  styles.piece,
-                  {
-                    width: d,
-                    height: d,
-                    borderRadius: d / 2,
-                    backgroundColor: colour,
-                    borderColor: movable?.has(sq) ? '#F6D446' : side === 0 ? '#FF8A9A' : '#5A524C',
-                  },
-                ]}>
-                <View style={{ width: d * 0.62, height: d * 0.62, borderRadius: d, borderWidth: 1.5, borderColor: side === 0 ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}>
-                  {isKing(p) && (
-                    <Svg width={d * 0.42} height={d * 0.42} viewBox="0 0 24 24">
-                      <Path d="M3 8 L7.5 12 L12 5 L16.5 12 L21 8 L19 18 H5 Z" fill="#F6D446" />
-                    </Svg>
-                  )}
-                </View>
-              </View>
-            )}
-            {targets.includes(sq) && <View style={{ width: cell * 0.3, height: cell * 0.3, borderRadius: cell, backgroundColor: 'rgba(246, 212, 70, 0.8)' }} />}
+            {disc &&
+              (sliding ? (
+                <SlideIn key={slide.key} dx={((slide.from % 8) - c) * cell} dy={(Math.floor(slide.from / 8) - r) * cell} ms={HOP_MS - 40}>
+                  {disc}
+                </SlideIn>
+              ) : (
+                disc
+              ))}
+            {targets.includes(sq) && <View style={{ position: 'absolute', width: cell * 0.3, height: cell * 0.3, borderRadius: cell, backgroundColor: 'rgba(246, 212, 70, 0.8)' }} />}
           </Pressable>
         );
       })}
-    </View>
+      <BoardSheen size={inner} />
+    </WoodFrame>
   );
 }
 
@@ -282,16 +282,5 @@ const styles = StyleSheet.create({
   sideRow: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'stretch', paddingHorizontal: 10, minHeight: 44 },
   count: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   mini: { width: 12, height: 12, borderRadius: 6, borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)' },
-  board: { borderRadius: 8, overflow: 'hidden', borderWidth: 3, borderColor: '#5B3B25' },
   square: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
-  piece: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    shadowColor: '#000',
-    shadowOpacity: 0.4,
-    shadowRadius: 2,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 3,
-  },
 });

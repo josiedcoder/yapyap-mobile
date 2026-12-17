@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ChessPiece, type PieceKind } from '@/components/chess-pieces';
+import { BoardSheen, PieceShadow, SlideIn, TableBackdrop, WoodFrame } from '@/components/game-art';
 import { GameTop, PlayerChip, ResultSheet } from '@/components/game-ui';
 import { Button, Chips, Sheet, Txt } from '@/components/ui';
 import { bots, difficulties, type Difficulty } from '@/data/bots';
@@ -107,6 +108,7 @@ function ChessGame() {
   if (!fen) {
     return (
       <View style={styles.screen}>
+        <TableBackdrop base="#120E0B" glow="#8A5C36" />
         <SafeAreaView style={{ flex: 1 }}>
           <GameTop title="Chess" subtitle="You vs the computer" />
           <View style={styles.setup}>
@@ -180,6 +182,7 @@ function ChessGame() {
 
   return (
     <View style={styles.screen}>
+      <TableBackdrop base="#120E0B" glow="#8A5C36" />
       <SafeAreaView style={{ flex: 1 }}>
         <GameTop
           title="Chess"
@@ -205,6 +208,7 @@ function ChessGame() {
             picked={picked}
             targets={targets}
             last={last ? [last.from, last.to] : undefined}
+            lastKey={history.length}
             onTap={tap}
           />
           <SideRow game={g} colour={mine} active={myTurn}>
@@ -299,9 +303,11 @@ function Board({
   picked,
   targets = [],
   last,
+  lastKey = 0,
   onTap,
 }: {
   size: number;
+  lastKey?: number;
   game: Chess;
   flipped: boolean;
   picked?: Square | null;
@@ -309,13 +315,22 @@ function Board({
   last?: [Square, Square];
   onTap?: (sq: Square) => void;
 }) {
-  // The frame sits outside the squares.
-  const cell = (size - 6) / 8;
+  // A wooden frame around the squares.
+  const frame = Math.round(size * 0.03) + 4;
+  const inner = size - frame * 2;
+  const cell = inner / 8;
   const board = game.board();
   const checked = game.inCheck() ? game.turn() : null;
   const labels = size > 240;
+  /** Where a square sits on screen, in cells. */
+  const at = (sq: Square): [number, number] => {
+    const r = 8 - Number(sq[1]);
+    const c = FILES.indexOf(sq[0]);
+    return [flipped ? 7 - r : r, flipped ? 7 - c : c];
+  };
+  const from = last ? at(last[0]) : null;
   return (
-    <View style={[styles.board, { width: size, height: size }]}>
+    <WoodFrame size={size} frame={frame}>
       {Array.from({ length: 64 }, (_, i) => {
         const vr = Math.floor(i / 8);
         const vc = i % 8;
@@ -333,11 +348,19 @@ function Board({
             accessibilityLabel={piece ? `${piece.color === 'w' ? 'White' : 'Black'} ${NAMES[piece.type]} on ${sq}` : sq}
             disabled={!onTap}
             onPress={() => onTap?.(sq)}
-            style={[styles.square, { left: vc * cell, top: vr * cell, width: cell, height: cell, backgroundColor: dark ? DARK : LIGHT }]}>
+            style={[styles.square, { left: vc * cell, top: vr * cell, width: cell, height: cell, backgroundColor: dark ? DARK : LIGHT, zIndex: last?.[1] === sq ? 2 : 1 }]}>
             {lit && <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(246, 212, 70, 0.45)' }]} />}
             {picked === sq && <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(246, 212, 70, 0.75)' }]} />}
             {inCheck && <View style={[styles.check, { borderRadius: cell / 2 }]} />}
-            {piece && <ChessPiece kind={piece.type} white={piece.color === 'w'} size={cell * 0.92} />}
+            {piece && <PieceShadow size={cell} />}
+            {piece &&
+              (last?.[1] === sq && from ? (
+                <SlideIn key={lastKey} dx={(from[1] - vc) * cell} dy={(from[0] - vr) * cell}>
+                  <ChessPiece kind={piece.type} white={piece.color === 'w'} size={cell * 0.92} />
+                </SlideIn>
+              ) : (
+                <ChessPiece kind={piece.type} white={piece.color === 'w'} size={cell * 0.92} />
+              ))}
             {target &&
               (target.captured ? (
                 <View style={[styles.ring, { borderRadius: cell / 2, borderWidth: cell * 0.08 }]} />
@@ -357,7 +380,8 @@ function Board({
           </Pressable>
         );
       })}
-    </View>
+      <BoardSheen size={inner} />
+    </WoodFrame>
   );
 }
 
@@ -369,7 +393,6 @@ const styles = StyleSheet.create({
   body: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
   sideRow: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'stretch', paddingHorizontal: 10, minHeight: 44 },
   taken: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', flex: 1 },
-  board: { borderRadius: 8, overflow: 'hidden', borderWidth: 3, borderColor: '#6B4A32' },
   square: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   check: { position: 'absolute', top: 2, left: 2, right: 2, bottom: 2, backgroundColor: 'rgba(229, 36, 63, 0.75)' },
   ring: { position: 'absolute', top: 1, left: 1, right: 1, bottom: 1, borderColor: 'rgba(30, 20, 10, 0.35)' },

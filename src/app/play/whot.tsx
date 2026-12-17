@@ -1,9 +1,9 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { SlideIn, TableBackdrop } from '@/components/game-art';
 import { GoLiveButton, OutcomeMoment, useTurnChime } from '@/components/game-ui';
 import { Icon } from '@/components/icon';
 import { Avatar, Button, Chips, Coin, PersonAvatar, Sheet, Txt } from '@/components/ui';
@@ -173,6 +173,9 @@ export function WhotTable({ online }: { online?: OnlineTable<WhotState> }) {
 
   const pileW = embedded ? 60 : 78;
   const topW = embedded ? 72 : 92;
+  // The card on top flies in from whoever played it, onto a messy pile of the ones before.
+  const lastPlay = [...game.events].reverse().find((e) => e.kind === 'play');
+  const under = game.pile.slice(-3, -1);
   const tableEl = (
     <View style={[styles.table, embedded && styles.tableEmbedded]}>
       <Pressable
@@ -191,7 +194,22 @@ export function WhotTable({ online }: { online?: OnlineTable<WhotState> }) {
         </Txt>
       </Pressable>
       <View style={styles.pileBox}>
-        <WhotCard card={top(game)} width={topW} />
+        <View>
+          {under.map((c, i) => (
+            <View key={c.id} style={[styles.under, { transform: [{ rotate: `${i === 0 ? -9 : 7}deg` }] }]}>
+              <WhotCard card={c} width={topW} />
+            </View>
+          ))}
+          <View style={styles.cardShadow}>
+            {lastPlay && game.pile.length > 1 ? (
+              <SlideIn key={top(game).id + game.pile.length} dx={0} dy={lastPlay.seat === 0 && !watching ? 260 : -200} ms={260}>
+                <WhotCard card={top(game)} width={topW} />
+              </SlideIn>
+            ) : (
+              <WhotCard card={top(game)} width={topW} />
+            )}
+          </View>
+        </View>
         {game.request ? (
           <View style={styles.request}>
             <Txt size={12} weight="semibold" color={palette.white}>
@@ -269,7 +287,7 @@ export function WhotTable({ online }: { online?: OnlineTable<WhotState> }) {
   if (embedded) {
     return (
       <View style={[styles.embedded, { width: embedded.width, height: embedded.height }]}>
-        <LinearGradient colors={felt} style={StyleSheet.absoluteFill} />
+        <TableBackdrop base={felt[1]} glow="#3FA56A" />
         {tableEl}
         {statusEl}
         {!watching && handEl}
@@ -280,7 +298,7 @@ export function WhotTable({ online }: { online?: OnlineTable<WhotState> }) {
 
   return (
     <View style={styles.screen}>
-      <LinearGradient colors={felt} style={StyleSheet.absoluteFill} />
+      <TableBackdrop base={felt[1]} glow="#3FA56A" />
       <SafeAreaView style={{ flex: 1 }}>
         <View style={styles.top}>
           <Pressable accessibilityRole="button" accessibilityLabel="Leave game" onPress={online?.onLeave ?? (() => router.back())} hitSlop={8} style={styles.round}>
@@ -397,7 +415,7 @@ function describe(e: Event, names: string[], watching = false) {
 function Setup({ opponents, setOpponents, onStart }: { opponents: (typeof opponentOptions)[number]; setOpponents: (v: (typeof opponentOptions)[number]) => void; onStart: () => void }) {
   return (
     <View style={styles.screen}>
-      <LinearGradient colors={felt} style={StyleSheet.absoluteFill} />
+      <TableBackdrop base={felt[1]} glow="#3FA56A" />
       <SafeAreaView style={{ flex: 1 }}>
         <View style={styles.top}>
           <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} hitSlop={8} style={styles.round}>
@@ -443,6 +461,8 @@ const styles = StyleSheet.create({
   backs: { flexDirection: 'row', height: 26, alignItems: 'center' },
   table: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 34 },
   pileBox: { alignItems: 'center', gap: 10, padding: 8, borderRadius: 16 },
+  under: { position: 'absolute', left: 0, top: 0, opacity: 0.9 },
+  cardShadow: { shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
   marketHint: { backgroundColor: 'rgba(255,210,31,0.14)', borderWidth: 1, borderColor: 'rgba(255,210,31,0.6)' },
   stack1: { position: 'absolute', top: -3, left: 2 },
   stack2: { position: 'absolute', top: -6, left: 4 },

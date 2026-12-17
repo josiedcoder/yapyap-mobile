@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Path, Polygon, RadialGradient, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { Icon } from '@/components/icon';
 import { Avatar, Button, Coin, PersonAvatar, Sheet, Txt } from '@/components/ui';
@@ -293,13 +293,31 @@ const pips: Record<number, [number, number][]> = {
 };
 
 /** A six-sided die; the border takes the colour of whoever's turn it is. */
-export function Die({ value, color, glow }: { value: number; color: string; glow?: boolean }) {
+export function Die({ value, color, glow, tumbling }: { value: number; color: string; glow?: boolean; tumbling?: boolean }) {
   const size = 58;
+  // While rolling, each face lands at its own slight angle, so the die looks thrown.
+  const tilt = tumbling ? ((value * 47) % 34) - 17 : 0;
+  const off = color === '#888';
   return (
-    <View style={[styles.die, { width: size, height: size, borderColor: glow ? palette.white : color }]}>
-      {pips[value].map(([x, y], i) => (
-        <View key={i} style={[styles.pip, { left: 6 + x * 15, top: 6 + y * 15, backgroundColor: color === '#888' ? '#333' : '#1A1A1A' }]} />
-      ))}
+    <View style={[styles.die, glow && { shadowColor: color, shadowOpacity: 0.9, shadowRadius: 12 }, { transform: [{ rotate: `${tilt}deg` }, { scale: tumbling ? 0.94 : 1 }] }]}>
+      <Svg width={size} height={size} viewBox="0 0 58 58">
+        <Defs>
+          <LinearGradient id="die-face" x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor="#FFFFFF" />
+            <Stop offset="0.6" stopColor="#F2EEE6" />
+            <Stop offset="1" stopColor="#CFC8BB" />
+          </LinearGradient>
+          <RadialGradient id="die-pip" cx="62%" cy="62%" r="60%">
+            <Stop offset="0" stopColor={off ? '#555' : '#3A3A3A'} />
+            <Stop offset="1" stopColor={off ? '#222' : '#050505'} />
+          </RadialGradient>
+        </Defs>
+        <Rect x={1.5} y={1.5} width={55} height={55} rx={13} fill="url(#die-face)" stroke={glow ? '#FFFFFF' : color} strokeWidth={3} />
+        <Rect x={6} y={5} width={40} height={10} rx={5} fill="#FFFFFF" fillOpacity={0.6} />
+        {pips[value].map(([x, y], i) => (
+          <Circle key={i} cx={11 + x * 15} cy={11 + y * 15} r={5.2} fill="url(#die-pip)" />
+        ))}
+      </Svg>
     </View>
   );
 }
@@ -317,6 +335,5 @@ const styles = StyleSheet.create({
   standings: { marginBottom: 12, borderRadius: 14, backgroundColor: palette.surface2, paddingHorizontal: 12 },
   standing: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
   line: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.line },
-  die: { borderRadius: 14, backgroundColor: '#fff', borderWidth: 3 },
-  pip: { position: 'absolute', width: 10, height: 10, borderRadius: 5 },
+  die: { borderRadius: 14, shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 6, shadowOffset: { width: 0, height: 4 }, elevation: 6 },
 });

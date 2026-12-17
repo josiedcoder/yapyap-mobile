@@ -3,6 +3,7 @@ import { StyleSheet, useWindowDimensions, View, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Line, Path } from 'react-native-svg';
 
+import { BoardSheen, Glide, GlossyToken, TableBackdrop, WoodFrame } from '@/components/game-art';
 import { Die, GameTop, PlayerChip, ResultSheet } from '@/components/game-ui';
 import { Button, Chips, Txt } from '@/components/ui';
 import { bots } from '@/data/bots';
@@ -108,6 +109,7 @@ function SnakesAndLadders() {
   if (!game) {
     return (
       <View style={styles.screen}>
+        <TableBackdrop base="#0C1410" glow="#3F7A4E" />
         <SafeAreaView style={{ flex: 1 }}>
           <GameTop title="Snakes & Ladders" subtitle="You vs the computer" />
           <View style={styles.setup}>
@@ -153,6 +155,7 @@ function SnakesAndLadders() {
 
   return (
     <View style={styles.screen}>
+      <TableBackdrop base="#0C1410" glow="#3F7A4E" />
       <SafeAreaView style={{ flex: 1 }}>
         <GameTop title="Snakes & Ladders" subtitle="You vs the computer" />
         <View style={styles.chips}>
@@ -181,7 +184,7 @@ function SnakesAndLadders() {
               haptics.press();
               roll(game, 0);
             }}>
-            <Die value={rollingFace ?? lastRoll(game.events)} color={tokenColors[game.turn]} glow={myTurn} />
+            <Die tumbling={rollingFace !== null} value={rollingFace ?? lastRoll(game.events)} color={tokenColors[game.turn]} glow={myTurn} />
           </Pressable>
           <View style={{ flex: 1, gap: 2 }}>
             {last && (
@@ -238,7 +241,9 @@ function describe(e: SnakesEvent, names: string[]) {
 }
 
 /** The printed board with its snakes, ladders and tokens. */
-function Board({ size, positions }: { size: number; positions: number[] }) {
+function Board({ size: outer, positions }: { size: number; positions: number[] }) {
+  const frame = Math.round(outer * 0.025) + 4;
+  const size = outer - frame * 2;
   const cell = size / 10;
   const centre = (square: number) => {
     const [c, r] = squareCell(square);
@@ -247,7 +252,8 @@ function Board({ size, positions }: { size: number; positions: number[] }) {
   const small = size < 260;
 
   return (
-    <View style={[styles.board, { width: size, height: size }]}>
+    <WoodFrame size={outer} frame={frame}>
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFBF3' }]} />
       {Array.from({ length: FINISH }, (_, i) => {
         const sq = i + 1;
         const [c, r] = squareCell(sq);
@@ -273,6 +279,10 @@ function Board({ size, positions }: { size: number; positions: number[] }) {
           const rungs = Math.max(2, Math.floor(len / (cell * 0.38)));
           return (
             <G key={`l${foot}`}>
+              <G opacity={0.22} transform={`translate(${cell * 0.07} ${cell * 0.09})`}>
+                <Line x1={x1 + nx} y1={y1 + ny} x2={x2 + nx} y2={y2 + ny} stroke="#000" strokeWidth={cell * 0.08} strokeLinecap="round" />
+                <Line x1={x1 - nx} y1={y1 - ny} x2={x2 - nx} y2={y2 - ny} stroke="#000" strokeWidth={cell * 0.08} strokeLinecap="round" />
+              </G>
               <Line x1={x1 + nx} y1={y1 + ny} x2={x2 + nx} y2={y2 + ny} stroke="#9A5F2A" strokeWidth={cell * 0.07} strokeLinecap="round" />
               <Line x1={x1 - nx} y1={y1 - ny} x2={x2 - nx} y2={y2 - ny} stroke="#9A5F2A" strokeWidth={cell * 0.07} strokeLinecap="round" />
               {Array.from({ length: rungs }, (_, i) => {
@@ -297,10 +307,16 @@ function Board({ size, positions }: { size: number; positions: number[] }) {
           const color = snakeColors[i % snakeColors.length];
           const eye = cell * 0.06;
           return (
-            <G key={`s${head}`} opacity={0.92}>
+            <G key={`s${head}`}>
+              <Path d={d} stroke="#000" strokeOpacity={0.22} strokeWidth={cell * 0.22} fill="none" strokeLinecap="round" transform={`translate(${cell * 0.07} ${cell * 0.1})`} />
+              <Path d={d} stroke="#000" strokeOpacity={0.35} strokeWidth={cell * 0.25} fill="none" strokeLinecap="round" />
               <Path d={d} stroke={color} strokeWidth={cell * 0.22} fill="none" strokeLinecap="round" />
+              <Path d={d} stroke="#FFFFFF" strokeOpacity={0.3} strokeWidth={cell * 0.05} fill="none" strokeLinecap="round" transform={`translate(${-cell * 0.04} ${-cell * 0.04})`} />
               <Path d={d} stroke="rgba(255,255,255,0.35)" strokeWidth={cell * 0.06} strokeDasharray={`${cell * 0.12} ${cell * 0.16}`} fill="none" strokeLinecap="round" />
-              <Circle cx={x1} cy={y1} r={cell * 0.2} fill={color} />
+              <Path d={`M${x1} ${y1 - cell * 0.16} l0 ${-cell * 0.16} m0 0 l${-cell * 0.06} ${-cell * 0.06} m${cell * 0.06} ${cell * 0.06} l${cell * 0.06} ${-cell * 0.06}`} stroke="#E5243F" strokeWidth={cell * 0.035} strokeLinecap="round" fill="none" />
+              <Circle cx={x1} cy={y1} r={cell * 0.23} fill="#000" fillOpacity={0.3} />
+              <Circle cx={x1} cy={y1} r={cell * 0.21} fill={color} />
+              <Circle cx={x1 - cell * 0.06} cy={y1 - cell * 0.08} r={cell * 0.08} fill="#FFFFFF" fillOpacity={0.3} />
               <Circle cx={x1 - eye * 1.4} cy={y1 - eye} r={eye} fill="#fff" />
               <Circle cx={x1 + eye * 1.4} cy={y1 - eye} r={eye} fill="#fff" />
               <Circle cx={x1 - eye * 1.4} cy={y1 - eye} r={eye * 0.5} fill="#111" />
@@ -312,7 +328,7 @@ function Board({ size, positions }: { size: number; positions: number[] }) {
 
       {positions.map((p, seat) => {
         const [x, y] = centre(Math.max(1, p));
-        const d = cell * 0.42;
+        const d = cell * 0.5;
         const off = [
           [-0.2, -0.2],
           [0.2, -0.2],
@@ -320,17 +336,15 @@ function Board({ size, positions }: { size: number; positions: number[] }) {
           [0.2, 0.2],
         ][seat];
         return (
-          <View
-            key={seat}
-            accessibilityLabel={`${seat === 0 ? 'You' : 'Player ' + (seat + 1)} on ${p || 'start'}`}
-            style={[
-              styles.token,
-              { width: d, height: d, borderRadius: d / 2, left: x + off[0] * cell - d / 2, top: y + off[1] * cell - d / 2, backgroundColor: tokenColors[seat], opacity: p ? 1 : 0.55 },
-            ]}
-          />
+          <Glide key={seat} x={x + off[0] * cell - d / 2} y={y + off[1] * cell - d / 2} ms={200} hop={0.35} style={{ opacity: p ? 1 : 0.6, zIndex: 3 }}>
+            <View accessibilityLabel={`${seat === 0 ? 'You' : 'Player ' + (seat + 1)} on ${p || 'start'}`}>
+              <GlossyToken size={d} colour={tokenColors[seat]} />
+            </View>
+          </Glide>
         );
       })}
-    </View>
+      <BoardSheen size={size} />
+    </WoodFrame>
   );
 }
 
@@ -340,8 +354,6 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, paddingHorizontal: 8, marginBottom: 10 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  board: { borderRadius: 14, overflow: 'hidden', backgroundColor: '#FFFBF3' },
   tile: { position: 'absolute', padding: 3 },
-  token: { position: 'absolute', borderWidth: 2, borderColor: '#fff', shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 3, shadowOffset: { width: 0, height: 2 }, elevation: 4 },
   bottom: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 14 },
 });
