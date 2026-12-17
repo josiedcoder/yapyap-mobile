@@ -25,6 +25,9 @@ const practice: Partial<Record<string, Href>> = {
   'truth-dare': '/play/truth-dare',
   trivia: '/play/trivia',
   draw: '/play/draw-guess',
+  chess: '/play/chess',
+  checkers: '/play/checkers',
+  penalty: '/play/penalty',
 };
 
 const cpuNote: Record<string, string> = {
@@ -34,10 +37,15 @@ const cpuNote: Record<string, string> = {
   'truth-dare': 'Computer players on stage, the room is simulated',
   trivia: 'Three computer players, eight questions',
   draw: 'Two computer players, four rounds',
+  chess: 'Easy, Medium or Hard · play White or Black',
+  checkers: 'Easy, Medium or Hard, no coins needed',
+  penalty: 'Five kicks each against the computer',
 };
 
 function modesFor(id: string): Mode[] {
   const cpu: Mode[] = practice[id] ? [{ key: 'cpu', icon: 'games', title: 'Practice with the computer', note: cpuNote[id] }] : [];
+  // Computer-only for now: online play for these comes later.
+  if (id === 'chess' || id === 'checkers' || id === 'penalty') return cpu;
   if (id === 'trivia' || id === 'truth-dare') {
     return [
       ...cpu,

@@ -1,0 +1,367 @@
+import { Chess, type Move, type Square } from 'chess.js';
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { ChessPiece, type PieceKind } from '@/components/chess-pieces';
+import { GameTop, PlayerChip, ResultSheet } from '@/components/game-ui';
+import { Button, Chips, Sheet, Txt } from '@/components/ui';
+import { bots, difficulties, type Difficulty } from '@/data/bots';
+import { me } from '@/data/sample';
+import { resultFor, useReportResult } from '@/lib/game-results';
+import { computerMove } from '@/lib/games/chess-ai';
+import { haptics } from '@/lib/haptics';
+import { AlwaysDark } from '@/lib/theme';
+import { palettes } from '@/theme';
+
+const palette = palettes.dark;
+const LIGHT = '#EEDCBC';
+const DARK = '#B07D55';
+const sides = ['White', 'Black', 'Random'] as const;
+const FILES = 'abcdefgh';
+const START: Record<PieceKind, number> = { p: 8, n: 2, b: 2, r: 2, q: 1, k: 1 };
+const WORTH: Record<PieceKind, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+const opponent = bots[0];
+
+export default function ChessScreen() {
+  return (
+    <AlwaysDark>
+      <ChessGame />
+    </AlwaysDark>
+  );
+}
+
+type Over = { winner: 0 | 1 | 'draw'; why: string };
+
+function ChessGame() {
+  const { width, height } = useWindowDimensions();
+  const [level, setLevel] = useState<Difficulty>('Medium');
+  const [side, setSide] = useState<(typeof sides)[number]>('White');
+  /** Moves so far (from+to+promotion), or null before a game starts. A new Chess each move keeps renders honest. */
+  const [moves, setMoves] = useState<string[] | null>(null);
+  const g = useMemo(() => {
+    const c = new Chess();
+    for (const m of moves ?? []) c.move(m);
+    return c;
+  }, [moves]);
+  const fen = moves ? g.fen() : null;
+  const [mine, setMine] = useState<'w' | 'b'>('w');
+  const [picked, setPicked] = useState<Square | null>(null);
+  const [promo, setPromo] = useState<Move[] | null>(null);
+  const [resigned, setResigned] = useState(false);
+  const [confirmResign, setConfirmResign] = useState(false);
+
+  const over: Over | null = !fen
+    ? null
+    : resigned
+      ? { winner: 1, why: 'You resigned.' }
+      : g.isCheckmate()
+        ? { winner: g.turn() === mine ? 1 : 0, why: 'Checkmate.' }
+        : g.isStalemate()
+          ? { winner: 'draw', why: 'Stalemate: no legal move, but no check.' }
+          : g.isInsufficientMaterial()
+            ? { winner: 'draw', why: 'Not enough pieces left to checkmate.' }
+            : g.isThreefoldRepetition()
+              ? { winner: 'draw', why: 'The same position came up three times.' }
+              : g.isDraw()
+                ? { winner: 'draw', why: '50 moves each without a capture or a pawn move.' }
+                : null;
+  useReportResult('chess', resultFor(over?.winner));
+
+  const start = () => {
+    haptics.press();
+    const colour = side === 'Random' ? (Math.random() < 0.5 ? 'w' : 'b') : side === 'White' ? 'w' : 'b';
+    setMine(colour);
+    setPicked(null);
+    setResigned(false);
+    setMoves([]);
+  };
+
+  const computerTurn = !!fen && !over && g.turn() !== mine;
+
+  // The computer thinks after the board has drawn your move.
+  useEffect(() => {
+    if (!computerTurn || !fen) return;
+    const t = setTimeout(() => {
+      const m = computerMove(fen, level);
+      if (!m) return;
+      haptics.select();
+      setMoves((ms) => [...(ms ?? []), m.from + m.to + (m.promotion ?? '')]);
+    }, 450);
+    return () => clearTimeout(t);
+  }, [computerTurn, fen, level]);
+
+  if (!fen) {
+    return (
+      <View style={styles.screen}>
+        <SafeAreaView style={{ flex: 1 }}>
+          <GameTop title="Chess" subtitle="You vs the computer" />
+          <View style={styles.setup}>
+            <View style={{ marginBottom: 18 }}>
+              <Board size={170} game={new Chess()} flipped={false} />
+            </View>
+            <Txt size={30} weight="display" color={palette.white} style={{ textAlign: 'center' }}>
+              Chess
+            </Txt>
+            <Txt color="rgba(255,255,255,0.75)" style={{ textAlign: 'center', maxWidth: 300 }}>
+              Checkmate the computer&apos;s king. Tap a piece, then tap where it goes.
+            </Txt>
+            <Txt size={13} weight="semibold" color="rgba(255,255,255,0.75)" style={{ marginTop: 18 }}>
+              Level
+            </Txt>
+            <Chips options={difficulties} value={level} onChange={setLevel} />
+            <Txt size={13} weight="semibold" color="rgba(255,255,255,0.75)">
+              Play as
+            </Txt>
+            <Chips options={sides} value={side} onChange={setSide} />
+          </View>
+          <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
+            <Button label="Start game" size="lg" block haptic={false} onPress={start} />
+          </View>
+        </SafeAreaView>
+      </View>
+    );
+  }
+
+  const size = Math.min(width - 16, height - 330, 560);
+  const targets = picked ? g.moves({ square: picked, verbose: true }) : [];
+  const history = g.history({ verbose: true });
+  const last = history[history.length - 1];
+  const myTurn = !over && g.turn() === mine;
+
+  const tap = (sq: Square) => {
+    if (!myTurn) return;
+    const piece = g.get(sq);
+    if (piece && piece.color === mine) {
+      haptics.select();
+      setPicked(picked === sq ? null : sq);
+      return;
+    }
+    const moves = targets.filter((m) => m.to === sq);
+    if (!moves.length) {
+      setPicked(null);
+      return;
+    }
+    if (moves.length > 1) {
+      setPromo(moves);
+      return;
+    }
+    play(moves[0]);
+  };
+
+  const play = (m: Move) => {
+    if (m.captured) haptics.press();
+    else haptics.select();
+    setPicked(null);
+    setPromo(null);
+    setMoves((ms) => [...(ms ?? []), m.lan]);
+  };
+
+  const status = over
+    ? over.why
+    : computerTurn
+      ? `${opponent.name} is thinking…`
+      : g.inCheck()
+        ? 'Check! Get your king to safety'
+        : 'Your move';
+
+  return (
+    <View style={styles.screen}>
+      <SafeAreaView style={{ flex: 1 }}>
+        <GameTop
+          title="Chess"
+          subtitle={`You vs the computer · ${level}`}
+          right={
+            !over && history.length > 0 ? (
+              <Pressable accessibilityRole="button" onPress={() => setConfirmResign(true)} hitSlop={8} style={styles.resign}>
+                <Txt size={12} weight="bold" color={palette.white}>
+                  Resign
+                </Txt>
+              </Pressable>
+            ) : undefined
+          }
+        />
+        <View style={styles.body}>
+          <SideRow game={g} colour={mine === 'w' ? 'b' : 'w'} active={computerTurn}>
+            <PlayerChip person={opponent} cpu active={computerTurn} />
+          </SideRow>
+          <Board
+            size={size}
+            game={g}
+            flipped={mine === 'b'}
+            picked={picked}
+            targets={targets}
+            last={last ? [last.from, last.to] : undefined}
+            onTap={tap}
+          />
+          <SideRow game={g} colour={mine} active={myTurn}>
+            <PlayerChip person={me} you active={myTurn} />
+          </SideRow>
+          <Txt size={16} weight="display" color={g.inCheck() && !over ? '#FFB4A8' : palette.white} style={{ textAlign: 'center', marginTop: 6 }}>
+            {status}
+          </Txt>
+        </View>
+      </SafeAreaView>
+
+      <Sheet open={!!promo} onClose={() => setPromo(null)} title="Turn your pawn into">
+        <View style={styles.promoRow}>
+          {(['q', 'r', 'b', 'n'] as const).map((k) => {
+            const m = promo?.find((x) => x.promotion === k);
+            return (
+              <Pressable key={k} accessibilityRole="button" accessibilityLabel={{ q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight' }[k]} onPress={() => m && play(m)} style={styles.promoPick}>
+                <ChessPiece kind={k} white={mine === 'w'} size={56} />
+              </Pressable>
+            );
+          })}
+        </View>
+      </Sheet>
+
+      <Sheet open={confirmResign} onClose={() => setConfirmResign(false)} title="Resign this game?">
+        <Txt color={palette.muted} style={{ marginBottom: 14 }}>
+          It counts as a loss.
+        </Txt>
+        <View style={{ gap: 8 }}>
+          <Button
+            label="Resign"
+            size="lg"
+            block
+            onPress={() => {
+              setConfirmResign(false);
+              setResigned(true);
+            }}
+          />
+          <Button label="Keep playing" variant="ghost" block onPress={() => setConfirmResign(false)} />
+        </View>
+      </Sheet>
+
+      <ResultSheet
+        open={!!over}
+        title={over?.winner === 0 ? 'Checkmate. You won!' : over?.winner === 'draw' ? "It's a draw" : `${opponent.name} won`}
+        coins={over?.winner === 0 ? 20 : undefined}
+        note={over?.winner === 0 ? 'Practice games are free. Real matches pay out to the winner.' : over?.why}
+        onAgain={() => setMoves(null)}
+        againLabel="New game"
+      />
+    </View>
+  );
+}
+
+/** A player's chip, the pieces they've taken and how far ahead that puts them. */
+function SideRow({ game, colour, active, children }: { game: Chess; colour: 'w' | 'b'; active: boolean; children: React.ReactNode }) {
+  const left: Record<string, number> = {};
+  for (const row of game.board()) for (const sq of row) if (sq) left[sq.color + sq.type] = (left[sq.color + sq.type] ?? 0) + 1;
+  const other = colour === 'w' ? 'b' : 'w';
+  const taken: PieceKind[] = [];
+  let ahead = 0;
+  for (const k of ['q', 'r', 'b', 'n', 'p'] as const) {
+    const gone = START[k] - (left[other + k] ?? 0);
+    const lost = START[k] - (left[colour + k] ?? 0);
+    for (let i = 0; i < gone; i++) taken.push(k);
+    ahead += (gone - lost) * WORTH[k];
+  }
+  return (
+    <View style={[styles.sideRow, { opacity: active ? 1 : 0.85 }]}>
+      {children}
+      <View style={styles.taken}>
+        {taken.map((k, i) => (
+          <View key={i} style={{ marginLeft: i && taken[i - 1] === k ? -9 : 0 }}>
+            <ChessPiece kind={k} white={other === 'w'} size={20} />
+          </View>
+        ))}
+        {ahead > 0 && (
+          <Txt size={12} weight="bold" color="rgba(255,255,255,0.7)" style={{ marginLeft: 4 }}>
+            +{ahead}
+          </Txt>
+        )}
+      </View>
+    </View>
+  );
+}
+
+function Board({
+  size,
+  game,
+  flipped,
+  picked,
+  targets = [],
+  last,
+  onTap,
+}: {
+  size: number;
+  game: Chess;
+  flipped: boolean;
+  picked?: Square | null;
+  targets?: Move[];
+  last?: [Square, Square];
+  onTap?: (sq: Square) => void;
+}) {
+  // The frame sits outside the squares.
+  const cell = (size - 6) / 8;
+  const board = game.board();
+  const checked = game.inCheck() ? game.turn() : null;
+  const labels = size > 240;
+  return (
+    <View style={[styles.board, { width: size, height: size }]}>
+      {Array.from({ length: 64 }, (_, i) => {
+        const vr = Math.floor(i / 8);
+        const vc = i % 8;
+        const r = flipped ? 7 - vr : vr;
+        const c = flipped ? 7 - vc : vc;
+        const sq = `${FILES[c]}${8 - r}` as Square;
+        const piece = board[r][c];
+        const dark = (r + c) % 2 === 1;
+        const target = targets.find((m) => m.to === sq);
+        const lit = last?.includes(sq);
+        const inCheck = piece?.type === 'k' && piece.color === checked;
+        return (
+          <Pressable
+            key={sq}
+            accessibilityLabel={piece ? `${piece.color === 'w' ? 'White' : 'Black'} ${NAMES[piece.type]} on ${sq}` : sq}
+            disabled={!onTap}
+            onPress={() => onTap?.(sq)}
+            style={[styles.square, { left: vc * cell, top: vr * cell, width: cell, height: cell, backgroundColor: dark ? DARK : LIGHT }]}>
+            {lit && <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(246, 212, 70, 0.45)' }]} />}
+            {picked === sq && <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(246, 212, 70, 0.75)' }]} />}
+            {inCheck && <View style={[styles.check, { borderRadius: cell / 2 }]} />}
+            {piece && <ChessPiece kind={piece.type} white={piece.color === 'w'} size={cell * 0.92} />}
+            {target &&
+              (target.captured ? (
+                <View style={[styles.ring, { borderRadius: cell / 2, borderWidth: cell * 0.08 }]} />
+              ) : (
+                <View style={{ position: 'absolute', width: cell * 0.3, height: cell * 0.3, borderRadius: cell, backgroundColor: 'rgba(30, 20, 10, 0.35)' }} />
+              ))}
+            {labels && vc === 0 && (
+              <Txt size={9} weight="bold" color={dark ? LIGHT : DARK} style={styles.rank}>
+                {8 - r}
+              </Txt>
+            )}
+            {labels && vr === 7 && (
+              <Txt size={9} weight="bold" color={dark ? LIGHT : DARK} style={styles.file}>
+                {FILES[c]}
+              </Txt>
+            )}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const NAMES: Record<PieceKind, string> = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: '#15110E' },
+  setup: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 24 },
+  body: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
+  sideRow: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'stretch', paddingHorizontal: 10, minHeight: 44 },
+  taken: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', flex: 1 },
+  board: { borderRadius: 8, overflow: 'hidden', borderWidth: 3, borderColor: '#6B4A32' },
+  square: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
+  check: { position: 'absolute', top: 2, left: 2, right: 2, bottom: 2, backgroundColor: 'rgba(229, 36, 63, 0.75)' },
+  ring: { position: 'absolute', top: 1, left: 1, right: 1, bottom: 1, borderColor: 'rgba(30, 20, 10, 0.35)' },
+  rank: { position: 'absolute', top: 1, left: 2 },
+  file: { position: 'absolute', bottom: 0, right: 3 },
+  resign: { height: 32, paddingHorizontal: 12, borderRadius: 16, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' },
+  promoRow: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 12 },
+  promoPick: { width: 72, height: 72, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: LIGHT },
+});

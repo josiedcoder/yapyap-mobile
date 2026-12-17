@@ -286,15 +286,27 @@ export const gifts = [
 
 /* ---------- games ---------- */
 
-export const gameFilters = ['All', 'Cozy', 'With friends', 'Vs computer', 'In lives'] as const;
-export type GameFilter = (typeof gameFilters)[number];
+export const gameModes = ['Cozy', 'With friends', 'Vs computer', 'In lives'] as const;
+export type GameMode = (typeof gameModes)[number];
+
+/** What kind of game it is: the Games page groups by these. */
+export const gameCategories = ['All', 'Board', 'Cards', 'Sports', 'Party', 'Cozy'] as const;
+export type GameCategory = (typeof gameCategories)[number];
+export const categoryInfo: Record<Exclude<GameCategory, 'All'>, { title: string; note: string }> = {
+  Board: { title: 'Board games', note: 'Race, capture and checkmate.' },
+  Cards: { title: 'Card games', note: 'Match, block and finish first.' },
+  Sports: { title: 'Sports', note: 'Quick rounds, big moments.' },
+  Party: { title: 'Party games', note: 'Best with a full live room.' },
+  Cozy: { title: 'Chill and go live', note: 'Relaxed solo games. Go live while you play and let people drop in, chat and send gifts.' },
+};
 
 export type Game = {
   id: string;
   name: string;
   icon: IconName;
   players: string;
-  mode: Exclude<GameFilter, 'All'>;
+  mode: GameMode;
+  category: Exclude<GameCategory, 'All'>;
   playing?: string;
   friends?: Person[];
   comingSoon?: boolean;
@@ -303,15 +315,18 @@ export type Game = {
 };
 
 export const games: Game[] = [
-  { id: 'ludo', name: 'Ludo', icon: 'dice', players: '2–4 players', mode: 'With friends', playing: '18K', friends: [P('kofi'), P('efua')] },
-  { id: 'whot', name: 'Whot', icon: 'cards', players: '2–6 players', mode: 'With friends', playing: '9.2K', friends: [P('chidi')] },
-  { id: 'snakes', name: 'Snakes & Ladders', icon: 'dice', players: '2–4 players', mode: 'With friends', playing: '5.4K' },
-  { id: 'draw', name: 'Draw & Guess', icon: 'pencil', players: '3–8 players', mode: 'With friends', playing: '2.7K', friends: [P('halima')] },
-  { id: 'truth-dare', name: 'Truth or Dare', icon: 'flame', players: 'Host picks, room votes', mode: 'In lives', playing: '6.5K' },
-  { id: 'trivia', name: 'Trivia Clash', icon: 'question', players: 'Whole live room', mode: 'In lives', playing: '3.2K' },
-  { id: 'garden', name: 'Bloom Garden', icon: 'sparkle', players: 'Solo · play on live', mode: 'Cozy', comingSoon: true, playOnLive: true },
-  { id: 'glam', name: 'Glam Studio', icon: 'sparkle', players: 'Solo · play on live', mode: 'Cozy', comingSoon: true, playOnLive: true },
-  { id: 'harvest', name: 'Harvest Patch', icon: 'sparkle', players: 'Solo · play on live', mode: 'Cozy', comingSoon: true, playOnLive: true },
+  { id: 'ludo', name: 'Ludo', icon: 'dice', players: '2–4 players', mode: 'With friends', category: 'Board', playing: '18K', friends: [P('kofi'), P('efua')] },
+  { id: 'whot', name: 'Whot', icon: 'cards', players: '2–6 players', mode: 'With friends', category: 'Cards', playing: '9.2K', friends: [P('chidi')] },
+  { id: 'chess', name: 'Chess', icon: 'games', players: '1 vs computer', mode: 'Vs computer', category: 'Board', playing: '4.1K' },
+  { id: 'checkers', name: 'Checkers', icon: 'games', players: '1 vs computer', mode: 'Vs computer', category: 'Board', playing: '2.9K' },
+  { id: 'penalty', name: 'Penalty Shootout', icon: 'bolt', players: '1 vs computer', mode: 'Vs computer', category: 'Sports', playing: '7.8K' },
+  { id: 'snakes', name: 'Snakes & Ladders', icon: 'dice', players: '2–4 players', mode: 'With friends', category: 'Board', playing: '5.4K' },
+  { id: 'draw', name: 'Draw & Guess', icon: 'pencil', players: '3–8 players', mode: 'With friends', category: 'Party', playing: '2.7K', friends: [P('halima')] },
+  { id: 'truth-dare', name: 'Truth or Dare', icon: 'flame', players: 'Host picks, room votes', mode: 'In lives', category: 'Party', playing: '6.5K' },
+  { id: 'trivia', name: 'Trivia Clash', icon: 'question', players: 'Whole live room', mode: 'In lives', category: 'Party', playing: '3.2K' },
+  { id: 'garden', name: 'Bloom Garden', icon: 'sparkle', players: 'Solo · play on live', mode: 'Cozy', category: 'Cozy', comingSoon: true, playOnLive: true },
+  { id: 'glam', name: 'Glam Studio', icon: 'sparkle', players: 'Solo · play on live', mode: 'Cozy', category: 'Cozy', comingSoon: true, playOnLive: true },
+  { id: 'harvest', name: 'Harvest Patch', icon: 'sparkle', players: 'Solo · play on live', mode: 'Cozy', category: 'Cozy', comingSoon: true, playOnLive: true },
 ];
 
 export const gameInvites = [
@@ -672,7 +687,7 @@ export function searchAll(query: string) {
     lives: lives.filter((l) => has(q, l.title, l.host.name, l.category)),
     events: events.filter((e) => has(q, e.title, e.place, e.host.name)),
     houses: houses.filter((h) => has(q, h.name, h.about, ...h.tags)),
-    games: games.filter((g) => has(q, g.name, g.mode)),
+    games: games.filter((g) => has(q, g.name, g.mode, g.category)),
   };
 }
 
@@ -794,6 +809,9 @@ export const gameAbout: Record<string, string> = {
   draw: 'One person draws, everyone else guesses. Points for fast guesses and good drawings.',
   'truth-dare': 'The host picks, the room votes on the dare. Keep it fun and keep it kind.',
   trivia: 'Eight questions, fifteen seconds each. Fastest right answers climb the board.',
+  chess: 'The classic. Checkmate the computer’s king on Easy, Medium or Hard, playing White or Black.',
+  checkers: 'Jump to capture, chain your jumps, and crown your kings at the far side. If you can take, you must.',
+  penalty: 'Five kicks each, then sudden death. Aim, time your power, and guess the right way when it’s your turn in goal.',
   snakes: 'Climb the ladders, dodge the snakes, and land on 100 exactly. Pure luck, loud fun.',
   garden: 'Plant, water and grow your own flower garden, then decorate it. Relaxed, no timer, no losing.',
   glam: 'Do makeup looks on your own models: pick skin prep, eyes, lips and lashes, then show off the finished look.',

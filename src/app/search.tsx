@@ -67,7 +67,7 @@ export default function SearchScreen() {
     lives: found.data?.lives ?? [],
     events: found.data?.events ?? [],
     houses: found.data?.houses ?? [],
-    games: g ? games.filter((x) => x.name.toLowerCase().includes(g) || x.mode.toLowerCase().includes(g)) : [],
+    games: g ? games.filter((x) => x.name.toLowerCase().includes(g) || x.mode.toLowerCase().includes(g) || x.category.toLowerCase().includes(g)) : [],
   };
   const total = r.people.length + r.lives.length + r.events.length + r.houses.length + r.games.length;
 

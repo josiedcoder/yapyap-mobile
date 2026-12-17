@@ -103,6 +103,47 @@ const logos: Record<string, ReactNode> = {
       <Path d="M48 28 L39 44 H45 L42 57 L54 39 H47.5 L51 28 Z" fill="#FFD21F" stroke={INK} strokeWidth={1.5} strokeLinejoin="round" />
     </>
   ),
+  chess: (
+    <>
+      <Rect width={64} height={64} rx={14} fill="#6B4A32" />
+      <Rect x={8} y={8} width={48} height={48} rx={6} fill="#EEDCBC" />
+      <Path d="M8 14 A6 6 0 0 1 14 8 H20 V20 H8 Z M32 8 H44 V20 H32 Z M20 20 H32 V32 H20 Z M44 20 H56 V32 H44 Z M8 32 H20 V44 H8 Z M32 32 H44 V44 H32 Z M20 44 H32 V56 H20 Z M44 44 H56 V50 A6 6 0 0 1 50 56 H44 Z" fill="#B07D55" />
+      <G transform="translate(9 6) scale(1.15)">
+        <Path
+          d="M12 33 C12 27 15 24 17 21 C14 21 11 22 9.5 20.5 C8 19 8.5 16.5 10.5 15 L16.5 9.5 C17.5 7.5 18.5 6 20 4 L22 8 C27 9 30.5 14 30.5 20 C30.5 26 28.5 29.5 28 33 Z"
+          fill="#2B2622"
+          stroke="#FBF7EE"
+          strokeWidth={1.6}
+          strokeLinejoin="round"
+        />
+        <Rect x={9} y={32.5} width={22} height={4} rx={1.6} fill="#2B2622" stroke="#FBF7EE" strokeWidth={1.6} />
+        <Circle cx={18.5} cy={12} r={1.3} fill="#FBF7EE" />
+      </G>
+    </>
+  ),
+  checkers: (
+    <>
+      <Rect width={64} height={64} rx={14} fill="#3F6B4A" />
+      <Path d="M0 14 A14 14 0 0 1 14 0 H16 V16 H0 Z M32 0 H48 V16 H32 Z M16 16 H32 V32 H16 Z M48 16 H64 V32 H48 Z M0 32 H16 V48 H0 Z M32 32 H48 V48 H32 Z M16 48 H32 V64 H16 Z M48 48 H64 V50 A14 14 0 0 1 50 64 H48 Z" fill="#F1E3C6" />
+      <Circle cx={26} cy={42} r={13} fill="#1E1B19" stroke="#5A524C" strokeWidth={2} />
+      <Circle cx={26} cy={42} r={8} fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth={1.5} />
+      <Circle cx={39} cy={27} r={13} fill="#B71C2E" />
+      <Circle cx={39} cy={23} r={13} fill="#E5243F" stroke="#FF8A9A" strokeWidth={2} />
+      <Path d="M31.5 26 L33.5 17.5 L36.5 21 L39 15.5 L41.5 21 L44.5 17.5 L46.5 26 Z" fill="#F6D446" />
+    </>
+  ),
+  penalty: (
+    <>
+      <Rect width={64} height={64} rx={14} fill="#2E7D3F" />
+      <Rect x={0} y={40} width={64} height={24} fill="#348A46" />
+      <Path d="M9 40 V12 H55 V40" stroke="#fff" strokeWidth={4} fill="none" strokeLinejoin="round" />
+      <Path d="M15 14 V40 M21 14 V40 M27 14 V40 M33 14 V40 M39 14 V40 M45 14 V40 M51 14 V40 M11 20 H53 M11 26 H53 M11 32 H53" stroke="rgba(255,255,255,0.3)" strokeWidth={1} />
+      <Circle cx={44} cy={22} r={7.5} fill="#fff" stroke={INK} strokeWidth={1.2} />
+      <Polygon points="44,18.5 47.3,20.9 46,24.8 42,24.8 40.7,20.9" fill={INK} />
+      <Path d="M30 56 Q36 36 40 27" stroke="#FFD21F" strokeWidth={2} strokeDasharray="3 3" fill="none" strokeLinecap="round" />
+      <Circle cx={30} cy={57} r={2.5} fill="#fff" />
+    </>
+  ),
   garden: (
     <>
       <Rect width={64} height={64} rx={14} fill="#CDEBC4" />

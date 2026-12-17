@@ -11,7 +11,7 @@ import { RankingsBoard } from '@/components/rankings';
 import { GridSkeleton } from '@/components/skeleton';
 import { useTabBarSpace } from '@/components/tab-bar-space';
 import { AvatarStack, Button, CoinBalance, Empty, LiveBadge, PillTabs, ScreenTitle, SectionHeader, Tag, TextTabs, Txt } from '@/components/ui';
-import { gameFilters, games, leaderboard, type Game, type GameFilter } from '@/data/sample';
+import { categoryInfo, gameCategories, games, leaderboard, type Game, type GameCategory } from '@/data/sample';
 import { api } from '@/lib/api';
 import { useGameRequests } from '@/lib/match';
 import { useSession } from '@/lib/session';
@@ -28,16 +28,19 @@ function openGame(id: string) {
 export default function GamesScreen() {
   const colors = useColors();
   const styles = useStyles();
-  const [filter, setFilter] = useState<GameFilter>('All');
+  const [filter, setFilter] = useState<GameCategory>('All');
   const [view, setView] = useState<(typeof views)[number]>('Games');
   const [playOnline, setPlayOnline] = useState(false);
   const { signedIn, requireAuth, me } = useSession();
   const requests = useGameRequests(signedIn);
   const waiting = (requests.data?.incoming.length ?? 0) + (requests.data?.mine.filter((m) => m.myTurn).length ?? 0);
   const space = useTabBarSpace();
-  // On All, the cozy games sit in their own strip above, so Play now skips them.
-  const shown = filter === 'All' ? games.filter((g) => !g.playOnLive) : games.filter((g) => g.mode === filter);
-  const cozy = games.filter((g) => g.playOnLive);
+  // All shows every kind in its own section; a tab shows just that kind. Cozy games are a strip.
+  const sections = (filter === 'All' ? (['Board', 'Cards', 'Sports', 'Party'] as const) : filter === 'Cozy' ? [] : [filter]).map((c) => ({
+    category: c,
+    list: games.filter((g) => g.category === c),
+  }));
+  const cozy = games.filter((g) => g.category === 'Cozy');
   const { width } = useWindowDimensions();
   const cardWidth = (width - gutter * 2 - 10) / 2;
 
@@ -52,7 +55,7 @@ export default function GamesScreen() {
       {view === 'Requests' && <GameRequests bottom={space} />}
       {view === 'Games' && (
       <>
-      <TextTabs options={gameFilters} value={filter} onChange={setFilter} />
+      <TextTabs options={gameCategories} value={filter} onChange={setFilter} />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 + space }}>
         <View style={styles.hero}>
@@ -98,11 +101,25 @@ export default function GamesScreen() {
           </View>
         </Pressable>
 
+        {sections.map(({ category, list }) => (
+          <View key={category}>
+            <SectionHeader title={categoryInfo[category].title} action={String(list.length)} />
+            <Txt size={13} color={colors.muted} style={styles.cozyNote}>
+              {categoryInfo[category].note}
+            </Txt>
+            <View style={styles.grid}>
+              {list.map((g) => (
+                <GameCard key={g.id} game={g} width={cardWidth} />
+              ))}
+            </View>
+          </View>
+        ))}
+
         {(filter === 'All' || filter === 'Cozy') && (
           <>
-            <SectionHeader title="Chill and go live" />
+            <SectionHeader title={categoryInfo.Cozy.title} />
             <Txt size={13} color={colors.muted} style={styles.cozyNote}>
-              Relaxed solo games. Go live while you play and let people drop in, chat and send gifts.
+              {categoryInfo.Cozy.note}
             </Txt>
             <ScrollView showsVerticalScrollIndicator={false} horizontal showsHorizontalScrollIndicator={false} style={styles.cozyScroll} contentContainerStyle={styles.cozyRow}>
               {cozy.map((g) => (
@@ -118,12 +135,6 @@ export default function GamesScreen() {
           </>
         )}
 
-        <SectionHeader title={filter === 'All' ? 'Play now' : filter} action="See all" />
-        <View style={styles.grid}>
-          {shown.map((g) => (
-            <GameCard key={g.id} game={g} width={cardWidth} />
-          ))}
-        </View>
       </ScrollView>
       </>
       )}

@@ -27,7 +27,7 @@ import type { Palette, Scheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
 
-const games = ['whot', 'truth-dare', 'ludo', 'snakes', 'trivia', 'draw-guess'];
+const games = ['whot', 'truth-dare', 'ludo', 'snakes', 'trivia', 'draw-guess', 'chess', 'checkers', 'penalty'];
 
 /** Colours for the navigator itself (screen backgrounds during transitions). */
 function navTheme(scheme: Scheme, colors: Palette): Theme {
