@@ -14,6 +14,7 @@ import type { WhotState } from '@/lib/games/whot';
 import { haptics } from '@/lib/haptics';
 import { createMatch, MATCH_GAMES, MATCH_NAMES, MAX_OPPONENTS, useMatch, useSecondsLeft, type Match, type MatchAction, type MatchGame, type MatchPlayer } from '@/lib/match';
 import { useSocketEvent } from '@/lib/realtime';
+import { useSession } from '@/lib/session';
 import type { LiveDetail, Person } from '@/lib/types';
 
 /*
@@ -32,6 +33,8 @@ export const DICE_ROW = 80;
 
 const tint: Record<Color, string> = { red: '#E2483D', green: '#2FA35B', yellow: '#EDB92E', blue: '#2F7FE0' };
 const SPEAKING = '#25D366';
+/** The host's "wants to play you" bar, which takes its room from the board. */
+const REQUEST_H = 62;
 
 /** The game in a live: from the live's details, then kept current as games start in the room. */
 export function useLiveGame(liveId: string, initial: LiveGame | null | undefined) {
@@ -64,6 +67,7 @@ type Props = {
 export function LiveGameStage({ liveId, game, meId, isHost, width, height, onClose }: Props) {
   const m = useMatch<LudoState | WhotState>(game.id);
   const match = m.match;
+  const { requireAuth } = useSession();
   const [busy, setBusy] = useState(false);
   const status = match?.status;
   // A game called off before it started just goes away.
@@ -94,18 +98,29 @@ export function LiveGameStage({ liveId, game, meId, isHost, width, height, onClo
   const playing = match.status === 'playing' || match.status === 'done';
   const seated = match.me === 'joined' && !match.watching;
   // Ludo's board takes all the room; a Whot table and the waiting card need less, and the chat gets the rest.
-  const area = playing && match.game === 'ludo' ? height : Math.min(height, playing && seated ? 420 : 300);
+  const full = playing && match.game === 'ludo' ? height : Math.min(height, playing && seated ? 420 : 300);
   const leave = () =>
-    Alert.alert('Leave the game?', 'The computer plays your seat for the rest of it, and it counts as a loss.', [
+    Alert.alert(match.solo ? 'End this game?' : 'Leave the game?', match.solo ? 'It’s practice against the computer, so nothing is lost.' : 'The computer plays your seat for the rest of it, and it counts as a loss.', [
       { text: 'Keep playing', style: 'cancel' },
       { text: 'Leave', style: 'destructive', onPress: () => void run(m.leave) },
     ]);
   const others = match.players.filter((p) => !p.host && !p.bot && p.status !== 'declined').map((p) => p.person.id);
+  const computers = match.players.filter((p) => p.bot && p.person.id.startsWith('cpu:')).length;
   const again = () =>
     void run(async () => {
-      if (!others.length) return;
-      await createMatch(match.game, others, liveId);
+      if (match.solo) await createMatch(match.game, [], liveId, Math.max(1, computers));
+      else if (others.length) await createMatch(match.game, others, liveId);
     });
+  /** Watching a host play the computer: ask to take a seat against them for real. */
+  const open = match.solo && match.status === 'playing' && !isHost;
+  const ask = () => {
+    if (!requireAuth('play games')) return;
+    haptics.press();
+    void run(m.ask);
+  };
+  const request = isHost && match.status === 'playing' ? match.requests?.[0] : undefined;
+  // The host's request bar takes its room from the board.
+  const area = request ? full - REQUEST_H : full;
 
   return (
     <View style={styles.wrap}>
@@ -116,14 +131,29 @@ export function LiveGameStage({ liveId, game, meId, isHost, width, height, onClo
         </Txt>
         <View style={styles.livePill}>
           <Txt size={9} weight="bold" color="#fff">
-            {match.status === 'waiting' ? 'STARTING' : match.status === 'done' ? 'FINISHED' : 'LIVE GAME'}
+            {match.status === 'waiting' ? 'STARTING' : match.status === 'done' ? 'FINISHED' : match.solo ? 'VS COMPUTER' : 'LIVE GAME'}
           </Txt>
         </View>
         <View style={{ flex: 1 }} />
+        {open &&
+          (match.me === 'requested' ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Cancel your ask to play" onPress={() => void run(m.leave)} hitSlop={8} style={styles.headBtn}>
+              <Txt size={11} weight="semibold" color="rgba(255,255,255,0.8)">
+                Asked · Cancel
+              </Txt>
+            </Pressable>
+          ) : (
+            <Pressable accessibilityRole="button" onPress={ask} disabled={busy} hitSlop={8} style={[styles.headBtn, styles.askBtn]}>
+              <Icon name="games" size={13} color="#121212" />
+              <Txt size={11} weight="bold" color="#121212">
+                {match.me === 'declined' ? 'Ask again' : 'Ask to play'}
+              </Txt>
+            </Pressable>
+          ))}
         {seated && match.status === 'playing' && (
           <Pressable accessibilityRole="button" onPress={leave} hitSlop={8} style={styles.headBtn}>
             <Txt size={11} weight="semibold" color="rgba(255,255,255,0.8)">
-              Leave game
+              {match.solo ? 'End game' : 'Leave game'}
             </Txt>
           </Pressable>
         )}
@@ -135,6 +165,26 @@ export function LiveGameStage({ liveId, game, meId, isHost, width, height, onClo
       </View>
 
       <Strip match={match} meId={meId} />
+
+      {request && (
+        <View style={styles.request}>
+          <PersonAvatar person={request} size={34} ring="#FFD21F" />
+          <View style={{ flex: 1 }}>
+            <Txt size={13} weight="bold" color="#fff" numberOfLines={1}>
+              {request.name} wants to play you
+            </Txt>
+            <Txt size={11} color="rgba(255,255,255,0.7)" numberOfLines={1}>
+              {(match.requests?.length ?? 0) > 1 ? `+${match.requests!.length - 1} more asking · ` : ''}Yes ends this game and brings them on stage
+            </Txt>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Say no to ${request.name}`} disabled={busy} onPress={() => void run(() => m.answer(request.id, false))} style={styles.answer}>
+            <Icon name="x" size={16} color="#fff" />
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Play ${request.name}`} disabled={busy} onPress={() => void run(() => m.answer(request.id, true))} style={[styles.answer, { backgroundColor: '#FFD21F' }]}>
+            <Icon name="check" size={16} color="#121212" strokeWidth={2.6} />
+          </Pressable>
+        </View>
+      )}
 
       <View style={{ height: area, alignItems: 'center', justifyContent: 'center' }}>
         {playing && match.state ? (
@@ -151,10 +201,10 @@ export function LiveGameStage({ liveId, game, meId, isHost, width, height, onClo
                   {match.winner ? (match.winner.id === meId ? 'You won!' : `${match.winner.name} won`) : 'Game over'}
                 </Txt>
                 <Txt size={13} color="rgba(255,255,255,0.75)">
-                  {MATCH_NAMES[match.game]} · the win counts in Rankings
+                  {match.solo ? 'Practice against the computer · not ranked' : `${MATCH_NAMES[match.game]} · the win counts in Rankings`}
                 </Txt>
                 <View style={styles.resultBtns}>
-                  {isHost && others.length > 0 && <Button label="Play again" disabled={busy} onPress={again} />}
+                  {isHost && (match.solo || others.length > 0) && <Button label="Play again" disabled={busy} onPress={again} />}
                   <Button label="Close" variant="ghost" onPress={onClose} />
                 </View>
               </Animated.View>
@@ -219,7 +269,7 @@ function Strip({ match, meId }: { match: Match<LudoState | WhotState>; meId?: st
             <View style={styles.label}>
               <Txt size={11} weight="bold" color="#fff" numberOfLines={1}>
                 {p.person.id === meId ? 'You' : p.person.name.split(' ')[0]}
-                {p.bot ? ' · CPU' : ''}
+                {p.bot && !p.person.id.startsWith('cpu:') ? ' · CPU' : ''}
               </Txt>
               <Txt size={10} color="rgba(255,255,255,0.8)" numberOfLines={1}>
                 {ludo
@@ -280,6 +330,7 @@ function Waiting({ match, isHost, busy, run, actions }: { match: Match; isHost: 
 export function StartGameSheet({ open, onClose, liveId, guests }: { open: boolean; onClose: () => void; liveId: string; guests: Person[] }) {
   const [game, setGame] = useState<MatchGame>('ludo');
   const [picked, setPicked] = useState<string[]>([]);
+  const [computers, setComputers] = useState(1);
   const [busy, setBusy] = useState(false);
   const chosen = picked.filter((id) => guests.some((g) => g.id === id));
   const toggle = (id: string) => {
@@ -289,7 +340,7 @@ export function StartGameSheet({ open, onClose, liveId, guests }: { open: boolea
   const startGame = async () => {
     setBusy(true);
     try {
-      await createMatch(game, chosen, liveId);
+      await createMatch(game, chosen, liveId, chosen.length ? undefined : computers);
       haptics.success();
       setPicked([]);
       onClose();
@@ -338,15 +389,36 @@ export function StartGameSheet({ open, onClose, liveId, guests }: { open: boolea
           })}
         </View>
       ) : (
-        <Txt size={13} color="rgba(255,255,255,0.7)">
-          Games are played with people on your stage. Accept someone’s request to join the stage first.
+        <Txt size={13} color="rgba(255,255,255,0.7)" style={{ marginTop: 6, marginBottom: 4 }}>
+          No one on your stage yet.
         </Txt>
       )}
+      {!chosen.length && (
+        <View style={styles.cpuBox}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Txt size={14} weight="bold" color="#fff">
+              Play the computer
+            </Txt>
+            <Txt size={12} color="rgba(255,255,255,0.65)">
+              Practice, not ranked. Anyone can ask to play you, and you choose.
+            </Txt>
+          </View>
+          <View style={styles.counts}>
+            {[1, 2, 3].map((n) => (
+              <Pressable key={n} accessibilityRole="button" accessibilityLabel={`${n} computer player${n > 1 ? 's' : ''}`} accessibilityState={{ selected: computers === n }} onPress={() => setComputers(n)} style={[styles.count, computers === n && styles.countOn]}>
+                <Txt size={13} weight="bold" color={computers === n ? '#121212' : '#fff'}>
+                  {n}
+                </Txt>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      )}
       <Button
-        label={chosen.length ? `Ask ${chosen.length === 1 ? guests.find((g) => g.id === chosen[0])?.name.split(' ')[0] : `${chosen.length} people`} to play` : 'Pick who plays'}
+        label={chosen.length ? `Ask ${chosen.length === 1 ? guests.find((g) => g.id === chosen[0])?.name.split(' ')[0] : `${chosen.length} people`} to play` : `Play ${computers === 1 ? 'the computer' : `${computers} computers`}`}
         size="lg"
         block
-        disabled={busy || !chosen.length}
+        disabled={busy}
         onPress={() => void startGame()}
       />
     </Sheet>
@@ -368,6 +440,13 @@ const styles = StyleSheet.create({
   waiting: { alignItems: 'center', gap: 10, paddingHorizontal: 20 },
   result: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 18, backgroundColor: 'rgba(8,8,10,0.78)' },
   resultBtns: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  cpuBox: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginBottom: 14, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.06)' },
+  counts: { flexDirection: 'row', gap: 6 },
+  count: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)' },
+  countOn: { backgroundColor: '#FFD21F' },
+  askBtn: { flexDirection: 'row', gap: 4, backgroundColor: '#FFD21F' },
+  request: { height: REQUEST_H - 8, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, borderRadius: 16, backgroundColor: '#17171B', borderWidth: 1, borderColor: 'rgba(255,210,31,0.5)' },
+  answer: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
   games: { flexDirection: 'row', gap: 10, marginVertical: 12 },
   gameOpt: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: 14, borderRadius: 16, borderWidth: 2, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.05)' },
   gameOptOn: { borderColor: '#FFD21F', backgroundColor: 'rgba(255,210,31,0.08)' },

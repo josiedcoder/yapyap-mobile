@@ -11,7 +11,7 @@ import { errorMessage } from '@/lib/api';
 import type { LudoState } from '@/lib/games/ludo';
 import type { WhotState } from '@/lib/games/whot';
 import { haptics } from '@/lib/haptics';
-import { createMatch, MATCH_NAMES, shareMatch, useMatch, type Match, type MatchPlayer } from '@/lib/match';
+import { askToPlay, createMatch, MATCH_NAMES, shareMatch, useLiveTables, useMatch, type Match, type MatchPlayer } from '@/lib/match';
 import { AlwaysDark } from '@/lib/theme';
 import { palettes } from '@/theme';
 import { Ludo } from '../play/ludo';
@@ -197,6 +197,20 @@ function Lobby({
               <PlayerRow key={p.person.id} p={p} />
             ))}
           </View>
+          {finding && (
+            <LiveTables
+              match={match}
+              busy={busy}
+              onAsk={(t) =>
+                void run(async () => {
+                  // Out of the queue, ask the host, and watch their live while they decide.
+                  await actions.leave();
+                  await askToPlay(t.matchId);
+                  router.replace({ pathname: '/live/[id]', params: { id: t.liveId } });
+                })
+              }
+            />
+          )}
           {!!error && (
             <Txt size={13} color="#FFB3B3" style={{ textAlign: 'center' }}>
               {error}
@@ -257,6 +271,33 @@ function Lobby({
           )}
         </View>
       </SafeAreaView>
+    </View>
+  );
+}
+
+/** Hosts playing the computer in their live, who'd take a real player: ask one while you wait. */
+function LiveTables({ match, busy, onAsk }: { match: Match; busy: boolean; onAsk: (t: NonNullable<ReturnType<typeof useLiveTables>['data']>[number]) => void }) {
+  const tables = useLiveTables(match.game).data ?? [];
+  if (!tables.length) return null;
+  return (
+    <View style={styles.players}>
+      <Txt size={12} weight="bold" color="rgba(255,255,255,0.6)" style={{ marginTop: 8 }}>
+        OR PLAY SOMEONE WHO’S LIVE
+      </Txt>
+      {tables.slice(0, 3).map((t) => (
+        <View key={t.matchId} style={styles.player}>
+          <PersonAvatar person={t.host} size={40} ring="#E5243F" />
+          <View style={{ flex: 1 }}>
+            <Txt weight="bold" color={palette.white} numberOfLines={1}>
+              {t.host.name}
+            </Txt>
+            <Txt size={12} color="rgba(255,255,255,0.65)" numberOfLines={1}>
+              Live vs the computer{t.viewers ? ` · ${t.viewers} watching` : ''}
+            </Txt>
+          </View>
+          <Button label="Ask to play" size="sm" disabled={busy} onPress={() => onAsk(t)} />
+        </View>
+      ))}
     </View>
   );
 }

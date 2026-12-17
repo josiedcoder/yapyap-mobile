@@ -12,7 +12,7 @@ export type MatchGame = (typeof MATCH_GAMES)[number];
 export const MATCH_NAMES: Record<MatchGame, string> = { ludo: 'Ludo', whot: 'Whot' };
 export const MAX_OPPONENTS = 3;
 
-export type MatchPlayer = { person: Person; status: 'invited' | 'joined' | 'declined' | 'left'; seat: number | null; bot: boolean; host: boolean };
+export type MatchPlayer = { person: Person; status: 'invited' | 'joined' | 'declined' | 'left' | 'requested'; seat: number | null; bot: boolean; host: boolean };
 
 export type Match<S = unknown> = {
   id: string;
@@ -33,6 +33,10 @@ export type Match<S = unknown> = {
   /** Watching a game in a live: seat 0 is the host and every hand is face down. */
   watching?: boolean;
   liveId?: string | null;
+  /** The host against the computer in their live: practice (not ranked), and anyone can ask to play. */
+  solo?: boolean;
+  /** People asking to play the host instead (only the host gets these). */
+  requests?: Person[];
   createdAt: string;
 };
 
@@ -78,6 +82,13 @@ export function useMatch<S>(id: string | undefined) {
     join: () => post('/join'),
     start: () => post('/start'),
     leave: () => post('/leave'),
+    /** Ask a host playing the computer to play you instead. */
+    ask: () => post('/ask'),
+    /** The host's answer to someone asking to play. Yes ends the computer game and starts a real one. */
+    answer: async (userId: string, yes: boolean) => {
+      await api(`/games/matches/${id}/requests/${userId}/${yes ? 'accept' : 'decline'}`, { method: 'POST' });
+      void query.refetch();
+    },
     decline: () => api(`/games/matches/${id}/decline`, { method: 'POST' }).then(() => qc.invalidateQueries({ queryKey: ['game-requests'] })),
   };
 }
@@ -94,8 +105,25 @@ export function useGameRequests(enabled = true) {
 }
 
 /** Asks people to play; with nobody, opens a match to share as a link. */
-export async function createMatch(game: MatchGame, people: string[], liveId?: string) {
-  return api<Match>('/games/matches', { method: 'POST', body: { game, people, liveId } });
+export async function createMatch(game: MatchGame, people: string[], liveId?: string, computers?: number) {
+  return api<Match>('/games/matches', { method: 'POST', body: { game, people, liveId, computers } });
+}
+
+export type LiveTable = { matchId: string; game: MatchGame; liveId: string; title: string | null; viewers: number; host: Person };
+
+/** Hosts playing the computer in their live right now, who'd take a real player. */
+export function useLiveTables(game: MatchGame | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ['live-tables', game],
+    enabled,
+    queryFn: () => api<{ games: LiveTable[] }>(`/games/live${game ? `?game=${game}` : ''}`).then((r) => r.games),
+    refetchInterval: 15_000,
+  });
+}
+
+/** Asks a host playing the computer to play you. */
+export async function askToPlay(matchId: string) {
+  return api<Match>(`/games/matches/${matchId}/ask`, { method: 'POST' });
 }
 
 /** Play anyone: pairs you with someone looking for this game, or puts you first in line. */
