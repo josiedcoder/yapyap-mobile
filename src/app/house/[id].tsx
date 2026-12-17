@@ -5,7 +5,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { askAgain } from '@/components/houses-browser';
+import { askAgain, houseWelcome, shortTime } from '@/components/houses-browser';
 import { Icon } from '@/components/icon';
 import { AvatarStack, Button, Coin, Empty, Field, Header, IconButton, ListRow, LiveBadge, Media, PersonAvatar, PremiumBadge, Sheet, Txt, VerifiedTick } from '@/components/ui';
 import { ChatSkeleton, DetailSkeleton } from '@/components/skeleton';
@@ -222,7 +222,7 @@ export default function HouseScreen() {
             {h.name}
           </Txt>
           <Txt size={12} color={colors.muted}>
-            {h.members} members{h.online ? ` · ${h.online} online` : ''}
+            {h.members} {h.memberCount === 1 ? 'member' : 'members'}{h.online ? ` · ${h.online} online` : ''}
           </Txt>
         </View>
         {h.isHost && <IconButton name="video" label="Start a house live" onPress={() => router.push({ pathname: '/go-live', params: { house: h.id } })} />}
@@ -351,6 +351,10 @@ export default function HouseScreen() {
           )}
           <ScrollView showsVerticalScrollIndicator={false} ref={scroll} contentContainerStyle={styles.feed} onContentSizeChange={onContentSize}>
             {postsQuery.isPending && <ChatSkeleton />}
+            {/* A new house: its description, from the host, until someone posts. */}
+            {!postsQuery.isPending && canRead && !posts.some((p) => p.kind !== 'system') && (
+              <Post p={{ id: 'welcome', kind: 'text', by: h.host, text: houseWelcome(h), time: h.createdAt ? shortTime(h.createdAt) : '' }} mine={false} onVote={() => {}} />
+            )}
             {posts.map((p, i) => (
               <View key={p.id} style={{ gap: 10 }}>
                 {i === firstNew && (

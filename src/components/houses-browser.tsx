@@ -258,6 +258,11 @@ export function HouseCard({ h }: { h: House }) {
   );
 }
 
+/** A new house's first message, until people start talking: its description, from the host. */
+export function houseWelcome(h: Pick<House, 'about' | 'name'>) {
+  return h.about.trim() || `Welcome to ${h.name}! Say hi and introduce yourself 👋`;
+}
+
 /** One of your houses: cover (ringed red when it's live), role, the latest message, who's around, unread. */
 /** Your house in Houses: like a chat in an inbox, with a label for what's new and the newest unread messages. */
 function YourHouse({ h }: { h: House }) {
@@ -290,13 +295,7 @@ function YourHouse({ h }: { h: House }) {
             <Txt size={13} color={colors.alert} numberOfLines={1}>
               Membership ended · renew to read and post
             </Txt>
-          ) : (
-            !recent.length && (
-              <Txt size={13} color={colors.muted} numberOfLines={1}>
-                {h.last ?? h.about}
-              </Txt>
-            )
-          )}
+          ) : null}
           {!h.expired && (
             <View style={styles.meta}>
               <Txt size={11} color={colors.muted}>
@@ -327,6 +326,26 @@ function YourHouse({ h }: { h: House }) {
         </View>
       </View>
 
+      {!h.expired && !recent.length && (
+        <View style={styles.unreadList}>
+          <View style={styles.unreadMsg}>
+            <PersonAvatar person={h.host} size={22} ring="transparent" />
+            <Txt size={13} numberOfLines={2} style={{ flex: 1 }}>
+              <Txt size={13} weight="bold" color={colors.muted}>
+                {h.isHost ? 'You' : h.host.name.split(' ')[0]}{' '}
+              </Txt>
+              <Txt size={13} color={colors.muted}>
+                {houseWelcome(h)}
+              </Txt>
+            </Txt>
+            {!!h.createdAt && (
+              <Txt size={11} color={colors.muted}>
+                {shortTime(h.createdAt)}
+              </Txt>
+            )}
+          </View>
+        </View>
+      )}
       {recent.length > 0 && (
         <View style={styles.unreadList}>
           {recent.map((m) => (
@@ -364,19 +383,18 @@ function Online({ n }: { n: number }) {
   );
 }
 
-/** "now", "5m", "3h", "Yesterday", "Mon", then "12 Dec": for message times in lists. */
-function shortTime(iso: string) {
-  const t = new Date(iso);
-  const mins = Math.floor((Date.now() - t.getTime()) / 60000);
+/** How long ago, short: "now", "5m", "3h", "2d", "3w", then "1y": for message times in lists. */
+export function shortTime(iso: string) {
+  const mins = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
   if (mins < 1) return 'now';
   if (mins < 60) return `${mins}m`;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  if (t >= today) return `${Math.floor(mins / 60)}h`;
-  const days = Math.ceil((today.getTime() - t.getTime()) / 86400000);
-  if (days <= 1) return 'Yesterday';
-  if (days < 7) return t.toLocaleDateString('en', { weekday: 'short' });
-  return t.toLocaleDateString('en', { day: 'numeric', month: 'short' });
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d`;
+  const weeks = Math.floor(days / 7);
+  if (weeks < 52) return `${weeks}w`;
+  return `${Math.floor(days / 365)}y`;
 }
 
 /** "651 members", "1 member". */

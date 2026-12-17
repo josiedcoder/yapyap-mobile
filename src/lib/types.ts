@@ -157,6 +157,8 @@ export type House = {
   tags: string[];
   isHost: boolean;
   liveId: string | null;
+  /** When the host made it. */
+  createdAt?: string;
   requests?: Person[];
 };
 
