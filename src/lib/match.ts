@@ -30,6 +30,9 @@ export type Match<S = unknown> = {
   winner: Person | null;
   /** A quick match still looking for a second player. */
   open?: boolean;
+  /** Watching a game in a live: seat 0 is the host and every hand is face down. */
+  watching?: boolean;
+  liveId?: string | null;
   createdAt: string;
 };
 
@@ -91,8 +94,8 @@ export function useGameRequests(enabled = true) {
 }
 
 /** Asks people to play; with nobody, opens a match to share as a link. */
-export async function createMatch(game: MatchGame, people: string[]) {
-  return api<Match>('/games/matches', { method: 'POST', body: { game, people } });
+export async function createMatch(game: MatchGame, people: string[], liveId?: string) {
+  return api<Match>('/games/matches', { method: 'POST', body: { game, people, liveId } });
 }
 
 /** Play anyone: pairs you with someone looking for this game, or puts you first in line. */
@@ -123,6 +126,10 @@ export type OnlineTable<S> = {
   onLeave: () => void;
   /** Ask the same people for another game. */
   rematch: () => void;
+  /** Inside a live: just the table, this wide, with no top bar, players or result sheet (the live shows those). */
+  embedded?: { width: number; height: number };
+  /** Watching, not playing: nothing to tap, and nobody is "you". */
+  watching?: boolean;
 };
 
 /** Seconds until the computer plays this turn; null without a deadline. */

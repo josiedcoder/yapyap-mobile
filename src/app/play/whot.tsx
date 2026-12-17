@@ -50,10 +50,13 @@ export function WhotTable({ online }: { online?: OnlineTable<WhotState> }) {
   const [nope, setNope] = useState(false);
   const seen = useRef(0);
   const { width } = useWindowDimensions();
+  /** Watching a game in a live: seat 0 is the host, and every hand is face down. */
+  const watching = !!online?.watching;
+  const embedded = online?.embedded;
   // Five cards fit across the screen; more scroll sideways.
-  const cardWidth = Math.min(70, Math.floor((Math.min(width, 600) - 32 - 6 * 4) / 5));
+  const cardWidth = Math.min(embedded ? 58 : 70, Math.floor((Math.min(embedded?.width ?? width, 600) - 32 - 6 * 4) / 5));
 
-  const names = online ? online.seats.map((s, i) => (i === 0 ? 'You' : s.person.name)) : ['You', ...bots.map((b) => b.name)];
+  const names = online ? online.seats.map((s, i) => (i === 0 && !watching ? 'You' : s.person.name)) : ['You', ...bots.map((b) => b.name)];
   /** Your move: sent to the server online, played straight away against the computer. */
   const send = (action: { type: 'play'; cardId: string; request?: Shape } | { type: 'market' }) => {
     if (!game) return;
@@ -92,6 +95,7 @@ export function WhotTable({ online }: { online?: OnlineTable<WhotState> }) {
     if (!game) return;
     const fresh = game.events.slice(seen.current);
     seen.current = game.events.length;
+    if (watching) return;
     if (game.winner !== undefined && fresh.length) {
       if (game.winner === 0) haptics.success();
       else haptics.warning();
@@ -99,11 +103,11 @@ export function WhotTable({ online }: { online?: OnlineTable<WhotState> }) {
     }
     if (fresh.some((e) => e.kind === 'market' && e.seat === 0 && (e.reason === 'pick2' || e.reason === 'pick3'))) haptics.warning();
     else if (fresh.some((e) => e.kind === 'skip' && e.seat === 0)) haptics.warning();
-  }, [game]);
+  }, [game, watching]);
 
   if (!game) return online ? <View style={styles.screen} /> : <Setup opponents={opponents} setOpponents={setOpponents} onStart={start} />;
 
-  const myTurn = game.turn === 0 && game.winner === undefined && !sending;
+  const myTurn = !watching && game.turn === 0 && game.winner === undefined && !sending;
   const hand = [...game.hands[0]].sort((a, b) => shapes.indexOf(a.shape as never) - shapes.indexOf(b.shape as never) || a.n - b.n);
   const anyPlayable = myTurn && hand.some((c) => canPlay(game, c));
   const last = game.events[game.events.length - 1];
@@ -138,8 +142,11 @@ export function WhotTable({ online }: { online?: OnlineTable<WhotState> }) {
     send({ type: 'market' });
   };
 
-  const status =
-    game.winner !== undefined
+  const status = watching
+    ? game.winner !== undefined
+      ? `${names[game.winner]} checked up`
+      : `${names[game.turn]}’s turn`
+    : game.winner !== undefined
       ? game.winner === 0
         ? 'Check up! You won'
         : `${names[game.winner]} checked up`
@@ -153,6 +160,113 @@ export function WhotTable({ online }: { online?: OnlineTable<WhotState> }) {
             : 'Nothing fits · go to market'
           : `${names[game.turn]} is playing…`;
   const clock = online && secondsLeft !== null && game.winner === undefined && secondsLeft <= 20 ? ` · ${secondsLeft}s` : '';
+
+  const pileW = embedded ? 60 : 78;
+  const topW = embedded ? 72 : 92;
+  const tableEl = (
+    <View style={[styles.table, embedded && styles.tableEmbedded]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Market, ${game.market.length} cards`}
+        onPress={market}
+        disabled={!myTurn}
+        style={[styles.pileBox, myTurn && !anyPlayable && styles.marketHint]}>
+        <View>
+          <CardBack width={pileW} style={styles.stack2} />
+          <CardBack width={pileW} style={styles.stack1} />
+          <CardBack width={pileW} />
+        </View>
+        <Txt size={12} weight="semibold" color="rgba(255,255,255,0.8)">
+          Market · {game.market.length}
+        </Txt>
+      </Pressable>
+      <View style={styles.pileBox}>
+        <WhotCard card={top(game)} width={topW} />
+        {game.request ? (
+          <View style={styles.request}>
+            <Txt size={12} weight="semibold" color={palette.white}>
+              Asked for
+            </Txt>
+            <View style={styles.requestMark}>
+              <ShapeMark shape={game.request} size={14} />
+            </View>
+            <Txt size={12} weight="bold" color={palette.white}>
+              {shapeName[game.request]}
+            </Txt>
+          </View>
+        ) : (
+          <Txt size={12} weight="semibold" color="rgba(255,255,255,0.8)">
+            On the table
+          </Txt>
+        )}
+      </View>
+    </View>
+  );
+  const statusEl = (
+    <View style={[styles.statusBox, embedded && styles.statusEmbedded]}>
+      {last && (
+        <Txt size={13} color="rgba(255,255,255,0.75)" style={{ textAlign: 'center' }}>
+          {describe(last, names, watching)}
+        </Txt>
+      )}
+      <Txt size={18} weight="display" color={nope ? '#FFB3B3' : palette.white} style={{ textAlign: 'center' }}>
+        {status}
+        {clock}
+      </Txt>
+    </View>
+  );
+  const handEl = (
+    <View style={styles.mine}>
+      <View style={styles.mineHead}>
+        {online?.seats[0] ? <PersonAvatar person={online.seats[0].person} size={30} ring={myTurn ? palette.white : 'transparent'} /> : <Avatar initial={me.initial} source={me.avatar} size={30} ring={myTurn ? palette.white : 'transparent'} />}
+        <Txt weight="bold" color={palette.white} style={{ flex: 1 }}>
+          You · {hand.length === 1 ? 'Last card!' : `${hand.length} cards`}
+        </Txt>
+        {myTurn && (
+          <Button label="Go to market" variant={anyPlayable ? 'ghost' : 'primary'} size="sm" haptic={false} onPress={market} />
+        )}
+      </View>
+      <ScrollView showsVerticalScrollIndicator={false} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hand}>
+        {hand.map((c) => {
+          const ok = myTurn && canPlay(game, c);
+          return (
+            <Pressable key={c.id} accessibilityRole="button" accessibilityState={{ disabled: !ok }} onPress={() => tapCard(c)} style={{ transform: [{ translateY: ok ? -12 : 0 }] }}>
+              <WhotCard card={c} width={cardWidth} dim={myTurn && !ok} />
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+  const askSheet = (
+    <Sheet open={!!asking} onClose={() => setAsking(null)} title="Ask for a shape">
+      <Txt size={13} color={palette.muted} style={{ marginBottom: 12 }}>
+        The next player must play this shape, or a Whot.
+      </Txt>
+      <View style={styles.shapeGrid}>
+        {shapes.map((s) => (
+          <Pressable key={s} accessibilityRole="button" accessibilityLabel={shapeName[s]} onPress={() => ask(s)} style={styles.shapeBtn}>
+            <ShapeMark shape={s} size={30} />
+            <Txt size={12} weight="semibold" color="#3A2A1E">
+              {shapeName[s]}
+            </Txt>
+          </Pressable>
+        ))}
+      </View>
+    </Sheet>
+  );
+
+  if (embedded) {
+    return (
+      <View style={[styles.embedded, { width: embedded.width, height: embedded.height }]}>
+        <LinearGradient colors={felt} style={StyleSheet.absoluteFill} />
+        {tableEl}
+        {statusEl}
+        {!watching && handEl}
+        {askSheet}
+      </View>
+    );
+  }
 
   return (
     <View style={styles.screen}>
@@ -207,94 +321,12 @@ export function WhotTable({ online }: { online?: OnlineTable<WhotState> }) {
           })}
         </View>
 
-        <View style={styles.table}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Market, ${game.market.length} cards`}
-            onPress={market}
-            disabled={!myTurn}
-            style={[styles.pileBox, myTurn && !anyPlayable && styles.marketHint]}>
-            <View>
-              <CardBack width={78} style={styles.stack2} />
-              <CardBack width={78} style={styles.stack1} />
-              <CardBack width={78} />
-            </View>
-            <Txt size={12} weight="semibold" color="rgba(255,255,255,0.8)">
-              Market · {game.market.length}
-            </Txt>
-          </Pressable>
-          <View style={styles.pileBox}>
-            <WhotCard card={top(game)} width={92} />
-            {game.request ? (
-              <View style={styles.request}>
-                <Txt size={12} weight="semibold" color={palette.white}>
-                  Asked for
-                </Txt>
-                <View style={styles.requestMark}>
-                  <ShapeMark shape={game.request} size={14} />
-                </View>
-                <Txt size={12} weight="bold" color={palette.white}>
-                  {shapeName[game.request]}
-                </Txt>
-              </View>
-            ) : (
-              <Txt size={12} weight="semibold" color="rgba(255,255,255,0.8)">
-                On the table
-              </Txt>
-            )}
-          </View>
-        </View>
-
-        <View style={styles.statusBox}>
-          {last && (
-            <Txt size={13} color="rgba(255,255,255,0.75)" style={{ textAlign: 'center' }}>
-              {describe(last, names)}
-            </Txt>
-          )}
-          <Txt size={18} weight="display" color={nope ? '#FFB3B3' : palette.white} style={{ textAlign: 'center' }}>
-            {status}
-            {clock}
-          </Txt>
-        </View>
-
-        <View style={styles.mine}>
-          <View style={styles.mineHead}>
-            {online?.seats[0] ? <PersonAvatar person={online.seats[0].person} size={30} ring={myTurn ? palette.white : 'transparent'} /> : <Avatar initial={me.initial} source={me.avatar} size={30} ring={myTurn ? palette.white : 'transparent'} />}
-            <Txt weight="bold" color={palette.white} style={{ flex: 1 }}>
-              You · {hand.length === 1 ? 'Last card!' : `${hand.length} cards`}
-            </Txt>
-            {myTurn && (
-              <Button label="Go to market" variant={anyPlayable ? 'ghost' : 'primary'} size="sm" haptic={false} onPress={market} />
-            )}
-          </View>
-          <ScrollView showsVerticalScrollIndicator={false} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hand}>
-            {hand.map((c) => {
-              const ok = myTurn && canPlay(game, c);
-              return (
-                <Pressable key={c.id} accessibilityRole="button" accessibilityState={{ disabled: !ok }} onPress={() => tapCard(c)} style={{ transform: [{ translateY: ok ? -12 : 0 }] }}>
-                  <WhotCard card={c} width={cardWidth} dim={myTurn && !ok} />
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </View>
+        {tableEl}
+        {statusEl}
+        {handEl}
       </SafeAreaView>
 
-      <Sheet open={!!asking} onClose={() => setAsking(null)} title="Ask for a shape">
-        <Txt size={13} color={palette.muted} style={{ marginBottom: 12 }}>
-          The next player must play this shape, or a Whot.
-        </Txt>
-        <View style={styles.shapeGrid}>
-          {shapes.map((s) => (
-            <Pressable key={s} accessibilityRole="button" accessibilityLabel={shapeName[s]} onPress={() => ask(s)} style={styles.shapeBtn}>
-              <ShapeMark shape={s} size={30} />
-              <Txt size={12} weight="semibold" color="#3A2A1E">
-                {shapeName[s]}
-              </Txt>
-            </Pressable>
-          ))}
-        </View>
-      </Sheet>
+      {askSheet}
 
       <Sheet open={game.winner !== undefined} onClose={() => router.back()}>
         <View style={{ alignItems: 'center', gap: 8, paddingVertical: 12 }}>
@@ -333,17 +365,18 @@ export function WhotTable({ online }: { online?: OnlineTable<WhotState> }) {
   );
 }
 
-function describe(e: Event, names: string[]) {
+function describe(e: Event, names: string[], watching = false) {
   if (e.kind === 'reshuffle') return 'Market ran out · the table was shuffled back in';
   const who = names[e.seat] ?? '';
-  if (e.kind === 'skip') return e.seat === 0 ? 'Suspension · you miss this turn' : `Suspension · ${who} misses a turn`;
+  const you = !watching && e.seat === 0;
+  if (e.kind === 'skip') return you ? 'Suspension · you miss this turn' : `Suspension · ${who} misses a turn`;
   if (e.kind === 'market') {
-    if (e.reason === 'pick2') return e.seat === 0 ? 'Pick two · you picked 2' : `Pick two · ${who} picked 2`;
-    if (e.reason === 'pick3') return e.seat === 0 ? 'Pick three · you picked 3' : `Pick three · ${who} picked 3`;
+    if (e.reason === 'pick2') return you ? 'Pick two · you picked 2' : `Pick two · ${who} picked 2`;
+    if (e.reason === 'pick3') return you ? 'Pick three · you picked 3' : `Pick three · ${who} picked 3`;
     if (e.reason === 'general') return 'General market · everyone else picked 1';
-    return e.seat === 0 ? 'You went to market' : `${who} went to market`;
+    return you ? 'You went to market' : `${who} went to market`;
   }
-  const verb = e.seat === 0 ? 'You played' : `${who} played`;
+  const verb = you ? 'You played' : `${who} played`;
   const c = e.card;
   if (c.shape === 'whot') return `${verb} Whot · asked for ${shapeName[e.request ?? 'circle']}`;
   const extra = c.n === 1 ? ' · hold on' : c.n === 14 ? ' · general market' : c.n === 8 ? ' · suspension' : '';
@@ -403,6 +436,9 @@ const styles = StyleSheet.create({
   request: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 26, paddingHorizontal: 10, borderRadius: 13, backgroundColor: 'rgba(0,0,0,0.35)' },
   requestMark: { width: 20, height: 20, borderRadius: 4, backgroundColor: '#FFF8EC', alignItems: 'center', justifyContent: 'center' },
   statusBox: { gap: 4, paddingHorizontal: 20, minHeight: 64, justifyContent: 'center' },
+  statusEmbedded: { minHeight: 0, paddingVertical: 6 },
+  tableEmbedded: { gap: 24 },
+  embedded: { borderRadius: 18, overflow: 'hidden', justifyContent: 'space-between' },
   mine: { paddingTop: 10, paddingBottom: 6, backgroundColor: 'rgba(0,0,0,0.22)', borderTopLeftRadius: 22, borderTopRightRadius: 22 },
   mineHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, minHeight: 34 },
   hand: { gap: 6, paddingHorizontal: 16, paddingTop: 22, paddingBottom: 8 },

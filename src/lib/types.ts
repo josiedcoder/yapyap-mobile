@@ -95,6 +95,8 @@ export type LiveDetail = {
   messages: LiveMessage[];
   stage: { on: Person[]; requests: Person[]; invited: Person[] };
   myStage: 'requested' | 'invited' | 'on' | null;
+  /** Ludo or Whot being played in this live (or just finished). */
+  game?: { id: string; game: 'ludo' | 'whot'; status: 'waiting' | 'playing' | 'done' | 'cancelled' } | null;
   summary: LiveSummary | null;
 };
 export type MediaGrant = { url: string; token: string };

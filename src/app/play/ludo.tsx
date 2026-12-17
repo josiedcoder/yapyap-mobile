@@ -21,6 +21,8 @@ const paper = '#F7F3EA';
 const seatColors: Record<number, Color[]> = { 2: ['blue', 'green'], 3: ['blue', 'red', 'green'], 4: ['blue', 'red', 'green', 'yellow'] };
 const opponentOptions = ['1 player', '2 players', '3 players'] as const;
 const BOT_DELAY = 750;
+/** The dice and status line under the board. */
+const DICE_ROW = 86;
 
 export default function LudoScreen() {
   return (
@@ -44,6 +46,10 @@ export function Ludo({ online }: { online?: OnlineTable<LudoState> }) {
   const players = online ? online.seats.map((s) => ({ id: s.person.id, name: s.person.name, initial: s.person.initial, avatar: s.person.avatar ?? undefined })) : [me, ...bots];
   const isBot = (seat: number) => (online ? !!online.seats[seat]?.bot : seat > 0);
   const secondsLeft = useSecondsLeft(online?.deadline ?? null);
+  /** Watching a game in a live: seat 0 is the host, not you. */
+  const watching = !!online?.watching;
+  const embedded = online?.embedded;
+  const names = players.map((p, i) => (i === 0 && !watching ? 'You' : p.name));
 
   const start = () => {
     haptics.press();
@@ -96,7 +102,7 @@ export function Ludo({ online }: { online?: OnlineTable<LudoState> }) {
 
   // Computer turns, and auto-move for you when only one token can go.
   useEffect(() => {
-    if (!game || game.winner !== undefined || rollingFace !== null || sending) return;
+    if (!game || watching || game.winner !== undefined || rollingFace !== null || sending) return;
     if (game.turn !== 0) {
       if (online) return;
       const t = setTimeout(() => act(game.turn, ludoBot(game, game.turn)), BOT_DELAY);
@@ -113,12 +119,13 @@ export function Ludo({ online }: { online?: OnlineTable<LudoState> }) {
     if (!game) return;
     const fresh = game.events.slice(seen.current);
     seen.current = game.events.length;
+    if (watching) return;
     if (game.winner !== undefined && fresh.length) {
       if (game.winner === 0) haptics.success();
       else haptics.warning();
     } else if (fresh.some((e) => e.kind === 'capture' && e.victim === 0)) haptics.warning();
     else if (fresh.some((e) => e.kind === 'capture' && e.seat === 0)) haptics.success();
-  }, [game]);
+  }, [game, watching]);
 
   if (!game) {
     if (online) return <View style={styles.screen} />;
@@ -147,16 +154,18 @@ export function Ludo({ online }: { online?: OnlineTable<LudoState> }) {
     );
   }
 
-  const size = Math.min(width - 16, 560);
+  // In a live the board takes the space it's given, leaving room for the dice row under it.
+  const size = embedded ? Math.floor(Math.min(embedded.width, embedded.height - DICE_ROW)) : Math.min(width - 16, 560);
   const cell = size / 15;
-  const myTurn = game.turn === 0 && game.winner === undefined;
+  const myTurn = !watching && game.turn === 0 && game.winner === undefined;
   const mine = myTurn ? movableTokens(game, 0) : [];
   const last = game.events[game.events.length - 1];
   const myColor = game.colors[0];
 
   const clock = online && secondsLeft !== null && game.winner === undefined && secondsLeft <= 20 ? ` · ${secondsLeft}s` : '';
-  const status =
-    (game.winner !== undefined
+  const status = watching
+    ? (game.winner !== undefined ? `${players[game.winner]?.name} got all four home` : `${players[game.turn]?.name}’s turn`) + (game.winner === undefined ? clock : '')
+    : (game.winner !== undefined
       ? game.winner === 0
         ? 'All four home. You won!'
         : `${players[game.winner]?.name} got all four home`
@@ -168,6 +177,77 @@ export function Ludo({ online }: { online?: OnlineTable<LudoState> }) {
             : `You rolled ${game.dice}`
         : `${players[game.turn]?.name} is playing…`) + (game.winner === undefined ? clock : '');
   const subtitle = online ? 'Online match' : 'You vs the computer';
+
+  const table = (
+    <>
+      <View style={[styles.board, { width: size, height: size }]}>
+        <BoardArt cell={cell} />
+        {game.colors.flatMap((c, seat) =>
+          game.tokens[seat].map((p, k) => {
+            const [col, row] = tokenCell(c, p, k);
+            const stacked = game.colors.flatMap((c2, s2) => game.tokens[s2].map((p2, k2) => ({ s2, k2, at: tokenCell(c2, p2, k2) }))).filter((o) => o.at[0] === col && o.at[1] === row);
+            const idx = stacked.findIndex((o) => o.s2 === seat && o.k2 === k);
+            const shift = stacked.length > 1 ? (idx - (stacked.length - 1) / 2) * cell * 0.22 : 0;
+            const canMove = seat === 0 && mine.includes(k);
+            const d = cell * (p === HOME ? 0.5 : 0.78);
+            return (
+              <Pressable
+                key={`${c}-${k}`}
+                accessibilityRole="button"
+                accessibilityLabel={`${seat === 0 && !watching ? 'Your' : players[seat].name + '’s'} ${c} token ${k + 1}`}
+                disabled={!canMove}
+                onPress={() => {
+                  haptics.tap();
+                  act(0, { type: 'move', token: k });
+                }}
+                hitSlop={6}
+                style={[
+                  styles.token,
+                  {
+                    width: d,
+                    height: d,
+                    borderRadius: d / 2,
+                    left: (col + 0.5) * cell - d / 2 + shift,
+                    top: (row + 0.5) * cell - d / 2 + shift * 0.4,
+                    backgroundColor: tint[c],
+                    borderColor: canMove ? '#111' : '#fff',
+                    borderWidth: canMove ? 3 : 2,
+                    transform: [{ scale: canMove ? 1.12 : 1 }],
+                    zIndex: canMove ? 3 : 2,
+                  },
+                ]}
+              />
+            );
+          }),
+        )}
+      </View>
+
+      <View style={[styles.bottom, embedded && styles.bottomEmbedded]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Roll the dice"
+          disabled={!myTurn || game.dice !== undefined || rollingFace !== null || sending}
+          onPress={() => {
+            haptics.press();
+            act(0, { type: 'roll' });
+          }}>
+          <Die value={rollingFace ?? game.dice ?? lastRoll(game.events)} color={game.winner === undefined ? tint[game.colors[game.turn]] : '#888'} glow={myTurn && game.dice === undefined && rollingFace === null} />
+        </Pressable>
+        <View style={{ flex: 1, gap: 2 }}>
+          {last && (
+            <Txt size={12} color="rgba(255,255,255,0.7)" numberOfLines={2}>
+              {describe(last, names, watching ? undefined : myColor)}
+            </Txt>
+          )}
+          <Txt size={16} weight="display" color={palette.white}>
+            {status}
+          </Txt>
+        </View>
+      </View>
+    </>
+  );
+
+  if (embedded) return <View style={{ width: embedded.width, alignItems: 'center' }}>{table}</View>;
 
   return (
     <View style={styles.screen}>
@@ -186,70 +266,7 @@ export function Ludo({ online }: { online?: OnlineTable<LudoState> }) {
           ))}
         </View>
 
-        <View style={[styles.board, { width: size, height: size }]}>
-          <BoardArt cell={cell} />
-          {game.colors.flatMap((c, seat) =>
-            game.tokens[seat].map((p, k) => {
-              const [col, row] = tokenCell(c, p, k);
-              const stacked = game.colors.flatMap((c2, s2) => game.tokens[s2].map((p2, k2) => ({ s2, k2, at: tokenCell(c2, p2, k2) }))).filter((o) => o.at[0] === col && o.at[1] === row);
-              const idx = stacked.findIndex((o) => o.s2 === seat && o.k2 === k);
-              const shift = stacked.length > 1 ? (idx - (stacked.length - 1) / 2) * cell * 0.22 : 0;
-              const canMove = seat === 0 && mine.includes(k);
-              const d = cell * (p === HOME ? 0.5 : 0.78);
-              return (
-                <Pressable
-                  key={`${c}-${k}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${seat === 0 ? 'Your' : players[seat].name + '’s'} ${c} token ${k + 1}`}
-                  disabled={!canMove}
-                  onPress={() => {
-                    haptics.tap();
-                    act(0, { type: 'move', token: k });
-                  }}
-                  hitSlop={6}
-                  style={[
-                    styles.token,
-                    {
-                      width: d,
-                      height: d,
-                      borderRadius: d / 2,
-                      left: (col + 0.5) * cell - d / 2 + shift,
-                      top: (row + 0.5) * cell - d / 2 + shift * 0.4,
-                      backgroundColor: tint[c],
-                      borderColor: canMove ? '#111' : '#fff',
-                      borderWidth: canMove ? 3 : 2,
-                      transform: [{ scale: canMove ? 1.12 : 1 }],
-                      zIndex: canMove ? 3 : 2,
-                    },
-                  ]}
-                />
-              );
-            }),
-          )}
-        </View>
-
-        <View style={styles.bottom}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Roll the dice"
-            disabled={!myTurn || game.dice !== undefined || rollingFace !== null || sending}
-            onPress={() => {
-              haptics.press();
-              act(0, { type: 'roll' });
-            }}>
-            <Die value={rollingFace ?? game.dice ?? lastRoll(game.events)} color={game.winner === undefined ? tint[game.colors[game.turn]] : '#888'} glow={myTurn && game.dice === undefined && rollingFace === null} />
-          </Pressable>
-          <View style={{ flex: 1, gap: 2 }}>
-            {last && (
-              <Txt size={12} color="rgba(255,255,255,0.7)" numberOfLines={2}>
-                {describe(last, players.map((p, i) => (i === 0 ? 'You' : p.name)), myColor)}
-              </Txt>
-            )}
-            <Txt size={16} weight="display" color={palette.white}>
-              {status}
-            </Txt>
-          </View>
-        </View>
+        {table}
         {myTurn && game.dice === undefined && rollingFace === null && !sending && (
           <View style={{ paddingHorizontal: 16 }}>
             <Button label="Roll" size="lg" block haptic="press" onPress={() => act(0, { type: 'roll' })} />
@@ -285,7 +302,7 @@ function lastRoll(events: LudoEvent[]) {
   return 6;
 }
 
-function describe(e: LudoEvent, names: string[], myColor: Color) {
+function describe(e: LudoEvent, names: string[], myColor?: Color) {
   const who = names[e.seat];
   switch (e.kind) {
     case 'roll':
@@ -293,7 +310,7 @@ function describe(e: LudoEvent, names: string[], myColor: Color) {
     case 'move':
       return e.from === -1 ? `${who} brought a token out` : `${who} moved ${e.to - e.from}`;
     case 'capture':
-      return e.victim === 0 ? `${who} sent your ${myColor} token back to base` : `${who} sent ${names[e.victim]}’s token back to base`;
+      return e.victim === 0 && myColor ? `${who} sent your ${myColor} token back to base` : `${who} sent ${names[e.victim]}’s token back to base`;
     case 'home':
       return `${who} got a token home`;
     case 'no-move':
@@ -359,4 +376,5 @@ const styles = StyleSheet.create({
   cell: { position: 'absolute', borderWidth: StyleSheet.hairlineWidth, borderColor: '#CFC8BA', alignItems: 'center', justifyContent: 'center' },
   token: { position: 'absolute', shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 3, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
   bottom: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 14 },
+  bottomEmbedded: { alignSelf: 'stretch', paddingHorizontal: 4, paddingVertical: 12 },
 });

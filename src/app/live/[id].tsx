@@ -5,12 +5,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, Share, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import Animated, { FadeInLeft, FadeOutUp } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Entrance } from '@/components/entrance';
 import { GiftFX, type GiftShow } from '@/components/gift-fx';
 import { Icon, type IconName } from '@/components/icon';
 import { LiveMedia, ParticipantVideo } from '@/components/live-media';
+import { DICE_ROW, GAME_STRIP, LiveGameStage, useLiveGame } from '@/components/live-game';
 import { PkStage, usePk } from '@/components/pk';
 import { AvatarStack, Button, Coin, CoinBalance, Media, PersonAvatar, Star, StarCount, Txt, GOLD, PremiumBadge } from '@/components/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
@@ -87,6 +88,10 @@ function LiveRoomScreenBody() {
   const [giftTo, setGiftTo] = useState<string | undefined>(undefined);
   const { battle, mine } = usePk(id);
   const pkOn = !!battle && (battle.status === 'active' || battle.status === 'punishment');
+  // Ludo or Whot on the stage: the board leads, with the players' cameras above it.
+  const liveGame = useLiveGame(id, d?.game);
+  const gameOn = !!liveGame.game && !pkOn;
+  const insets = useSafeAreaInsets();
   // Android: the app shrinks into a small window when it's left during a live; show just the video then.
   // Leaving keeps the live going in the floating window, unless it was closed (×) or ended.
   const closing = useRef(false);
@@ -265,8 +270,10 @@ function LiveRoomScreenBody() {
   const isGroup = live.kind === 'group';
   const top = d.topGifters;
   const publish = myStage === 'on';
-  // A solo live fills the screen; PK battles and group lives keep their split layouts.
-  const full = !isGroup && !pkOn;
+  // A solo live fills the screen; PK battles, games and group lives keep their split layouts.
+  const full = !isGroup && !pkOn && !gameOn;
+  // The board gets what's left after the top bar, the player tiles, a few lines of chat and the message bar.
+  const boardH = Math.max(240, Math.min(win.width - 24 + DICE_ROW, win.height - insets.top - insets.bottom - 64 - GAME_STRIP - 96 - 64));
 
   if (pip) {
     return (
@@ -334,7 +341,7 @@ function LiveRoomScreenBody() {
             </View>
           </View>
 
-          <View style={styles.meta}>
+          <View style={[styles.meta, gameOn && { display: 'none' }]}>
             <MetaPill icon="music" label={live.house ? liveTitle(live) : (live.title ?? live.category)} />
             {top[0] && <MetaPill icon="trophy" label={`Top gifter: ${top[0].person.name}`} onPress={() => setRankOpen(true)} />}
           </View>
@@ -352,6 +359,8 @@ function LiveRoomScreenBody() {
                 setGiftsOpen(true);
               }}
             />
+          ) : gameOn && liveGame.game ? (
+            <LiveGameStage liveId={id} game={liveGame.game} meId={me?.id} isHost={d.isHost} width={win.width - 24} height={boardH} onClose={liveGame.close} />
           ) : isGroup ? (
             <Seats live={live} stage={stage} meId={me?.id} myStage={myStage} onJoin={askStage} stars={stars} />
           ) : null}
@@ -423,7 +432,7 @@ function LiveRoomScreenBody() {
         <Entrance liveId={id} onEnter={(u) => addMessage({ id: `enter-${u.id}-${Date.now()}`, kind: 'join', text: '', user: u })} />
         <GiftFX show={shows[0] ?? null} onDone={() => setShows((q) => q.slice(1))} />
 
-        {ended && <EndedOverlay live={live} following={following} onFollow={toggleFollow} isHost={d.isHost} />}
+        {ended && <EndedOverlay live={live} following={following} onFollow={toggleFollow} isHost={d.isHost} gameId={liveGame.game?.status === 'playing' ? liveGame.game.id : undefined} />}
 
         <GiftSheet
           open={giftsOpen}
@@ -443,9 +452,12 @@ function LiveRoomScreenBody() {
   );
 }
 
-function EndedOverlay({ live, following, onFollow, isHost }: { live: Live; following: boolean; onFollow: () => void; isHost: boolean }) {
+function EndedOverlay({ live, following, onFollow, isHost, gameId }: { live: Live; following: boolean; onFollow: () => void; isHost: boolean; gameId?: string }) {
   const styles = useStyles();
   const colors = useColors();
+  const qc = useQueryClient();
+  // Playing in the live's game: it carries on after the live, in the game screen.
+  const playing = gameId && qc.getQueryData<{ me: string | null }>(['match', gameId])?.me === 'joined';
   return (
     <View style={styles.ended}>
       <PersonAvatar person={live.host} size={84} ring={colors.yellow} />
@@ -455,7 +467,8 @@ function EndedOverlay({ live, following, onFollow, isHost }: { live: Live; follo
       <Txt color={colors.muted} style={{ textAlign: 'center' }}>
         {following || isHost ? `You'll hear when ${live.host.name} goes live again.` : `Follow ${live.host.name} to hear when they're back.`}
       </Txt>
-      {!following && !isHost && <Button label={`Follow ${live.host.name}`} onPress={onFollow} />}
+      {playing && <Button label="Finish the game" onPress={() => router.replace({ pathname: '/match/[id]', params: { id: gameId } })} />}
+      {!following && !isHost && <Button label={`Follow ${live.host.name}`} variant={playing ? 'ghost' : 'primary'} onPress={onFollow} />}
       <Button label="Back to lives" variant="ghost" onPress={() => router.back()} />
     </View>
   );

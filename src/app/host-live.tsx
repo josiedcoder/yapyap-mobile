@@ -1,14 +1,15 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, Share, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import Animated, { FadeInLeft, FadeOutUp } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Entrance } from '@/components/entrance';
 import { GiftFX, type GiftShow } from '@/components/gift-fx';
 import { Icon, type IconName } from '@/components/icon';
+import { DICE_ROW, GAME_STRIP, LiveGameStage, StartGameSheet, useLiveGame } from '@/components/live-game';
 import { LiveMedia, ParticipantVideo, useLocalControls } from '@/components/live-media';
 import { PK_BLUE, PkStage, usePk } from '@/components/pk';
 import { Button, Coin, LiveBadge, Media, PersonAvatar, Sheet, Star, STAR_COLOR, Txt, GOLD } from '@/components/ui';
@@ -88,6 +89,14 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
   const { battle, mine, refetch: refetchPk } = usePk(id);
   const pkOn = !!battle && (battle.status === 'active' || battle.status === 'punishment');
   const invite = battle?.status === 'invited' ? battle : null;
+  // Ludo or Whot with people on the stage: the board takes the middle, cameras sit above it.
+  const [detailGame, setDetailGame] = useState<LiveDetail['game']>(undefined);
+  const liveGame = useLiveGame(id, detailGame);
+  const gameOn = !!liveGame.game && !pkOn;
+  const [gameOpen, setGameOpen] = useState(false);
+  const win = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const boardH = Math.max(240, Math.min(win.width - 24 + DICE_ROW, win.height - insets.top - insets.bottom - 52 - GAME_STRIP - 96 - 64));
   const seen = useRef(new Set<string>());
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
@@ -103,6 +112,7 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
       setStars(d.live.starCount);
       setRequests(d.stage.requests);
       setGuests(d.stage.on);
+      setDetailGame(d.game ?? null);
     });
   }, [id]);
   useEffect(() => {
@@ -210,7 +220,7 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
 
   return (
     <View style={styles.screen}>
-      {!pkOn && <View style={StyleSheet.absoluteFill}>{me && <ParticipantVideo identity={me.id} mirror={controls.front} fallback={fallback} />}</View>}
+      {!pkOn && !gameOn && <View style={StyleSheet.absoluteFill}>{me && <ParticipantVideo identity={me.id} mirror={controls.front} fallback={fallback} />}</View>}
 
       <SafeAreaView style={{ flex: 1 }}>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
@@ -311,9 +321,15 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
             </View>
           )}
 
-          <View style={styles.middle}>
+          {gameOn && liveGame.game && (
+            <View style={{ marginTop: 10 }}>
+              <LiveGameStage liveId={id} game={liveGame.game} meId={me?.id} isHost width={win.width - 24} height={boardH} onClose={liveGame.close} />
+            </View>
+          )}
+
+          <View style={[styles.middle, gameOn && styles.middleGame]}>
             <View style={{ flex: 1 }}>
-              {guests.length > 0 && (
+              {guests.length > 0 && !gameOn && (
                 <View style={styles.guests}>
                   {guests.map((g) => (
                     <Pressable
@@ -348,11 +364,12 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
                 ))}
               </View>
             </View>
-            <View style={styles.tools}>
+            <View style={[styles.tools, gameOn && { display: 'none' }]}>
               <Tool icon={controls.micOn ? 'mic' : 'mic-off'} label={controls.micOn ? 'Mute' : 'Unmute'} onPress={controls.toggleMic} on={!controls.micOn} />
               <Tool icon="flip" label="Flip" onPress={() => void controls.flip()} />
               <Tool icon="video" label={controls.camOn ? 'Camera' : 'Camera off'} onPress={controls.toggleCamera} on={!controls.camOn} />
               {!battle && !searching && <Tool icon="swords" label="PK" onPress={() => setPkOpen(true)} />}
+              {!battle && !searching && <Tool icon="games" label="Game" onPress={() => setGameOpen(true)} />}
             </View>
           </View>
 
@@ -378,7 +395,7 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
             </View>
           )}
 
-          <ScrollView showsVerticalScrollIndicator={false} ref={scroll} style={styles.chat} contentContainerStyle={{ gap: 6, justifyContent: 'flex-end', flexGrow: 1 }} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
+          <ScrollView showsVerticalScrollIndicator={false} ref={scroll} style={[styles.chat, gameOn && styles.chatGame]} contentContainerStyle={{ gap: 6, justifyContent: 'flex-end', flexGrow: 1 }} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
             {chat.map((m) =>
               m.kind === 'system' || m.kind === 'join' ? (
                 <Txt key={m.id} size={12} weight={m.kind === 'join' && m.user?.premium ? 'bold' : undefined} color={m.kind === 'join' && m.user?.premium ? GOLD : 'rgba(255,255,255,0.75)'}>
@@ -408,6 +425,16 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
               returnKeyType="send"
               style={styles.input}
             />
+            {gameOn && (
+              <>
+                <Pressable accessibilityRole="button" accessibilityLabel={controls.micOn ? 'Mute' : 'Unmute'} onPress={controls.toggleMic} style={[styles.round, !controls.micOn && { backgroundColor: colors.white }]}>
+                  <Icon name={controls.micOn ? 'mic' : 'mic-off'} color={controls.micOn ? colors.white : colors.bg} />
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel={controls.camOn ? 'Turn the camera off' : 'Turn the camera on'} onPress={controls.toggleCamera} style={[styles.round, !controls.camOn && { backgroundColor: colors.white }]}>
+                  <Icon name="video" color={controls.camOn ? colors.white : colors.bg} />
+                </Pressable>
+              </>
+            )}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Share your live"
@@ -422,6 +449,7 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
       <Entrance liveId={id} onEnter={(u) => add({ id: `enter-${u.id}-${Date.now()}`, kind: 'join', text: '', user: u })} />
       <GiftFX show={shows[0] ?? null} onDone={() => setShows((q) => q.slice(1))} />
 
+      <StartGameSheet open={gameOpen} onClose={() => setGameOpen(false)} liveId={id} guests={guests} />
       <PkSheet open={pkOpen} onClose={() => setPkOpen(false)} onRandom={() => void randomMatch()} onInvite={(l) => void inviteHost(l)} />
 
       <Sheet open={ending} onClose={() => setEnding(false)} title="End your live?">
@@ -570,6 +598,7 @@ const useStyles = makeStyles((colors) => ({
   status: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 8, borderRadius: radius.pill, backgroundColor: 'rgba(0,0,0,0.5)' },
   end: { marginLeft: 'auto', height: 32, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: 'rgba(0,0,0,0.5)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)', justifyContent: 'center' },
   middle: { flex: 1, flexDirection: 'row', paddingHorizontal: 12, paddingTop: 12 },
+  middleGame: { flex: 0, paddingTop: 0 },
   guests: { gap: 6, alignSelf: 'flex-start' },
   guest: { width: 84, height: 110, borderRadius: 12, borderWidth: 2, borderColor: 'rgba(255,255,255,0.4)', overflow: 'hidden', backgroundColor: '#111' },
   guestName: { position: 'absolute', left: 6, bottom: 5, textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 4 },
@@ -580,6 +609,7 @@ const useStyles = makeStyles((colors) => ({
   request: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   small: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
   chat: { maxHeight: 190, flexGrow: 0, paddingHorizontal: 12, marginTop: 10 },
+  chatGame: { maxHeight: undefined, flexGrow: 1, flexShrink: 1 },
   msg: { alignSelf: 'flex-start', maxWidth: '85%', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.4)' },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 8 },
   input: { outlineWidth: 0, flex: 1, minWidth: 0, height: 44, borderRadius: radius.pill, backgroundColor: 'rgba(0,0,0,0.45)', color: colors.white, paddingHorizontal: 16, fontSize: 14 },

@@ -1,6 +1,6 @@
 import { AudioSession, isTrackReference, LiveKitRoom, RoomContext, useLocalParticipant, useTracks, VideoTrack } from '@livekit/react-native';
 import { mediaDevices, RTCView } from '@livekit/react-native-webrtc';
-import { Track } from 'livekit-client';
+import { RoomEvent, Track, type Participant } from 'livekit-client';
 import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { Platform, type ViewStyle } from 'react-native';
 import type { MediaGrant } from '@/lib/types';
@@ -125,4 +125,19 @@ export function CameraPreview({ front, fallback }: { front: boolean; fallback: R
   }, [front]);
   if (!url) return <>{fallback}</>;
   return <RTCView streamURL={url} style={FILL} objectFit="cover" mirror={front} />;
+}
+
+/** Who's talking in the live right now (their identities), for a ring round their tile. */
+export function useSpeakingIds() {
+  const room = useContext(RoomContext);
+  const [ids, setIds] = useState<string[]>([]);
+  useEffect(() => {
+    if (!room) return;
+    const on = (speakers: Participant[]) => setIds(speakers.map((p) => p.identity));
+    room.on(RoomEvent.ActiveSpeakersChanged, on);
+    return () => {
+      room.off(RoomEvent.ActiveSpeakersChanged, on);
+    };
+  }, [room]);
+  return ids;
 }

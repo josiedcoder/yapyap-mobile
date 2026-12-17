@@ -21,3 +21,7 @@ export function useLocalControls() {
 export function CameraPreview({ fallback }: { front: boolean; fallback: ReactNode }) {
   return <>{fallback}</>;
 }
+
+export function useSpeakingIds(): string[] {
+  return [];
+}
