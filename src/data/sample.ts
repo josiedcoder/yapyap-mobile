@@ -306,16 +306,12 @@ export const games: Game[] = [
   { id: 'ludo', name: 'Ludo', icon: 'dice', players: '2–4 players', mode: 'With friends', playing: '18K', friends: [P('kofi'), P('efua')] },
   { id: 'whot', name: 'Whot', icon: 'cards', players: '2–6 players', mode: 'With friends', playing: '9.2K', friends: [P('chidi')] },
   { id: 'snakes', name: 'Snakes & Ladders', icon: 'dice', players: '2–4 players', mode: 'With friends', playing: '5.4K' },
-  { id: 'guess-song', name: 'Guess the Song', icon: 'music', players: 'Whole live room', mode: 'In lives', playing: '4.1K' },
   { id: 'draw', name: 'Draw & Guess', icon: 'pencil', players: '3–8 players', mode: 'With friends', playing: '2.7K', friends: [P('halima')] },
   { id: 'truth-dare', name: 'Truth or Dare', icon: 'flame', players: 'Host picks, room votes', mode: 'In lives', playing: '6.5K' },
-  { id: 'table-tennis', name: 'Table Tennis', icon: 'paddle', players: '1 vs 1', mode: 'Vs computer', playing: '1.3K' },
   { id: 'trivia', name: 'Trivia Clash', icon: 'question', players: 'Whole live room', mode: 'In lives', playing: '3.2K' },
   { id: 'garden', name: 'Bloom Garden', icon: 'sparkle', players: 'Solo · play on live', mode: 'Cozy', comingSoon: true, playOnLive: true },
   { id: 'glam', name: 'Glam Studio', icon: 'sparkle', players: 'Solo · play on live', mode: 'Cozy', comingSoon: true, playOnLive: true },
   { id: 'harvest', name: 'Harvest Patch', icon: 'sparkle', players: 'Solo · play on live', mode: 'Cozy', comingSoon: true, playOnLive: true },
-  { id: 'race', name: 'Street Race', icon: 'bolt', players: 'Host vs host · viewers gift', mode: 'In lives', playing: '2.6K' },
-  { id: 'arena', name: 'Arena Fighter', icon: 'swords', players: 'Host vs host · viewers gift', mode: 'In lives', playing: '3.9K' },
 ];
 
 export const gameInvites = [
@@ -325,14 +321,14 @@ export const gameInvites = [
 
 export const gameRooms = [
   { id: 'chidi', gameId: 'whot', title: 'Whot tournament · Chidi', watching: '299', thumb: photos.chidi },
-  { id: 'afrobeats-party', gameId: 'guess-song', title: 'Guess the Song · DJ Amara', watching: '1.8K', thumb: scenes.blueRoom },
+  { id: 'afrobeats-party', gameId: 'trivia', title: 'Trivia Clash · DJ Amara', watching: '1.8K', thumb: scenes.blueRoom },
   { id: 'girls-night', gameId: 'truth-dare', title: "Truth or Dare · Girls' night in", watching: '1.6K', thumb: photos.besties },
 ];
 
 export const leaderboard = [
   { person: P('chidi'), score: '12,840', game: 'Whot', gameId: 'whot' },
   { person: P('efua'), score: '11,205', game: 'Trivia Clash', gameId: 'trivia' },
-  { person: P('jabari'), score: '9,960', game: 'Guess the Song', gameId: 'guess-song' },
+  { person: P('jabari'), score: '9,960', game: 'Draw & Guess', gameId: 'draw' },
   { person: P('kofi'), score: '8,410', game: 'Ludo', gameId: 'ludo' },
 ];
 
@@ -795,14 +791,10 @@ export const eventAbout: Record<string, string> = {
 export const gameAbout: Record<string, string> = {
   ludo: 'Roll, race your four pieces home and knock friends off the board. Play 1 on 1, a room of 4, or against the computer.',
   whot: 'The classic card game. Match the shape or the number, call “last card”, and finish first.',
-  'guess-song': 'The host plays a few seconds of a song. First in the room to guess right gets the points.',
   draw: 'One person draws, everyone else guesses. Points for fast guesses and good drawings.',
   'truth-dare': 'The host picks, the room votes on the dare. Keep it fun and keep it kind.',
-  'table-tennis': 'Drag to move your paddle. Beat the computer on three levels, then challenge a friend.',
   trivia: 'Eight questions, fifteen seconds each. Fastest right answers climb the board.',
   snakes: 'Climb the ladders, dodge the snakes, and land on 100 exactly. Pure luck, loud fun.',
-  race: 'Two hosts race danfo, keke, okada or car through Lagos. Viewers’ gifts are boosts: free honks and revs, nitro, ramp jumps, fire exhaust, an oil slick for the other side and a rocket turbo. Furthest when time runs out wins.',
-  arena: 'Two hosts, two fighters. The fighters battle on their own and viewers’ gifts power them: free taps throw blows and kicks, bigger gifts pull off stunts and finishers. Most knockouts when time runs out wins.',
   garden: 'Plant, water and grow your own flower garden, then decorate it. Relaxed, no timer, no losing.',
   glam: 'Do makeup looks on your own models: pick skin prep, eyes, lips and lashes, then show off the finished look.',
   harvest: 'Grow crops on a little farm, harvest them and fill orders from your neighbours. Calm, at your own pace.',

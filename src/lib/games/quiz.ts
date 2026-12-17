@@ -1,5 +1,5 @@
 /**
- * Quiz rules shared by Trivia Clash and Guess the Song. Everyone answers the
+ * Quiz rules for Trivia Clash (and any other quiz game). Everyone answers the
  * same question against the clock; right answers score 500 plus up to 500
  * more for speed. Times are milliseconds since the question opened, so the
  * server can stamp answers itself when this goes online.

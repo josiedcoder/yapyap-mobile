@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { api } from './api';
 import { useSession } from './session';
 
-export type RankedGame = 'ludo' | 'whot' | 'snakes' | 'draw' | 'truth-dare' | 'table-tennis' | 'race' | 'arena';
+export type RankedGame = 'ludo' | 'whot' | 'snakes' | 'draw' | 'truth-dare';
 export type GameResult = 'win' | 'loss' | 'draw';
 
 /** Which result a finished game is for you (seat 0), or null while it's still going. */

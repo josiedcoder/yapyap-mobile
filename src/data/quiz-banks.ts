@@ -23,28 +23,3 @@ export const triviaBank: QuizQuestion[] = [
   { id: 't19', prompt: 'Which Burna Boy album won a Grammy in 2021?', options: ['Twice as Tall', 'African Giant', 'Love, Damini', 'Outside'] },
   { id: 't20', prompt: 'Lake Victoria is shared by Uganda, Kenya and which other country?', options: ['Tanzania', 'Rwanda', 'Burundi', 'Ethiopia'] },
 ];
-
-/** Guess the Song. The demo shows clues; the real game plays a licensed 10-second clip. */
-const songs: { title: string; artist: string; year: number; clue: string }[] = [
-  { title: 'Essence', artist: 'Wizkid ft. Tems', year: 2020, clue: '🌸✨' },
-  { title: 'Last Last', artist: 'Burna Boy', year: 2022, clue: '🍷💔' },
-  { title: 'Calm Down', artist: 'Rema', year: 2022, clue: '😮‍💨🧘' },
-  { title: 'Jerusalema', artist: 'Master KG ft. Nomcebo Zikode', year: 2019, clue: '💃🕊️' },
-  { title: 'Love Nwantiti', artist: 'CKay', year: 2019, clue: '💘🌍' },
-  { title: 'Fall', artist: 'Davido', year: 2017, clue: '🍂⬇️' },
-  { title: 'Water', artist: 'Tyla', year: 2023, clue: '💧🌊' },
-  { title: 'Rush', artist: 'Ayra Starr', year: 2022, clue: '🏃‍♀️💨' },
-  { title: 'Buga', artist: 'Kizz Daniel ft. Tekno', year: 2022, clue: '🕺💪' },
-  { title: 'Peru', artist: 'Fireboy DML', year: 2021, clue: '✈️🌎' },
-  { title: 'Terminator', artist: 'Asake', year: 2022, clue: '🤖🔥' },
-  { title: 'Ku Lo Sa', artist: 'Oxlade', year: 2022, clue: '🏃‍♂️❌' },
-];
-
-export const songBank: QuizQuestion[] = songs.map((s, i) => ({
-  id: `s${i}`,
-  prompt: 'Name this song',
-  options: [s.title, songs[(i + 3) % songs.length].title, songs[(i + 5) % songs.length].title, songs[(i + 8) % songs.length].title],
-  clue: s.clue,
-  meta: String(s.year),
-  hint: s.artist,
-}));

@@ -371,7 +371,7 @@ function GiftLine({ active, name, text, delay }: { active: boolean; name: string
 }
 
 function GamesPhone({ active }: { active: boolean }) {
-  const ids = ['whot', 'ludo', 'truth-dare', 'arena', 'trivia', 'snakes'];
+  const ids = ['whot', 'ludo', 'truth-dare', 'draw', 'trivia', 'snakes'];
   const spin = useSharedValue(0);
   useEffect(() => {
     spin.value = active ? withRepeat(withSequence(withTiming(1, { duration: 1400 }), withTiming(0, { duration: 1400 })), -1) : 0;

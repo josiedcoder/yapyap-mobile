@@ -20,7 +20,7 @@ type Period = (typeof periods)[number];
 type Row = { rank: number; person: Person; score: number; played?: number };
 
 /** Games with a winner, as the API ranks them. */
-const RANKED = ['ludo', 'whot', 'snakes', 'draw', 'truth-dare', 'table-tennis', 'race', 'arena'];
+const RANKED = ['ludo', 'whot', 'snakes', 'draw', 'truth-dare'];
 const ALL_GAMES = 'All games';
 const gameNames = [ALL_GAMES, ...RANKED.map((id) => gameList.find((g) => g.id === id)?.name ?? id)];
 const gameIdOf = (name: string) => RANKED[gameNames.indexOf(name) - 1];

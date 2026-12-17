@@ -19,7 +19,7 @@ const planBots = (g: QuizState, skill: BotSkill) => bots.map((_, i) => quizBot(g
 
 /**
  * A timed four-option quiz against three computer players. Trivia Clash and
- * Guess the Song both use it; each passes its own question bank and prompt.
+ * future quiz games use it; each passes its own question bank and prompt.
  */
 export function QuizGame({
   title,

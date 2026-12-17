@@ -33,19 +33,6 @@ const logos: Record<string, ReactNode> = {
       <Polygon points="28,28 28,36 32,32" fill={RED} />
     </>
   ),
-  race: (
-    <>
-      <Rect width={64} height={64} rx={14} fill="#2B1B4A" />
-      <Rect x={0} y={44} width={64} height={20} fill="#3A3A40" />
-      <Path d="M4 54 h10 M22 54 h10 M40 54 h10 M58 54 h6" stroke="#F4F4F4" strokeWidth={2} />
-      <Path d="M8 46 L8 24 Q8 20 12 20 L46 20 Q50 20 52 24 L58 34 L58 46 Z" fill="#F4C20D" stroke="#141414" strokeWidth={1.6} strokeLinejoin="round" />
-      <Path d="M8 36 h50 M8 40 h50" stroke="#141414" strokeWidth={2} />
-      <Path d="M12 24 h9 v8 h-9 z M24 24 h9 v8 h-9 z M36 24 h8 v8 h-8 z" fill="#BFE3F5" stroke="#141414" strokeWidth={1} />
-      <Circle cx={18} cy={47} r={5} fill="#1E1E1E" stroke="#141414" strokeWidth={1} />
-      <Circle cx={48} cy={47} r={5} fill="#1E1E1E" stroke="#141414" strokeWidth={1} />
-      <Path d="M8 30 L0 27 L2 32 L0 37 L8 34 Z" fill="#FF7A2E" />
-    </>
-  ),
   snakes: (
     <>
       <Rect width={64} height={64} rx={14} fill="#FFF3D6" />
@@ -77,18 +64,6 @@ const logos: Record<string, ReactNode> = {
       </G>
     </>
   ),
-  'guess-song': (
-    <>
-      <Rect width={64} height={64} rx={14} fill="#6D28D9" />
-      <Path d="M28 46V22l18-5v23" stroke="#fff" strokeWidth={4} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      <Circle cx={23.5} cy={46} r={6} fill="#fff" />
-      <Circle cx={41.5} cy={40} r={6} fill="#fff" />
-      <Circle cx={16} cy={18} r={9} fill="#FFD21F" />
-      <Text x={16} y={23} fontSize={14} fontFamily={fonts.displayHeavy} fill={INK} textAnchor="middle">
-        ?
-      </Text>
-    </>
-  ),
   draw: (
     <>
       <Rect width={64} height={64} rx={14} fill="#F97316" />
@@ -117,18 +92,6 @@ const logos: Record<string, ReactNode> = {
       </G>
     </>
   ),
-  'table-tennis': (
-    <>
-      <Rect width={64} height={64} rx={14} fill="#15803D" />
-      <Path d="M32 4v56" stroke="#fff" strokeOpacity={0.35} strokeWidth={2} />
-      <Rect x={4} y={4} width={56} height={56} rx={11} stroke="#fff" strokeOpacity={0.35} strokeWidth={2} fill="none" />
-      <Path d="M34 37l10 10" stroke="#8B5A2B" strokeWidth={6} strokeLinecap="round" />
-      <Circle cx={26} cy={29} r={12} fill={RED} />
-      <Circle cx={26} cy={29} r={12} fill="none" stroke="#fff" strokeOpacity={0.25} strokeWidth={2} />
-      <Circle cx={47} cy={17} r={5} fill="#fff" />
-      <Path d="M40 12.5l-4-2M39 18h-4.5" stroke="#fff" strokeOpacity={0.6} strokeWidth={2} strokeLinecap="round" />
-    </>
-  ),
   trivia: (
     <>
       <Rect width={64} height={64} rx={14} fill="#2563EB" />
@@ -138,17 +101,6 @@ const logos: Record<string, ReactNode> = {
         ?
       </Text>
       <Path d="M48 28 L39 44 H45 L42 57 L54 39 H47.5 L51 28 Z" fill="#FFD21F" stroke={INK} strokeWidth={1.5} strokeLinejoin="round" />
-    </>
-  ),
-  arena: (
-    <>
-      <Rect width={64} height={64} rx={14} fill="#991B1B" />
-      <Path d="M16 48 L45 19" stroke="#E5E7EB" strokeWidth={5} strokeLinecap="round" />
-      <Path d="M48 48 L19 19" stroke="#E5E7EB" strokeWidth={5} strokeLinecap="round" />
-      <Path d="M12 41 L23 52" stroke="#FFD21F" strokeWidth={4} strokeLinecap="round" />
-      <Path d="M52 41 L41 52" stroke="#FFD21F" strokeWidth={4} strokeLinecap="round" />
-      <Path d="M15 49 L9 55" stroke="#5B2A0A" strokeWidth={5} strokeLinecap="round" />
-      <Path d="M49 49 L55 55" stroke="#5B2A0A" strokeWidth={5} strokeLinecap="round" />
     </>
   ),
   garden: (

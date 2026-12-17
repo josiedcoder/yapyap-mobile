@@ -22,46 +22,28 @@ const practice: Partial<Record<string, Href>> = {
   whot: '/play/whot',
   ludo: '/play/ludo',
   snakes: '/play/snakes',
-  arena: '/play/arena',
-  race: '/play/race',
   'truth-dare': '/play/truth-dare',
   trivia: '/play/trivia',
-  'guess-song': '/play/guess-song',
   draw: '/play/draw-guess',
-  'table-tennis': '/play/table-tennis',
 };
 
 const cpuNote: Record<string, string> = {
   whot: '1 to 3 computer players, no coins needed',
   ludo: '1 to 3 computer players, no coins needed',
   snakes: '1 to 3 computer players, no coins needed',
-  arena: 'A computer host and simulated rooms, two minutes',
-  race: 'A computer host and simulated rooms, two minutes',
   'truth-dare': 'Computer players on stage, the room is simulated',
   trivia: 'Three computer players, eight questions',
-  'guess-song': 'Three computer players, eight songs',
   draw: 'Two computer players, four rounds',
-  'table-tennis': 'Easy, medium or hard',
 };
 
 function modesFor(id: string): Mode[] {
-  const cpu: Mode[] = practice[id] ? [{ key: 'cpu', icon: 'games', title: id === 'table-tennis' ? 'Vs computer' : 'Practice with the computer', note: cpuNote[id] }] : [];
-  if (id === 'guess-song' || id === 'trivia' || id === 'truth-dare') {
+  const cpu: Mode[] = practice[id] ? [{ key: 'cpu', icon: 'games', title: 'Practice with the computer', note: cpuNote[id] }] : [];
+  if (id === 'trivia' || id === 'truth-dare') {
     return [
       ...cpu,
       { key: 'live', icon: 'video', title: 'Start in your live', note: 'Everyone watching can play' },
       { key: 'join', icon: 'users', title: 'Join a live that’s playing', note: `${gameRooms.length} rooms right now` },
     ];
-  }
-  if (id === 'arena' || id === 'race') {
-    return [
-      ...cpu,
-      { key: 'live', icon: 'video', title: 'Challenge a host', note: 'From your live, against a host of similar size' },
-      { key: 'join', icon: 'users', title: id === 'race' ? 'Watch a race' : 'Watch a fight', note: id === 'race' ? 'Pick a side and boost their ride' : 'Pick a side and power their fighter' },
-    ];
-  }
-  if (id === 'table-tennis') {
-    return [...cpu, { key: 'friend', icon: 'user', title: 'Challenge a friend', note: '1 vs 1, best of 3' }];
   }
   if (id === 'ludo' || id === 'whot') {
     return [

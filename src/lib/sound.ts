@@ -2,21 +2,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 
 /**
- * Game sound effects. The files are made by scripts/make_sfx.py (synthesised,
- * so there is nothing to license). Each sound has a few players so rapid hits
- * can overlap, and a short minimum gap so a burst of free taps doesn't turn
- * into noise. Respects the phone's silent switch (expo-audio's default).
+ * Gift sounds. Each sound has a few players so quick repeats can overlap, and a
+ * short minimum gap so a burst of gifts doesn't turn into noise. Respects the
+ * phone's silent switch (expo-audio's default).
  */
 const files = {
-  whoosh: require('../../assets/sounds/whoosh.wav'),
-  'hit-light': require('../../assets/sounds/hit-light.wav'),
-  'hit-heavy': require('../../assets/sounds/hit-heavy.wav'),
-  boom: require('../../assets/sounds/boom.wav'),
-  block: require('../../assets/sounds/block.wav'),
-  fire: require('../../assets/sounds/fire.wav'),
-  bell: require('../../assets/sounds/bell.wav'),
-  horn: require('../../assets/sounds/horn.wav'),
-  skid: require('../../assets/sounds/skid.wav'),
   // Big gifts (scripts/make_gift_sfx.py, converted to .m4a).
   'gift-crown': require('../../assets/sounds/gift-crown.m4a'),
   'gift-drum': require('../../assets/sounds/gift-drum.m4a'),
