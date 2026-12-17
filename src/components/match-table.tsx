@@ -1,7 +1,9 @@
 import { Basketball } from '@/app/play/basketball';
+import { Bowling } from '@/app/play/bowling';
 import { Ludo } from '@/app/play/ludo';
 import { WhotTable } from '@/app/play/whot';
 import { ptsLabel, total, type BasketballState } from '@/lib/games/basketball';
+import { scoreNow, type BowlingState } from '@/lib/games/bowling';
 import { HOME, type LudoState } from '@/lib/games/ludo';
 import type { WhotState } from '@/lib/games/whot';
 import type { MatchGame, OnlineTable } from '@/lib/match';
@@ -18,6 +20,8 @@ export function MatchTable({ game, online }: { game: MatchGame; online: OnlineTa
       return <WhotTable online={online as OnlineTable<WhotState>} />;
     case 'basketball':
       return <Basketball online={online as OnlineTable<BasketballState>} />;
+    case 'bowling':
+      return <Bowling online={online as OnlineTable<BowlingState>} />;
   }
 }
 
@@ -33,8 +37,10 @@ export function seatLine(game: MatchGame, state: unknown, seat: number): string 
     }
     case 'basketball':
       return ptsLabel(total((state as BasketballState).shots[seat] ?? []));
+    case 'bowling':
+      return ptsLabel(scoreNow((state as BowlingState).rolls[seat] ?? []));
   }
 }
 
 /** Board games fill the space they're given; the others leave room for the live's chat. */
-export const fillsLive = (game: MatchGame) => game === 'ludo' || game === 'basketball';
+export const fillsLive = (game: MatchGame) => game === 'ludo' || game === 'basketball' || game === 'bowling';
