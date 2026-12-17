@@ -30,6 +30,7 @@ const practice: Partial<Record<string, Href>> = {
   penalty: '/play/penalty',
   basketball: '/play/basketball',
   bowling: '/play/bowling',
+  golf: '/play/golf',
 };
 
 const cpuNote: Record<string, string> = {
@@ -44,6 +45,7 @@ const cpuNote: Record<string, string> = {
   penalty: 'Five kicks each against the computer',
   basketball: 'Easy, Medium or Hard · five racks each',
   bowling: 'Easy, Medium or Hard · ten frames each',
+  golf: 'Easy, Medium or Hard · nine holes',
 };
 
 function modesFor(id: string): Mode[] {

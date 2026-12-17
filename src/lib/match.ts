@@ -7,9 +7,9 @@ import { useSocketEvent } from '@/lib/realtime';
 import type { Person } from '@/lib/types';
 
 /** Online games: the server deals, rolls and checks every move; this is your view of the table. */
-export const MATCH_GAMES = ['ludo', 'whot', 'basketball', 'bowling'] as const;
+export const MATCH_GAMES = ['ludo', 'whot', 'basketball', 'bowling', 'golf'] as const;
 export type MatchGame = (typeof MATCH_GAMES)[number];
-export const MATCH_NAMES: Record<MatchGame, string> = { ludo: 'Ludo', whot: 'Whot', basketball: 'Basketball Shootout', bowling: 'Bowling' };
+export const MATCH_NAMES: Record<MatchGame, string> = { ludo: 'Ludo', whot: 'Whot', basketball: 'Basketball Shootout', bowling: 'Bowling', golf: 'Mini Golf' };
 export const MAX_OPPONENTS = 3;
 /** Opponents you can ask into one match of this game. */
 export const maxOpponents = (game: MatchGame) => ((game as string) === 'pool' ? 1 : MAX_OPPONENTS);
@@ -44,7 +44,7 @@ export type Match<S = unknown> = {
 };
 
 export type MatchSummary = Pick<Match, 'id' | 'game' | 'status' | 'isHost' | 'me' | 'players' | 'winner' | 'createdAt' | 'open'> & { myTurn: boolean };
-export type MatchAction = { type: 'roll' } | { type: 'move'; token: number } | { type: 'play'; cardId: string; request?: string } | { type: 'market' } | { type: 'shoot'; vx: number; vy: number } | { type: 'bowl'; x: number; vx: number; vy: number; spin: number };
+export type MatchAction = { type: 'roll' } | { type: 'move'; token: number } | { type: 'play'; cardId: string; request?: string } | { type: 'market' } | { type: 'shoot'; vx: number; vy: number } | { type: 'bowl'; x: number; vx: number; vy: number; spin: number } | { type: 'putt'; vx: number; vy: number };
 
 /** A match, kept current: the server pings when it changes, with a slow poll in case a ping is missed. */
 export function useMatch<S>(id: string | undefined) {
