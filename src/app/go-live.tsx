@@ -11,7 +11,7 @@ import { CameraPreview } from '@/components/live-media';
 import { api, errorMessage } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { haptics } from '@/lib/haptics';
-import { createMatch, MATCH_NAMES } from '@/lib/match';
+import { createMatch, isMatchGame, MATCH_NAMES, maxOpponents } from '@/lib/match';
 import { miniLive } from '@/lib/mini-live';
 import { gutter, radius } from '@/theme';
 import { AlwaysDark, makeStyles, useColors } from '@/lib/theme';
@@ -41,9 +41,9 @@ function GoLiveScreenBody() {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   // From a house you host: the live is the house's group live.
-  const { house, game, computers } = useLocalSearchParams<{ house?: string; game?: 'ludo' | 'whot'; computers?: string }>();
+  const { house, game, computers } = useLocalSearchParams<{ house?: string; game?: string; computers?: string }>();
   // From a game against the computer: the live is a game live, and the game starts in it.
-  const fromGame = game === 'ludo' || game === 'whot' ? game : undefined;
+  const fromGame = isMatchGame(game) ? game : undefined;
   const [type, setType] = useState<'solo' | 'group' | 'game'>(fromGame ? 'game' : 'group');
   const [title, setTitle] = useState(fromGame ? `Playing ${MATCH_NAMES[fromGame]} · ask to play me` : '');
   const [showCity, setShowCity] = useState(true);
@@ -63,7 +63,7 @@ function GoLiveScreenBody() {
       });
       if (fromGame) {
         // The game restarts in the live; if that fails, the Game button in the live still works.
-        await createMatch(fromGame, [], res.live.id, Math.min(3, Math.max(1, Number(computers) || 1))).catch(() => {});
+        await createMatch(fromGame, [], res.live.id, Math.min(maxOpponents(fromGame), Math.max(1, Number(computers) || 1))).catch(() => {});
       }
       void qc.invalidateQueries({ queryKey: ['my-live'] });
       router.replace({ pathname: '/host-live', params: { id: res.live.id } });

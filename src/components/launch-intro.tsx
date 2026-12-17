@@ -1,5 +1,5 @@
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentProps } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
@@ -24,7 +24,11 @@ const SMILE_LEN = (() => {
   return Math.ceil(len) + 1;
 })();
 
-const AnimatedPath = Animated.createAnimatedComponent(Path);
+/** A Path that ignores `collapsable`: Animated adds it, and on the web it would reach the DOM as a bad attribute. */
+function SmilePath({ collapsable: _collapsable, ...props }: ComponentProps<typeof Path> & { collapsable?: boolean }) {
+  return <Path {...props} />;
+}
+const AnimatedPath = Animated.createAnimatedComponent(SmilePath);
 
 /**
  * The logo coming to life on launch. The native launch screen shows the empty yellow tile;

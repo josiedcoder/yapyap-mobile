@@ -9,7 +9,7 @@ import { AvatarStack, Button, CoinBalance, Header, LiveBadge, Media, PersonAvata
 import { followingList, gameAbout, gameById, gameRooms, leaderboard, playOnLivePlan } from '@/data/sample';
 import { errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
-import { quickMatch } from '@/lib/match';
+import { isMatchGame, quickMatch } from '@/lib/match';
 import { useSession } from '@/lib/session';
 import { NewMatchSheet } from '@/components/game-requests';
 import { gutter, radius } from '@/theme';
@@ -28,6 +28,7 @@ const practice: Partial<Record<string, Href>> = {
   chess: '/play/chess',
   checkers: '/play/checkers',
   penalty: '/play/penalty',
+  basketball: '/play/basketball',
 };
 
 const cpuNote: Record<string, string> = {
@@ -40,6 +41,7 @@ const cpuNote: Record<string, string> = {
   chess: 'Easy, Medium or Hard · play White or Black',
   checkers: 'Easy, Medium or Hard, no coins needed',
   penalty: 'Five kicks each against the computer',
+  basketball: 'Easy, Medium or Hard · five racks each',
 };
 
 function modesFor(id: string): Mode[] {
@@ -53,7 +55,7 @@ function modesFor(id: string): Mode[] {
       { key: 'join', icon: 'users', title: 'Join a live that’s playing', note: `${gameRooms.length} rooms right now` },
     ];
   }
-  if (id === 'ludo' || id === 'whot') {
+  if (isMatchGame(id)) {
     return [
       ...cpu,
       { key: 'anyone', icon: 'bolt', title: 'Play anyone online', note: 'Get matched with a real player now' },
@@ -89,7 +91,7 @@ export default function GameScreen() {
     if (mode === 'cpu' && route) router.push(route);
     else if (mode === 'online') {
       if (requireAuth('play online')) setOnline(true);
-    } else if (mode === 'anyone' && (game.id === 'ludo' || game.id === 'whot')) {
+    } else if (mode === 'anyone' && isMatchGame(game.id)) {
       if (!requireAuth('play online')) return;
       const kind = game.id;
       void quickMatch(kind)
@@ -292,7 +294,7 @@ export default function GameScreen() {
         </View>
         <Button label="Cancel" variant="ghost" block onPress={() => setSearching(false)} />
       </Sheet>
-      {(game.id === 'ludo' || game.id === 'whot') && <NewMatchSheet open={online} onClose={() => setOnline(false)} game={game.id} />}
+      {isMatchGame(game.id) && <NewMatchSheet open={online} onClose={() => setOnline(false)} game={game.id} />}
     </SafeAreaView>
   );
 }

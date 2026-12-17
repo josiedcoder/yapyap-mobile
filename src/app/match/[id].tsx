@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GameLogo } from '@/components/game-logo';
 import { GameTop } from '@/components/game-ui';
+import { MatchTable } from '@/components/match-table';
 import { Icon } from '@/components/icon';
 import { Button, PersonAvatar, Sheet, Txt } from '@/components/ui';
 import { errorMessage } from '@/lib/api';
@@ -14,8 +15,6 @@ import { haptics } from '@/lib/haptics';
 import { askToPlay, createMatch, MATCH_NAMES, shareMatch, useLiveTables, useMatch, type Match, type MatchPlayer } from '@/lib/match';
 import { AlwaysDark } from '@/lib/theme';
 import { palettes } from '@/theme';
-import { Ludo } from '../play/ludo';
-import { WhotTable } from '../play/whot';
 
 const palette = palettes.dark;
 
@@ -90,7 +89,7 @@ function MatchView() {
     };
     return (
       <>
-        {match.game === 'ludo' ? <Ludo online={online} /> : <WhotTable online={online} />}
+        <MatchTable game={match.game} online={online} />
         <Sheet open={leaving} onClose={() => setLeaving(false)} title="Leave this match?">
           <Txt size={14} color={palette.muted} style={{ marginBottom: 12 }}>
             The computer plays your seat for the rest of the game, and it counts as a loss.

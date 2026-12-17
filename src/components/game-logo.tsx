@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import Svg, { Circle, G, Path, Polygon, Rect, Text } from 'react-native-svg';
+import Svg, { Circle, Ellipse, G, Path, Polygon, Rect, Text } from 'react-native-svg';
 
 import { fonts } from '@/theme';
 
@@ -142,6 +142,59 @@ const logos: Record<string, ReactNode> = {
       <Polygon points="44,18.5 47.3,20.9 46,24.8 42,24.8 40.7,20.9" fill={INK} />
       <Path d="M30 56 Q36 36 40 27" stroke="#FFD21F" strokeWidth={2} strokeDasharray="3 3" fill="none" strokeLinecap="round" />
       <Circle cx={30} cy={57} r={2.5} fill="#fff" />
+    </>
+  ),
+  basketball: (
+    <>
+      <Rect width={64} height={64} rx={14} fill="#1B2A52" />
+      <Rect x={30} y={8} width={26} height={18} rx={2} fill="rgba(255,255,255,0.85)" />
+      <Rect x={38} y={14} width={10} height={8} fill="none" stroke="#E5243F" strokeWidth={1.6} />
+      <Path d="M34 26 H52" stroke="#F05A1A" strokeWidth={3} strokeLinecap="round" />
+      <Path d="M35 27 L38 38 M41 27 L42 38 M47 27 L46 38 M51 27 L48 38 M37 33 H49" stroke="#fff" strokeWidth={1.2} />
+      <Circle cx={20} cy={40} r={12} fill="#E8742A" />
+      <Path d="M8 40 H32 M20 28 V52 M11.5 31.5 Q18 40 11.5 48.5 M28.5 31.5 Q22 40 28.5 48.5" stroke="#3A1A08" strokeWidth={1.4} fill="none" />
+      <Circle cx={16} cy={35} r={3.5} fill="#fff" opacity={0.25} />
+      <Path d="M26 22 Q30 10 40 18" stroke="#F6D446" strokeWidth={2} strokeDasharray="3 3" fill="none" strokeLinecap="round" />
+    </>
+  ),
+  pool: (
+    <>
+      <Rect width={64} height={64} rx={14} fill="#0E6B4A" />
+      <Rect x={4} y={4} width={56} height={56} rx={11} fill="none" stroke="#5A3416" strokeWidth={4} />
+      <Circle cx={8} cy={8} r={4} fill="#050505" />
+      <Circle cx={56} cy={56} r={4} fill="#050505" />
+      <Circle cx={27} cy={30} r={8} fill="#F6D446" />
+      <Circle cx={41} cy={30} r={8} fill="#E5243F" />
+      <Circle cx={34} cy={42} r={9} fill="#121212" />
+      <Circle cx={34} cy={42} r={4.2} fill="#fff" />
+      <Text x={34} y={44.6} fontSize={6.5} fontFamily={fonts.displayHeavy} fill={INK} textAnchor="middle">8</Text>
+      <Circle cx={31} cy={39} r={2} fill="#fff" opacity={0.35} />
+      <Path d="M8 58 L24 47" stroke="#E8C79A" strokeWidth={3} strokeLinecap="round" />
+    </>
+  ),
+  golf: (
+    <>
+      <Rect width={64} height={64} rx={14} fill="#7CC4F0" />
+      <Path d="M0 38 Q32 28 64 38 V50 A14 14 0 0 1 50 64 H14 A14 14 0 0 1 0 50 Z" fill="#3FA55B" />
+      <Path d="M0 46 Q32 37 64 46" stroke="#58BE72" strokeWidth={3} fill="none" />
+      <Ellipse cx={40} cy={42} rx={6} ry={2.4} fill="#0C2614" />
+      <Path d="M40 42 V12" stroke="#fff" strokeWidth={2} />
+      <Path d="M40 12 L54 17 L40 22 Z" fill="#E5243F" />
+      <Circle cx={22} cy={50} r={4.5} fill="#fff" />
+      <Circle cx={21} cy={49} r={1.4} fill="#E0E0E0" />
+    </>
+  ),
+  bowling: (
+    <>
+      <Rect width={64} height={64} rx={14} fill="#3A1E5C" />
+      <Path d="M18 56 C14 46 20 40 18 32 C16 26 16 20 20 16 C24 20 24 26 22 32 C20 40 26 46 22 56 Z" fill="#fff" />
+      <Path d="M17 26 H23 M16.8 29 H23.2" stroke="#E5243F" strokeWidth={1.6} />
+      <Path d="M34 56 C30 46 36 40 34 32 C32 26 32 20 36 16 C40 20 40 26 38 32 C36 40 42 46 38 56 Z" fill="#fff" transform="rotate(16 36 56)" />
+      <Circle cx={45} cy={46} r={11} fill="#2F7FE0" />
+      <Circle cx={41} cy={42} r={1.8} fill="#0B2A52" />
+      <Circle cx={46} cy={40} r={1.8} fill="#0B2A52" />
+      <Circle cx={44} cy={46} r={2} fill="#0B2A52" />
+      <Circle cx={41} cy={40} r={3} fill="#fff" opacity={0.2} />
     </>
   ),
   garden: (

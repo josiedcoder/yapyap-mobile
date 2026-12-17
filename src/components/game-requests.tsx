@@ -9,7 +9,7 @@ import { ListSkeleton } from '@/components/skeleton';
 import { AvatarStack, Button, Chips, Empty, Field, PersonAvatar, SectionHeader, Sheet, Txt } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
-import { createMatch, MATCH_GAMES, MATCH_NAMES, MAX_OPPONENTS, quickMatch, shareMatch, useGameRequests, type MatchGame, type MatchSummary } from '@/lib/match';
+import { createMatch, MATCH_GAMES, MATCH_NAMES, maxOpponents, quickMatch, shareMatch, useGameRequests, type MatchGame, type MatchSummary } from '@/lib/match';
 import { useSession } from '@/lib/session';
 import type { Person } from '@/lib/types';
 import { gutter, radius } from '@/theme';
@@ -222,7 +222,7 @@ export function NewMatchSheet({ open, onClose, game: initial = 'ludo' }: { open:
   const game = MATCH_GAMES[gameLabels.indexOf(gameLabel)] ?? 'ludo';
   const toggle = (p: Person) => {
     haptics.select();
-    setPicked((ps) => (ps.some((x) => x.id === p.id) ? ps.filter((x) => x.id !== p.id) : ps.length >= MAX_OPPONENTS ? ps : [...ps, p]));
+    setPicked((ps) => (ps.some((x) => x.id === p.id) ? ps.filter((x) => x.id !== p.id) : ps.length >= maxOpponents(game) ? ps : [...ps, p]));
   };
   const go = async (kind: 'quick' | 'link' | 'send') => {
     setBusy(kind);

@@ -10,6 +10,7 @@ import type { Person } from '@/data/sample';
 import { api } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { useSession } from '@/lib/session';
+import type { MatchGame } from '@/lib/match';
 import { playSound } from '@/lib/sound';
 import { palettes } from '@/theme';
 
@@ -42,7 +43,7 @@ export function GameTop({ title, subtitle, right, onClose }: { title: string; su
  * Playing the computer and not live: take the game live, where people watch and can ask to
  * play you. Hidden while you're already live.
  */
-export function GoLiveButton({ game, computers }: { game: 'ludo' | 'whot'; computers: number }) {
+export function GoLiveButton({ game, computers }: { game: MatchGame; computers: number }) {
   const { me, requireAuth } = useSession();
   const myLive = useQuery({
     queryKey: ['my-live', me?.id],

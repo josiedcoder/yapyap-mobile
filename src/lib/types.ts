@@ -1,3 +1,4 @@
+import type { MatchGame } from '@/lib/match';
 /** What the API sends. Images are URLs; screens also accept bundled pictures (numbers). */
 export type Img = string | number | null | undefined;
 
@@ -98,7 +99,7 @@ export type LiveDetail = {
   stage: { on: Person[]; requests: Person[]; invited: Person[] };
   myStage: 'requested' | 'invited' | 'on' | null;
   /** Ludo or Whot being played in this live (or just finished). */
-  game?: { id: string; game: 'ludo' | 'whot'; status: 'waiting' | 'playing' | 'done' | 'cancelled' } | null;
+  game?: { id: string; game: MatchGame; status: 'waiting' | 'playing' | 'done' | 'cancelled' } | null;
   summary: LiveSummary | null;
 };
 export type MediaGrant = { url: string; token: string };

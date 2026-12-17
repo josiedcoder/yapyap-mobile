@@ -1,0 +1,40 @@
+import { Basketball } from '@/app/play/basketball';
+import { Ludo } from '@/app/play/ludo';
+import { WhotTable } from '@/app/play/whot';
+import { ptsLabel, total, type BasketballState } from '@/lib/games/basketball';
+import { HOME, type LudoState } from '@/lib/games/ludo';
+import type { WhotState } from '@/lib/games/whot';
+import type { MatchGame, OnlineTable } from '@/lib/match';
+
+/**
+ * Every game that can be played online, in one place: its table, and the one-line status
+ * the live's player tiles show under each player.
+ */
+export function MatchTable({ game, online }: { game: MatchGame; online: OnlineTable<unknown> }) {
+  switch (game) {
+    case 'ludo':
+      return <Ludo online={online as OnlineTable<LudoState>} />;
+    case 'whot':
+      return <WhotTable online={online as OnlineTable<WhotState>} />;
+    case 'basketball':
+      return <Basketball online={online as OnlineTable<BasketballState>} />;
+  }
+}
+
+/** How a seat is doing, for the tiles over a game in a live. */
+export function seatLine(game: MatchGame, state: unknown, seat: number): string | null {
+  if (!state) return null;
+  switch (game) {
+    case 'ludo':
+      return `${(state as LudoState).tokens[seat]!.filter((t) => t === HOME).length}/4 home`;
+    case 'whot': {
+      const n = (state as WhotState).hands[seat]!.length;
+      return n === 1 ? 'Last card!' : `${n} cards`;
+    }
+    case 'basketball':
+      return ptsLabel(total((state as BasketballState).shots[seat] ?? []));
+  }
+}
+
+/** Board games fill the space they're given; the others leave room for the live's chat. */
+export const fillsLive = (game: MatchGame) => game === 'ludo' || game === 'basketball';

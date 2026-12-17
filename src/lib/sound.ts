@@ -45,6 +45,23 @@ const files = {
   'g-win': require('../../assets/sounds/g-win.m4a'),
   'g-lose': require('../../assets/sounds/g-lose.m4a'),
   'g-spin': require('../../assets/sounds/g-spin.m4a'),
+  'b-bounce': require('../../assets/sounds/b-bounce.m4a'),
+  'b-rim': require('../../assets/sounds/b-rim.m4a'),
+  'b-swish': require('../../assets/sounds/b-swish.m4a'),
+  'b-board': require('../../assets/sounds/b-board.m4a'),
+  'b-buzzer': require('../../assets/sounds/b-buzzer.m4a'),
+  'p-cue': require('../../assets/sounds/p-cue.m4a'),
+  'p-clack': require('../../assets/sounds/p-clack.m4a'),
+  'p-pocket': require('../../assets/sounds/p-pocket.m4a'),
+  'p-rail': require('../../assets/sounds/p-rail.m4a'),
+  'o-putt': require('../../assets/sounds/o-putt.m4a'),
+  'o-cup': require('../../assets/sounds/o-cup.m4a'),
+  'o-wall': require('../../assets/sounds/o-wall.m4a'),
+  'o-splash': require('../../assets/sounds/o-splash.m4a'),
+  'w-roll': require('../../assets/sounds/w-roll.m4a'),
+  'w-strike': require('../../assets/sounds/w-strike.m4a'),
+  'w-pins': require('../../assets/sounds/w-pins.m4a'),
+  'w-gutter': require('../../assets/sounds/w-gutter.m4a'),
 } as const;
 
 export type SoundName = keyof typeof files;
@@ -53,7 +70,7 @@ const POOL = 3;
 // In a live, LiveKit owns the phone's audio session. Keeping it active stops expo-audio
 // switching it off after a gift or game sound ends, which would cut the stream's sound.
 // Games are played inside lives too, so their sounds get the same care.
-const make = (name: SoundName) => createAudioPlayer(files[name], { keepAudioSessionActive: name.startsWith('gift-') || name.startsWith('g-') });
+const make = (name: SoundName) => createAudioPlayer(files[name], { keepAudioSessionActive: name.startsWith('gift-') || /^[gbpow]-/.test(name) });
 const MIN_GAP_MS = 55;
 const pools: Partial<Record<SoundName, { players: AudioPlayer[]; next: number; lastAt: number }>> = {};
 

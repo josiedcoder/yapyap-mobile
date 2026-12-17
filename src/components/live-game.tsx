@@ -2,14 +2,13 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
-import { Ludo } from '@/app/play/ludo';
-import { WhotTable } from '@/app/play/whot';
 import { GameLogo } from '@/components/game-logo';
 import { Icon } from '@/components/icon';
 import { ParticipantVideo, useSpeakingIds } from '@/components/live-media';
+import { fillsLive, MatchTable, seatLine } from '@/components/match-table';
 import { Button, Media, PersonAvatar, Sheet, Txt } from '@/components/ui';
 import { errorMessage } from '@/lib/api';
-import { HOME, type Color, type LudoState } from '@/lib/games/ludo';
+import { type Color, type LudoState } from '@/lib/games/ludo';
 import type { WhotState } from '@/lib/games/whot';
 import { haptics } from '@/lib/haptics';
 import { createMatch, MATCH_GAMES, MATCH_NAMES, MAX_OPPONENTS, useMatch, useSecondsLeft, type Match, type MatchAction, type MatchGame, type MatchPlayer } from '@/lib/match';
@@ -98,7 +97,7 @@ export function LiveGameStage({ liveId, game, meId, isHost, width, height, onClo
   const playing = match.status === 'playing' || match.status === 'done';
   const seated = match.me === 'joined' && !match.watching;
   // Ludo's board takes all the room; a Whot table and the waiting card need less, and the chat gets the rest.
-  const full = playing && match.game === 'ludo' ? height : Math.min(height, playing && seated ? 420 : 300);
+  const full = playing && fillsLive(match.game) ? height : Math.min(height, playing && seated ? 420 : 300);
   const leave = () =>
     Alert.alert(match.solo ? 'End this game?' : 'Leave the game?', match.solo ? 'It’s practice against the computer, so nothing is lost.' : 'The computer plays your seat for the rest of it, and it counts as a loss.', [
       { text: 'Keep playing', style: 'cancel' },
@@ -189,11 +188,7 @@ export function LiveGameStage({ liveId, game, meId, isHost, width, height, onClo
       <View style={{ height: area, alignItems: 'center', justifyContent: 'center' }}>
         {playing && match.state ? (
           <>
-            {match.game === 'ludo' ? (
-              <Ludo online={table(match as Match<LudoState>, m.move, leave, again, width, height, !seated)} />
-            ) : (
-              <WhotTable online={table(match as Match<WhotState>, m.move, leave, again, width, area, !seated)} />
-            )}
+            <MatchTable game={match.game} online={table(match, m.move, leave, again, width, match.game === 'ludo' ? height : area, !seated)} />
             {match.status === 'done' && (
               <Animated.View entering={FadeIn.duration(300)} style={styles.result}>
                 <Icon name="trophy" size={34} color="#FFD21F" />
@@ -237,7 +232,6 @@ function Strip({ match, meId }: { match: Match<LudoState | WhotState>; meId?: st
   const secondsLeft = useSecondsLeft(match.deadline);
   const s = match.status === 'playing' || match.status === 'done' ? match.state : null;
   const ludo = match.game === 'ludo' ? (s as LudoState | null) : null;
-  const whot = match.game === 'whot' ? (s as WhotState | null) : null;
   return (
     <View style={styles.strip}>
       {match.players.map((p, i) => {
@@ -272,13 +266,7 @@ function Strip({ match, meId }: { match: Match<LudoState | WhotState>; meId?: st
                 {p.bot && !p.person.id.startsWith('cpu:') ? ' · CPU' : ''}
               </Txt>
               <Txt size={10} color="rgba(255,255,255,0.8)" numberOfLines={1}>
-                {ludo
-                  ? `${ludo.tokens[i]!.filter((t) => t === HOME).length}/4 home`
-                  : whot
-                    ? whot.hands[i]!.length === 1
-                      ? 'Last card!'
-                      : `${whot.hands[i]!.length} cards`
-                    : stateLabel(p)}
+                {seatLine(match.game, s, i) ?? stateLabel(p)}
               </Txt>
             </View>
           </View>
