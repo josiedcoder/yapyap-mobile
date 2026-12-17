@@ -165,11 +165,15 @@ export type House = {
   requests?: Person[];
 };
 
+/** Likes and the message it answers, on everything but house notices. */
+export type HousePostSocial = { likes?: number; liked?: boolean; replyTo?: { id: string; by: Person | null; text: string } | null };
 export type HousePost =
-  | { id: string; kind: 'text'; by: Person | null; text: string; time: string; at?: string; mine?: boolean; image?: null }
-  | { id: string; kind: 'photo'; by: Person | null; image: string; text?: string | null; time: string; at?: string; mine?: boolean }
-  | { id: string; kind: 'poll'; by: Person | null; question: string; options: { label: string; votes: number }[]; myVote: number | null; closes: string; closed: boolean; time: string; at?: string }
+  | ({ id: string; kind: 'text'; by: Person | null; text: string; time: string; at?: string; mine?: boolean; image?: null } & HousePostSocial)
+  | ({ id: string; kind: 'photo'; by: Person | null; image: string; text?: string | null; time: string; at?: string; mine?: boolean } & HousePostSocial)
+  | ({ id: string; kind: 'poll'; by: Person | null; question: string; options: { label: string; votes: number }[]; myVote: number | null; closes: string; closed: boolean; time: string; at?: string; mine?: boolean } & HousePostSocial)
   | { id: string; kind: 'system'; text: string; time: string; at?: string };
+/** Someone in a house, for its member list. */
+export type HouseMember = { person: Person; host: boolean; isFollowing: boolean; joinedAt: string };
 
 export type StoryRailItem = { id: string; person: Person; seen: boolean; following: boolean; mine: boolean };
 export type StoryFrame = { id: string; image: string | null; video: string | null; caption: string | null; ago: string };

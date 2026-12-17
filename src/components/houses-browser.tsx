@@ -31,6 +31,14 @@ function openHouse(id: string) {
   router.push({ pathname: '/house/[id]', params: { id } });
 }
 
+function openProfile(id: string) {
+  router.push({ pathname: '/user/[id]', params: { id } });
+}
+
+function openMembers(id: string) {
+  router.push({ pathname: '/house/[id]/members', params: { id } });
+}
+
 /**
  * Every house you can see: yours first (hosting, then joined), then the rest.
  * Used as the Houses tab (with its title row) and as the Houses sub-tab on Home.
@@ -231,8 +239,14 @@ export function HouseCard({ h }: { h: House }) {
           {h.about}
         </Txt>
         <View style={styles.cardFoot}>
-          {h.faces.length > 0 && <AvatarStack people={h.faces} size={24} ring={colors.surface} />}
-          <View style={[styles.meta, { flex: 1 }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`See members of ${h.name}`}
+            onPress={() => openMembers(h.id)}
+            hitSlop={6}
+            style={[styles.meta, { flex: 1 }]}
+          >
+            {h.faces.length > 0 && <AvatarStack people={h.faces} size={24} ring={colors.surface} />}
             <Txt size={12} color={colors.muted}>
               {membersLabel(h)}
             </Txt>
@@ -244,7 +258,7 @@ export function HouseCard({ h }: { h: House }) {
                 </Txt>
               </>
             )}
-          </View>
+          </Pressable>
           <Button
             label={h.requested ? 'Requested' : h.access === 'private' ? 'Ask to join' : 'Join'}
             variant="light"
@@ -329,7 +343,9 @@ function YourHouse({ h }: { h: House }) {
       {!h.expired && !recent.length && (
         <View style={styles.unreadList}>
           <View style={styles.unreadMsg}>
-            <PersonAvatar person={h.host} size={22} ring="transparent" />
+            <Pressable accessibilityLabel={`Open ${h.host.name}'s profile`} onPress={() => openProfile(h.host.id)} hitSlop={6}>
+              <PersonAvatar person={h.host} size={22} ring="transparent" />
+            </Pressable>
             <Txt size={13} numberOfLines={2} style={{ flex: 1 }}>
               <Txt size={13} weight="bold" color={colors.muted}>
                 {h.isHost ? 'You' : h.host.name.split(' ')[0]}{' '}
@@ -350,7 +366,9 @@ function YourHouse({ h }: { h: House }) {
         <View style={styles.unreadList}>
           {recent.map((m) => (
             <View key={m.at + m.by.id} style={styles.unreadMsg}>
-              <PersonAvatar person={m.by} size={22} ring="transparent" />
+              <Pressable accessibilityLabel={`Open ${m.by.name}'s profile`} onPress={() => openProfile(m.by.id)} hitSlop={6}>
+                <PersonAvatar person={m.by} size={22} ring="transparent" />
+              </Pressable>
               <Txt size={13} numberOfLines={1} style={{ flex: 1 }}>
                 <Txt size={13} weight="bold" color={m.unread ? colors.text : colors.muted}>
                   {m.mine ? 'You' : m.by.name.split(' ')[0]}{' '}
@@ -479,12 +497,12 @@ function RequestCard({ h, onChange }: { h: House; onChange: () => void }) {
             </Txt>
             <Icon name={a.icon} size={13} color={colors.muted} strokeWidth={2.2} />
           </View>
-          <View style={styles.meta}>
+          <Pressable accessibilityLabel={`Open ${h.host.name}'s profile`} onPress={() => openProfile(h.host.id)} style={styles.meta}>
             <PersonAvatar person={h.host} size={16} ring="transparent" />
             <Txt size={12} color={colors.muted} numberOfLines={1} style={{ flexShrink: 1 }}>
               Hosted by {h.host.name}
             </Txt>
-          </View>
+          </Pressable>
           <View style={styles.meta}>
             <Txt size={11} color={colors.muted}>
               {membersLabel(h)}

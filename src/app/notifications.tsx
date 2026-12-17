@@ -91,7 +91,9 @@ export default function NotificationsScreen() {
                 <Pressable key={n.id} accessibilityRole="button" onPress={() => open(n)} style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]}>
                   <View>
                     {n.person ? (
-                      <PersonAvatar person={n.person} size={46} ring="transparent" />
+                      <Pressable accessibilityLabel={`Open ${n.person.name}'s profile`} onPress={() => router.push({ pathname: '/user/[id]', params: { id: n.person!.id } })}>
+                        <PersonAvatar person={n.person} size={46} ring="transparent" />
+                      </Pressable>
                     ) : (
                       <View style={styles.iconAvatar}>
                         <Icon name="eye" size={20} />

@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GameLogo } from '@/components/game-logo';
@@ -285,7 +285,9 @@ function LiveTables({ match, busy, onAsk }: { match: Match; busy: boolean; onAsk
       </Txt>
       {tables.slice(0, 3).map((t) => (
         <View key={t.matchId} style={styles.player}>
-          <PersonAvatar person={t.host} size={40} ring="#E5243F" />
+          <Pressable accessibilityRole="button" accessibilityLabel={`Open ${t.host.name}'s profile`} onPress={() => router.push({ pathname: '/user/[id]', params: { id: t.host.id } })}>
+            <PersonAvatar person={t.host} size={40} ring="#E5243F" />
+          </Pressable>
           <View style={{ flex: 1 }}>
             <Txt weight="bold" color={palette.white} numberOfLines={1}>
               {t.host.name}
@@ -320,7 +322,9 @@ function PlayerRow({ p }: { p: MatchPlayer }) {
   const ok = p.status === 'joined';
   return (
     <View style={styles.player}>
-      <PersonAvatar person={p.person} size={40} ring="transparent" />
+      <Pressable accessibilityRole="button" accessibilityLabel={`Open ${p.person.name}'s profile`} disabled={p.bot} onPress={() => router.push({ pathname: '/user/[id]', params: { id: p.person.id } })}>
+        <PersonAvatar person={p.person} size={40} ring="transparent" />
+      </Pressable>
       <View style={{ flex: 1 }}>
         <Txt weight="bold" color={palette.white} numberOfLines={1}>
           {p.person.name}

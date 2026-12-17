@@ -176,6 +176,8 @@ const icons = {
   phone: <Rect x={7} y={2.5} width={10} height={19} rx={2.5} />,
   send: <Path d="M21 3 10 14M21 3l-7 18-4-7-7-4z" />,
   heart: <Path d="M12 20s-8-4.8-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6.2-8 11-8 11z" />,
+  /** Reply: an arrow curving back. */
+  reply: <Path d="M9 15 4 10l5-5M4 10h10a6 6 0 0 1 6 6v3" />,
   play: <Path d="M7 4.5v15l12-7.5z" />,
   /** A live signal: a dot with waves on both sides. */
   live: (

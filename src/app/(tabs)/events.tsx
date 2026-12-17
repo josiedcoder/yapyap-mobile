@@ -62,13 +62,13 @@ export default function EventsScreen() {
                 <MetaItem icon="clock" text={fe.when} />
                 {!fe.online && <MetaItem icon="pin" text={fe.place} />}
               </View>
-              <View style={styles.hostRow}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Open ${fe.host.name}'s profile`} onPress={() => router.push({ pathname: '/user/[id]', params: { id: fe.host.id } })} style={styles.hostRow}>
                 <PersonAvatar person={fe.host} size={24} ring="transparent" />
                 <Txt size={13} color={colors.muted}>
                   Hosted by <Txt size={13} weight="semibold">{fe.host.name}</Txt>
                   {fe.host.job ? ` · ${fe.host.job}` : ''}
                 </Txt>
-              </View>
+              </Pressable>
               <View style={styles.heroFoot}>
                 <View style={styles.going}>
                   <AvatarStack people={fe.goingFaces} size={24} ring={colors.surface} />

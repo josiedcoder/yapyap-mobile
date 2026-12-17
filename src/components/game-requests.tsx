@@ -116,7 +116,11 @@ function IncomingRow({ m }: { m: MatchSummary }) {
   return (
     <View style={styles.card}>
       <View>
-        {host && <PersonAvatar person={host} size={44} ring="transparent" />}
+        {host && (
+          <Pressable accessibilityRole="button" accessibilityLabel={`Open ${host.name}'s profile`} onPress={() => router.push({ pathname: '/user/[id]', params: { id: host.id } })}>
+            <PersonAvatar person={host} size={44} ring="transparent" />
+          </Pressable>
+        )}
         <View style={styles.badge}>
           <GameLogo id={m.game} size={22} />
         </View>
