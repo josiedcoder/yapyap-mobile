@@ -124,9 +124,6 @@ export default function GamesScreen() {
             <GameCard key={g.id} game={g} width={cardWidth} />
           ))}
         </View>
-
-        <SectionHeader title="Live with games" action="See all" onAction={() => setView('Live')} />
-        <GameLives preview />
       </ScrollView>
       </>
       )}
@@ -135,26 +132,24 @@ export default function GamesScreen() {
   );
 }
 
-/** Lives where the host is playing a game; `preview` shows a few inline on the Games view. */
-function GameLives({ bottom = 0, preview }: { bottom?: number; preview?: boolean }) {
+/** Lives where the host is playing a game: the Live view. */
+function GameLives({ bottom = 0 }: { bottom?: number }) {
   const colors = useColors();
   const styles = useStyles();
   const tileWidth = useTileWidth();
   const { requireAuth } = useSession();
   const query = useQuery({ queryKey: ['lives', 'Games'], queryFn: () => api<{ lives: Live[] }>('/lives?tab=Games'), refetchInterval: 30_000 });
   const lives = query.data?.lives ?? [];
-  const shown = preview ? lives.slice(0, 4) : lives;
   const body = query.isPending ? (
-    <GridSkeleton count={preview ? 2 : 4} aspect={1.45} style={{ width: '100%', paddingHorizontal: 0 }} />
-  ) : shown.length ? (
-    <LiveGrid lives={shown} tileWidth={tileWidth} />
+    <GridSkeleton count={4} aspect={1.45} style={{ width: '100%', paddingHorizontal: 0 }} />
+  ) : lives.length ? (
+    <LiveGrid lives={lives} tileWidth={tileWidth} />
   ) : (
     <View style={{ width: '100%' }}>
       <Empty icon="games" title="Nobody’s playing live right now" note="Go live with a game and let people watch and join in." />
       <Button label="Go live with a game" icon="video" style={{ alignSelf: 'center', marginTop: 4 }} onPress={() => requireAuth('go live') && router.push('/go-live')} />
     </View>
   );
-  if (preview) return <View style={styles.liveGrid}>{body}</View>;
   return (
     <ScrollView
       showsVerticalScrollIndicator={false}
