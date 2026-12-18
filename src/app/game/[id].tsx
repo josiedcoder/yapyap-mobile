@@ -51,7 +51,7 @@ const cpuNote: Record<string, string> = {
 };
 
 function modesFor(id: string): Mode[] {
-  const cpu: Mode[] = practice[id] ? [{ key: 'cpu', icon: 'games', title: 'Practice with the computer', note: cpuNote[id] }] : [];
+  const cpu: Mode[] = practice[id] ? [{ key: 'cpu', icon: 'games', title: 'Play Demo', note: cpuNote[id] }] : [];
   if (id === 'trivia' || id === 'truth-dare') {
     return [
       ...cpu,
