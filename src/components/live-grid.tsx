@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { GameLogo } from '@/components/game-logo';
 import { Icon } from '@/components/icon';
 import { DarkPill, LiveBadge, Media, PersonAvatar, PremiumBadge, Star, Txt, VerifiedTick } from '@/components/ui';
-import { isMatchGame, MATCH_NAMES } from '@/lib/match';
+import { gameName } from '@/lib/match';
 import { clipOf, liveTitle, type Live } from '@/lib/types';
 import { makeStyles, useColors } from '@/lib/theme';
 
@@ -108,8 +108,6 @@ function TileTop({ live }: { live: Live }) {
     </>
   );
 }
-
-const gameName = (id: string) => (isMatchGame(id) ? MATCH_NAMES[id] : id);
 
 /** The game being played in the live: its own logo and name, above the title. */
 function PlayingBadge({ live }: { live: Live }) {

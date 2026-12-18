@@ -14,6 +14,8 @@ export const MAX_OPPONENTS = 3;
 /** Opponents you can ask into one match of this game. */
 export const maxOpponents = (game: MatchGame) => (game === 'pool' ? 1 : MAX_OPPONENTS);
 export const isMatchGame = (id: string | undefined): id is MatchGame => !!id && (MATCH_GAMES as readonly string[]).includes(id);
+/** A game's name from its id, for lives and badges. */
+export const gameName = (id: string) => (isMatchGame(id) ? MATCH_NAMES[id] : id);
 
 export type MatchPlayer = { person: Person; status: 'invited' | 'joined' | 'declined' | 'left' | 'requested'; seat: number | null; bot: boolean; host: boolean };
 
