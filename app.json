@@ -140,6 +140,14 @@
         "projectId": "e2b39420-1ba7-4353-ab13-1661e532b346"
       }
     },
-    "owner": "josieboy2026"
+    "owner": "josieboy2026",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/e2b39420-1ba7-4353-ab13-1661e532b346",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }

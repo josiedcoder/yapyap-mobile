@@ -15,7 +15,7 @@ const root = new URL('..', import.meta.url).pathname;
 const src = join(root, 'src');
 const skipDirs = new Set(['i18n']);
 // Place names stay as they are.
-const skipFiles = new Set(['regions.ts', 'countries.ts', 'flags.ts']);
+const skipFiles = new Set(['regions.ts', 'countries.ts', 'flags.ts', 'banks.ts']);
 // In sample.ts and bots.ts, the demo people, lives, chats and posts are content too (its game, tab and
 // filter lists are app text).
 const sampleContent = new Set(['bots', 'seeds', 'people', 'me', 'guestPlayer', 'lives', 'sampleChat', 'incomingChat', 'gameInvites', 'gameRooms', 'leaderboard', 'featuredEvent', 'events', 'stories', 'nearby', 'forYou', 'conversations', 'giftToMessageHosts', 'bios', 'momentsByPerson', 'houses', 'notices', 'recentSearches', 'trendingTags', 'nearbyAll', 'threads', 'requestList', 'transactions', 'myTickets', 'visitorsList', 'eventAbout']);

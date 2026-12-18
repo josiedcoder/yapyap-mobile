@@ -65,8 +65,29 @@ export function useRecheckOnForeground() {
   const client = useQueryClient();
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') client.invalidateQueries({ queryKey: ['app-version'] });
+      if (state === 'active') {
+        client.invalidateQueries({ queryKey: ['app-version'] });
+        void fetchUpdate();
+      }
     });
     return () => sub.remove();
   }, [client]);
+}
+
+// Over-the-air updates (EAS Update): text, translations and fixes without a store release.
+// The app checks when it opens; this also checks when it comes back to the front (at most every
+// 30 minutes) and downloads quietly. The new version starts the next time the app opens, never
+// in the middle of a live.
+let lastCheck = 0;
+async function fetchUpdate() {
+  if (__DEV__ || Platform.OS === 'web' || Date.now() - lastCheck < 30 * 60_000) return;
+  lastCheck = Date.now();
+  try {
+    const Updates = await import('expo-updates');
+    if (!Updates.isEnabled) return;
+    const { isAvailable } = await Updates.checkForUpdateAsync();
+    if (isAvailable) await Updates.fetchUpdateAsync();
+  } catch {
+    // Offline or the update server is busy: the next check tries again.
+  }
 }
