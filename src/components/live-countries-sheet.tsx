@@ -10,7 +10,7 @@ import { haptics } from '@/lib/haptics';
 import { TOP_COUNTRIES, useLiveCountries } from '@/lib/live-countries';
 import { makeStyles, useColors } from '@/lib/theme';
 
-/** The gear at the end of Home's sub-menu: shows the first country's flag so you can see it's on. */
+/** The country picker at the end of Home's tabs: the first country's flag and a down arrow. */
 export function LiveCountriesButton({ onPress }: { onPress: () => void }) {
   const styles = useStyles();
   const colors = useColors();
@@ -24,7 +24,7 @@ export function LiveCountriesButton({ onPress }: { onPress: () => void }) {
           +{more}
         </Txt>
       )}
-      <Icon name="settings" size={16} color={colors.muted} />
+      <Icon name="chevronDown" size={16} color={colors.muted} />
     </Pressable>
   );
 }
