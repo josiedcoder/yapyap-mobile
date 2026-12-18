@@ -309,3 +309,23 @@ export function liveTitle(live: Live): string {
 export function clipOf(video: string | null | undefined, poster: string | null | undefined) {
   return video ? { video, poster: poster ?? undefined } : undefined;
 }
+
+/** Where Gold gets paid, and past cash-outs (GET /wallet/payout). */
+export type PayoutMethod = {
+  type: 'bank' | 'crypto' | 'paypal';
+  country?: string | null;
+  bankName?: string | null;
+  accountNumber?: string | null;
+  accountName?: string | null;
+  network?: 'TRC20' | 'BEP20' | 'ERC20' | null;
+  address?: string | null;
+  email?: string | null;
+  label?: string;
+};
+export type PayoutInfo = {
+  open: boolean;
+  minGold: number;
+  goldValue: number;
+  method: PayoutMethod | null;
+  payouts: { id: string; gold: number; valueNgn: number; label: string; status: 'pending' | 'paid' | 'returned'; time: string }[];
+};

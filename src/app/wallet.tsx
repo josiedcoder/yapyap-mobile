@@ -1,11 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Icon } from '@/components/icon';
-import { Button, Coin, Header, SectionHeader, Sheet, Star, STAR_COLOR, Txt, UnderlineTabs } from '@/components/ui';
+import { Button, Coin, Header, SectionHeader, Star, STAR_COLOR, Txt, UnderlineTabs } from '@/components/ui';
 import { WalletSkeleton } from '@/components/skeleton';
 import { PullRefresh } from '@/components/pull-refresh';
 import { api, errorMessage } from '@/lib/api';
@@ -34,7 +33,6 @@ export default function WalletScreen() {
   const [tab, setTab] = useState<Tab>(params.tab === 'Earnings' ? 'Earnings' : 'Coins');
   const [pack, setPack] = useState(3);
   const [buying, setBuying] = useState(false);
-  const [cashout, setCashout] = useState(false);
   const query = useQuery({ queryKey: ['wallet'], queryFn: () => api<Wallet>('/wallet') });
   const w = query.data;
   const selling = storeAvailable && !!w?.store?.on;
@@ -212,7 +210,7 @@ export default function WalletScreen() {
               <Txt size={13} color={colors.muted}>
                 ≈ ₦{Math.round(w.stars * w.starValue).toLocaleString()} · {w.starsTotal.toLocaleString()} Gold earned all time
               </Txt>
-              <Button label="Cash out" size="md" style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={() => setCashout(true)} />
+              <Button label="Cash out" size="md" style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={() => router.push('/cash-out')} />
             </View>
             <Txt size={12} color={colors.muted} style={{ paddingHorizontal: gutter, marginTop: 10, lineHeight: 17 }}>
               Every coin someone spends on you earns you 1 Gold. You keep {Math.round((w.creatorShare ?? 0.6) * 100)}% of what gifts are worth, about ₦{w.starValue.toFixed(2)} per Gold.
@@ -281,15 +279,6 @@ export default function WalletScreen() {
         )}
       </ScrollView>
 
-      <Sheet open={cashout} onClose={() => setCashout(false)} title="Cash out">
-        <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-          <Icon name="bank" color={colors.muted} />
-          <Txt style={{ flex: 1, lineHeight: 20 }} color={colors.muted}>
-            Cashing out Gold to banks across Africa, mobile money and USDT opens soon. Your Gold is safe and keeps adding up.
-          </Txt>
-        </View>
-        <Button label="Got it" size="lg" block onPress={() => setCashout(false)} />
-      </Sheet>
     </SafeAreaView>
   );
 }
