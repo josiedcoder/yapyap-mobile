@@ -165,6 +165,9 @@ export default function SettingsScreen() {
           <Txt size={12} color={colors.muted}>
             YapLive {Constants.expoConfig?.version ?? ''} · test build
           </Txt>
+          <Txt size={11} color={colors.muted} style={{ marginTop: 4 }}>
+            Town names from GeoNames (geonames.org), CC BY 4.0
+          </Txt>
         </View>
       </ScrollView>
 

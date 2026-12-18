@@ -4,9 +4,9 @@ import { ActivityIndicator, Alert, Pressable, useWindowDimensions, View } from '
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { CountryField, GenderPicker, PlaceFields, type Gender, type Place } from '@/components/discovery';
+import { CountryField, GenderPicker, type Gender } from '@/components/discovery';
+import { LocationCard } from '@/components/location';
 import { nationalityCode, nationalityOf } from '@/data/countries';
-import { regionOf } from '@/data/regions';
 import { Icon } from '@/components/icon';
 import { JobPicker } from '@/components/job-picker';
 import { interests } from '@/data/interests';
@@ -35,12 +35,6 @@ export default function EditProfileScreen() {
   const [job, setJob] = useState(me?.job ?? '');
   const [into, setInto] = useState<string[]>(me?.interests ?? []);
   const [bio, setBio] = useState(me?.bio ?? '');
-  const [place, setPlace] = useState<Place>({
-    town: me?.town ?? '',
-    city: me?.city ?? '',
-    country: me?.country ?? null,
-  });
-  const [region, setRegion] = useState(me?.region ?? '');
   const [gender, setGender] = useState<Gender | null>(me?.gender ?? null);
   // Chosen from the flag list; saved as "Nigerian" (or the country's name). Old free text stays if it isn't a country.
   const [nationalityCodeValue, setNationalityCode] = useState<string | null>(nationalityCode(me?.nationality));
@@ -110,10 +104,6 @@ export default function EditProfileScreen() {
           job: job.trim() || null,
           interests: into,
           bio: bio.trim(),
-          city: place.city.trim() || null,
-          town: place.town.trim() || null,
-          country: place.country,
-          region: (region.trim() || regionOf(place.country, place.city)) ?? null,
           ...(nationalityCodeValue && { nationality: nationalityOf(nationalityCodeValue) }),
           languages: languages.trim() || null,
           ...(gender && { gender }),
@@ -240,11 +230,15 @@ export default function EditProfileScreen() {
             })}
           </View>
         </View>
-        <PlaceFields value={place} onChange={setPlace} />
-        <Txt size={12} color={colors.muted} style={{ marginTop: -8, lineHeight: 17 }}>
-          {me.discoverable === false ? 'You’re hidden on Discover, so only your city shows on your profile.' : 'Shown on your profile and on Discover. Never your exact location.'}
-        </Txt>
-        <Field label="State or region" value={region} onChangeText={setRegion} placeholder={regionOf(place.country, place.city) ?? 'e.g. Lagos'} maxLength={60} />
+        <View style={{ gap: 6 }}>
+          <Txt size={12} weight="semibold" color={colors.muted}>
+            Where you are
+          </Txt>
+          <LocationCard me={me} compact onChange={(updated) => queryClient.setQueryData(['me'], updated)} />
+          <Txt size={12} color={colors.muted} style={{ lineHeight: 17 }}>
+            {me.discoverable === false ? 'You’re hidden on Discover, so only your city shows on your profile.' : 'Updates by itself when you open the app. Never your exact location.'}
+          </Txt>
+        </View>
         <CountryField label="Nationality" placeholder="Where you’re from" value={nationalityCodeValue} onChange={setNationalityCode} />
         <Field label="Languages" value={languages} onChangeText={setLanguages} placeholder="e.g. English, Igbo, Pidgin" maxLength={120} />
 

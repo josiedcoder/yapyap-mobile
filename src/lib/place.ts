@@ -1,4 +1,5 @@
 import { requireOptionalNativeModule } from 'expo';
+import { api } from './api';
 import type { Me, Person } from './types';
 
 /** "Wuse, Abuja", or whichever of the two is known. */
@@ -27,4 +28,21 @@ export async function locate(): Promise<{ town: string; city: string; region: st
   // The state: "Lagos State" reads better as "Lagos", like the event lists.
   const region = (a.region ?? '').replace(/\s+(State|Province|Region)$/i, '');
   return city || town ? { town: town === city ? '' : town, city, region, country: a.isoCountryCode?.toUpperCase() ?? null } : null;
+}
+
+/**
+ * Sets your place from where the phone is: the API picks the nearest listed town and city and
+ * keeps only their names. `ask` false never shows the permission prompt (the quiet refresh on launch).
+ */
+export async function locateMe(ask: boolean): Promise<Me | 'denied' | null> {
+  if (!canLocate) return null;
+  const Location = await import('expo-location');
+  const perm = ask ? await Location.requestForegroundPermissionsAsync() : await Location.getForegroundPermissionsAsync();
+  if (!perm.granted) return 'denied';
+  const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+  try {
+    return await api<Me>('/me/location', { method: 'POST', body: { lat: coords.latitude, lon: coords.longitude } });
+  } catch {
+    return null;
+  }
 }

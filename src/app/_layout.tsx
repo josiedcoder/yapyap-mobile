@@ -10,7 +10,7 @@ import {
   Inter_800ExtraBold,
 } from '@expo-google-fonts/inter';
 import '@/lib/livekit-setup';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, router, ThemeProvider, usePathname, type Theme } from 'expo-router';
 import { Stack } from 'expo-router/stack';
@@ -22,6 +22,7 @@ import { LaunchIntro } from '@/components/launch-intro';
 import { MiniLive } from '@/components/mini-live';
 import { PushManager } from '@/components/push-manager';
 import { useAppUpdate, useRecheckOnForeground } from '@/lib/app-version';
+import { locateMe } from '@/lib/place';
 import { queryClient, SessionProvider, useSession } from '@/lib/session';
 import { AppThemeProvider, useTheme } from '@/lib/theme';
 import type { Palette, Scheme } from '@/theme';
@@ -57,6 +58,21 @@ export default function RootLayout() {
  * Outdated app: the update screen and nothing else. First run: the tour. Guests out of
  * time: sign up before going on.
  */
+/** Once each time the app opens: refresh where you are, if location is already allowed (never asks). */
+let relocated = false;
+function useLocationOnLaunch(on: boolean) {
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!on || relocated) return;
+    relocated = true;
+    void locateMe(false)
+      .then((me) => {
+        if (me && me !== 'denied') qc.setQueryData(['me'], me);
+      })
+      .catch(() => {});
+  }, [on, qc]);
+}
+
 function Gate() {
   const { ready, onboarded, guestExpired, signedIn, me } = useSession();
   // Everyone finishes setting up their profile (photo, nationality, where they are), however
@@ -64,6 +80,7 @@ function Gate() {
   const setupPending = signedIn && me?.profileDone === false;
   const { required: updateRequired } = useAppUpdate();
   useRecheckOnForeground();
+  useLocationOnLaunch(signedIn && me?.profileDone === true);
   const path = usePathname();
   useEffect(() => {
     if (!ready) return;

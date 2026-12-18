@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { CountryField, DiscoverPreview, PlaceFields, type Gender, type Place } from '@/components/discovery';
+import { CountryField, DiscoverPreview, type Gender } from '@/components/discovery';
+import { LocationCard } from '@/components/location';
 import { Flag } from '@/components/flag';
 import { Icon } from '@/components/icon';
 import { JobPicker } from '@/components/job-picker';
@@ -14,12 +15,11 @@ import { interests } from '@/data/interests';
 import { jobOf } from '@/data/jobs';
 import { Button, Field, Media, Txt } from '@/components/ui';
 import { countryName, nationalityCode, nationalityOf } from '@/data/countries';
-import { regionOf } from '@/data/regions';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { deviceCountry } from '@/lib/live-countries';
 import { pickAndUpload, pickManyAndUpload } from '@/lib/pick';
-import { canLocate, locate } from '@/lib/place';
+import { canLocate, placeOf } from '@/lib/place';
 import { useSession } from '@/lib/session';
 import { makeStyles, useColors } from '@/lib/theme';
 import type { Me } from '@/lib/types';
@@ -37,7 +37,6 @@ const STEPS = [
 type StepKey = (typeof STEPS)[number]['key'];
 
 const MAX_EXTRAS = 6;
-
 
 
 /** After signing up: one question a screen, saved as they go; the photo is required. */
@@ -65,15 +64,13 @@ export default function ProfileSetupScreen() {
   const [checkHandle, setCheckHandle] = useState(typedHandle);
   const [gender, setGender] = useState<Gender | null>(me?.gender ?? null);
   const [from, setFrom] = useState<string | null>(nationalityCode(me?.nationality) ?? deviceCountry());
-  const [place, setPlace] = useState<Place>({ town: me?.town ?? '', city: me?.city ?? '', country: me?.country ?? deviceCountry(), region: me?.region ?? '' });
-  const [placeMode, setPlaceMode] = useState<'ask' | 'confirm' | 'manual'>(canLocate ? 'ask' : 'manual');
-  const [finding, setFinding] = useState(false);
   const [showMe, setShowMe] = useState(true);
   const [job, setJob] = useState(jobOf(me?.job) ?? '');
   const [picked, setPicked] = useState<Set<string>>(() => new Set(me?.interests ?? []));
 
   const current = STEPS[step]!;
   const avatar = photo?.uri ?? (typeof me?.avatar === 'string' ? me.avatar : undefined);
+  const where = me ? placeOf(me) : null;
 
   // Free usernames from their first and last name (or the name being typed).
   useEffect(() => {
@@ -109,8 +106,6 @@ export default function ProfileSetupScreen() {
   const handleOk =
     checkHandle.length >= 3 && checkHandle === handle.trim().toLowerCase().replace(/^@/, '') && (handleCheck.data?.available === true || handleCheck.isError);
 
-  // A state the person only has to confirm: from the phone's location, or guessed from the city.
-  const guessedRegion = place.region || regionOf(place.country, place.city) || '';
 
   const progress = useAnimatedStyle(() => ({ width: withTiming(`${((step + 1) / STEPS.length) * 100}%`, { duration: 350 }) }));
 
@@ -167,31 +162,6 @@ export default function ProfileSetupScreen() {
     setExtrasChanged(true);
   };
 
-  const findMe = async () => {
-    setFinding(true);
-    try {
-      const found = await locate();
-      if (found === 'denied') {
-        Alert.alert('Location is off', 'Allow location for YapLive in your phone’s settings, or type your town instead.', [
-          { text: 'Type it', style: 'cancel', onPress: () => setPlaceMode('manual') },
-          { text: 'Open settings', onPress: () => void Linking.openSettings() },
-        ]);
-      } else if (found) {
-        setPlace({ town: found.town, city: found.city, region: found.region, country: found.country ?? place.country });
-        setPlaceMode('confirm');
-        haptics.success();
-      } else {
-        Alert.alert('Location', 'We couldn’t tell where you are. Type your town instead.');
-        setPlaceMode('manual');
-      }
-    } catch {
-      Alert.alert('Location', 'We couldn’t find your location. Type your town instead.');
-      setPlaceMode('manual');
-    } finally {
-      setFinding(false);
-    }
-  };
-
   const go = (to: number) => {
     haptics.select();
     setStep(to);
@@ -208,7 +178,7 @@ export default function ProfileSetupScreen() {
             : key === 'from'
               ? { nationality: nationalityOf(from) }
               : key === 'place'
-                ? { town: place.town.trim() || null, city: place.city.trim() || null, region: guessedRegion.trim() || null, country: place.country, discoverable: showMe }
+                ? { discoverable: showMe }
                 : key === 'job'
                   ? { job: job.trim() || null }
                   : { interests: [...picked], profileDone: true };
@@ -225,7 +195,7 @@ export default function ProfileSetupScreen() {
     name: (!needsName || !!name.trim()) && handleOk,
     gender: !!gender,
     from: !!from,
-    place: placeMode !== 'ask' && (!!place.city.trim() || !!place.town.trim()) && !!place.country,
+    place: !!where,
     job: true,
     interests: picked.size > 0,
   };
@@ -408,13 +378,7 @@ export default function ProfileSetupScreen() {
 
             {current.key === 'place' && (
               <>
-                {placeMode === 'ask' && (
-                  <View style={{ gap: 10, marginTop: 6 }}>
-                    <Button label={finding ? 'Finding you…' : 'Find me'} icon="pin" size="lg" block disabled={finding} onPress={() => void findMe()} />
-                    <Button label="I’ll type it" variant="ghost" size="lg" block onPress={() => setPlaceMode('manual')} />
-                  </View>
-                )}
-                {placeMode === 'confirm' && (
+                {!where && (
                   <View style={styles.spot}>
                     <View style={styles.rings}>
                       <View style={[styles.ring, { width: 76, height: 76, borderRadius: 38, opacity: 0.35 }]} />
@@ -423,42 +387,13 @@ export default function ProfileSetupScreen() {
                         <Icon name="pin" size={16} color={colors.bg} strokeWidth={2.2} />
                       </View>
                     </View>
-                    <Txt size={13} weight="semibold" color={colors.muted}>
-                      Looks like you’re in
+                    <Txt size={13} color={colors.muted} style={{ textAlign: 'center', lineHeight: 19 }}>
+                      {canLocate ? 'Your phone finds your town. Only its name is kept.' : 'Pick your town or city from the list.'}
                     </Txt>
-                    <Txt size={20} weight="bold" numberOfLines={2} style={{ textAlign: 'center' }}>
-                      {place.town || place.city}
-                    </Txt>
-                    <View style={styles.spotRow}>
-                      <Flag code={place.country} size={18} />
-                      <Txt color={colors.muted} numberOfLines={1} style={{ flexShrink: 1 }}>
-                        {[place.town ? place.city : null, guessedRegion, countryName(place.country)].filter((v, i, all) => v && all.indexOf(v) === i).join(', ')}
-                      </Txt>
-                    </View>
                   </View>
                 )}
-                {placeMode === 'manual' && (
-                  <>
-                    <PlaceFields value={place} onChange={(v) => setPlace({ ...v, region: v.region ?? place.region })} />
-                    {!!place.city.trim() &&
-                      (guessedRegion ? (
-                        <View style={styles.stateCard}>
-                          <Icon name="pin" size={18} color={colors.muted} />
-                          <Txt style={{ flex: 1 }}>
-                            In <Txt weight="bold">{guessedRegion}</Txt>
-                          </Txt>
-                          <Pressable accessibilityRole="button" onPress={() => setPlace({ ...place, region: '' })} hitSlop={8}>
-                            <Txt size={13} weight="semibold" color={colors.muted}>
-                              Change
-                            </Txt>
-                          </Pressable>
-                        </View>
-                      ) : (
-                        <Field label="State or region" value={place.region ?? ''} onChangeText={(region) => setPlace({ ...place, region })} placeholder="e.g. Lagos" maxLength={60} />
-                      ))}
-                  </>
-                )}
-                {placeMode !== 'ask' && <DiscoverPreview visible={showMe} onChange={setShowMe} name={name} photo={avatar} town={place.town.trim() || place.city.trim()} />}
+                {!!me && <LocationCard me={me} onChange={(updated) => qc.setQueryData(['me'], updated)} />}
+                {!!where && <DiscoverPreview visible={showMe} onChange={setShowMe} name={name} photo={avatar} town={me?.town || me?.city} />}
               </>
             )}
 
@@ -500,12 +435,6 @@ export default function ProfileSetupScreen() {
         </KeyboardAwareScrollView>
 
         <View style={styles.footer}>
-          {current.key === 'place' && placeMode === 'confirm' ? (
-            <View style={{ gap: 8 }}>
-              <Button label="Yes, that’s me" size="lg" block disabled={saving} onPress={() => void next('place')} />
-              <Button label="Not quite" variant="ghost" size="lg" block onPress={() => setPlaceMode('manual')} />
-            </View>
-          ) : (
             <Button
               label={saving ? 'Saving…' : current.key === 'interests' ? 'Done' : current.key === 'job' && !job.trim() ? 'Skip' : 'Continue'}
               size="lg"
@@ -514,7 +443,6 @@ export default function ProfileSetupScreen() {
               disabled={saving || !ready[current.key] || finishing}
               onPress={() => void next()}
             />
-          )}
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
