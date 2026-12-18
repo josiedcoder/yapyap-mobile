@@ -589,7 +589,7 @@ export function PillTabs<T extends string>({ options, value, onChange }: { optio
 }
 
 /** Quiet tabs one level down: plain text, the chosen one bright with a small dot under it. */
-export function TextTabs<T extends string>({ options, value, onChange, style }: { options: readonly T[]; value: T; onChange: (v: T) => void; style?: StyleProp<ViewStyle> }) {
+export function TextTabs<T extends string>({ options, value, onChange, style, trailing }: { options: readonly T[]; value: T; onChange: (v: T) => void; style?: StyleProp<ViewStyle>; trailing?: ReactNode }) {
   const styles = useStyles();
   const colors = useColors();
   return (
@@ -614,6 +614,7 @@ export function TextTabs<T extends string>({ options, value, onChange, style }: 
           </Pressable>
         );
       })}
+      {trailing}
     </ScrollView>
   );
 }

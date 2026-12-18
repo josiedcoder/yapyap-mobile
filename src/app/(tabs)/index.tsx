@@ -12,8 +12,10 @@ import { GridSkeleton } from '@/components/skeleton';
 import { GRID_GAP, GRID_PAD, LiveGrid, useTileWidth } from '@/components/live-grid';
 import { RankingsBoard } from '@/components/rankings';
 import { useTabBarSpace } from '@/components/tab-bar-space';
+import { LiveCountriesButton, LiveCountriesSheet } from '@/components/live-countries-sheet';
 import { PullRefresh } from '@/components/pull-refresh';
 import { api } from '@/lib/api';
+import { useLiveCountries } from '@/lib/live-countries';
 import { useBadges } from '@/lib/badges';
 import { useSession } from '@/lib/session';
 import type { House, Live } from '@/lib/types';
@@ -37,10 +39,12 @@ export default function HomeScreen() {
   const badges = useBadges();
   const space = useTabBarSpace();
   const live = tab === 'Live';
+  const places = useLiveCountries();
+  const [picking, setPicking] = useState(false);
   const query = useQuery({
-    enabled: live,
-    queryKey: ['lives', sort],
-    queryFn: () => api<{ lives: Live[] }>(`/lives?tab=${encodeURIComponent(sort)}`),
+    enabled: live && places.ready,
+    queryKey: ['lives', sort, places.countries.join(',')],
+    queryFn: () => api<{ lives: Live[] }>(`/lives?tab=${encodeURIComponent(sort)}&countries=${places.countries.join(',')}`),
     refetchInterval: 30_000,
   });
   const items = query.data?.lives ?? [];
@@ -63,7 +67,8 @@ export default function HomeScreen() {
 
       {tab === 'Rankings' && <RankingsBoard kinds={['Top hosts', 'Top gifters']} bottom={space} />}
       {tab === 'Houses' && <HomeHouses tileWidth={tileWidth} bottom={space} />}
-      {live && <TextTabs options={liveSorts} value={sort} onChange={setSort} />}
+      {live && <TextTabs options={liveSorts} value={sort} onChange={setSort} trailing={<LiveCountriesButton onPress={() => setPicking(true)} />} />}
+      <LiveCountriesSheet open={picking} onClose={() => setPicking(false)} />
       {live && (
       <ScrollView showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.grid, { paddingBottom: 110 + space }]}

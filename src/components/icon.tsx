@@ -44,13 +44,8 @@ const icons = {
     </>
   ),
   chat: <Path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z" />,
-  /** A rounded bubble with typing dots: the inbox. */
-  inbox: (
-    <>
-      <Path d="M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6.5L7 21.2V18H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z" />
-      <Path d="M8 11h.01M12 11h.01M16 11h.01" strokeWidth={2.8} />
-    </>
-  ),
+  /** A soft, squarish speech bubble with its tail at the bottom left: the inbox. */
+  inbox: <Path d="M8.5 4h7A5 5 0 0 1 20.5 9v4.5A5 5 0 0 1 15.5 18.5H10l-4.5 2.8.6-3.6A5 5 0 0 1 3.5 13.5V9A5 5 0 0 1 8.5 4z" />,
   eye: (
     <>
       <Path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
