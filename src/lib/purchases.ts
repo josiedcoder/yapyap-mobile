@@ -8,13 +8,14 @@ import { api } from '@/lib/api';
  * YapLive id as their RevenueCat id; RevenueCat tells the API (webhook) and the API credits
  * coins or Premium. Right after a purchase the app also asks the API to check at once.
  *
- * Off on the web, in builds made before the SDK was added, and until the RevenueCat public
- * keys (EXPO_PUBLIC_REVENUECAT_IOS_KEY / _ANDROID_KEY) are set: the wallet then falls back to
- * the test top-up, or says buying isn't available.
+ * Off on the web and in builds made before the SDK was added: the wallet then falls back to the
+ * test top-up, or says buying isn't available.
  */
+// RevenueCat public SDK keys (project YapLive). Public by design: they only let the app talk to
+// RevenueCat; the env variables override them for testing.
 const apiKey = Platform.select({
-  ios: process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY,
-  android: process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY,
+  ios: process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY || "appl_DAZpCilupGshDecIGOiYrQXyZmx",
+  android: process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY || "goog_TiURSxtKpvuLKbWIErxTvBBjult",
 });
 
 /** This build can buy from the store. */
