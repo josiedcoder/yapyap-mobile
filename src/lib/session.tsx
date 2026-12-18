@@ -1,9 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setGamePlayer } from '@/data/sample';
-import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
+import { focusManager, QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { api, loadTokens, onTokens, setTokens, type Tokens } from './api';
 import { useSocketEvent } from './realtime';
 import type { Me, Person } from './types';
@@ -13,6 +13,10 @@ import { identifyBuyer } from './purchases';
 // Who's using the app. Guests browse freely; actions that need an account (chat, gifts,
 // follows, going live, posting) open sign-up, and after 10 minutes of guest use in all
 // the app asks them to sign up before going on.
+
+// Polling and refetching pause while the app is in the background: React Query only knows
+// the app's state if it's told (on the web it watches the tab itself).
+if (Platform.OS !== 'web') AppState.addEventListener('change', (state) => focusManager.setFocused(state === 'active'));
 
 export const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 15_000, retry: 1, refetchOnWindowFocus: false } },

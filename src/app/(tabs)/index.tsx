@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,7 +9,7 @@ import { Icon } from '@/components/icon';
 import { HouseCard } from '@/components/houses-browser';
 import { Button, Empty, SectionHeader, IconButton, PillTabs, PersonAvatar, TextTabs, Txt } from '@/components/ui';
 import { GridSkeleton } from '@/components/skeleton';
-import { GRID_GAP, GRID_PAD, LiveGrid, useTileWidth } from '@/components/live-grid';
+import { GRID_GAP, GRID_PAD, LiveGrid, useTileWidth, useVisibleBand } from '@/components/live-grid';
 import { RankingsBoard } from '@/components/rankings';
 import { useTabBarSpace } from '@/components/tab-bar-space';
 import { LiveCountriesButton, LiveCountriesSheet } from '@/components/live-countries-sheet';
@@ -35,6 +35,8 @@ export default function HomeScreen() {
   const [tab, setTab] = useState<HomeTab>('Live');
   const [sort, setSort] = useState<LiveSort>('Popular');
   const tileWidth = useTileWidth();
+  const visible = useVisibleBand(GRID_PAD);
+  const focused = useIsFocused();
   const { requireAuth, me, signedIn } = useSession();
   const badges = useBadges();
   const space = useTabBarSpace();
@@ -45,7 +47,8 @@ export default function HomeScreen() {
     enabled: live && places.ready,
     queryKey: ['lives', sort, places.countries.join(',')],
     queryFn: () => api<{ lives: Live[] }>(`/lives?tab=${encodeURIComponent(sort)}&countries=${places.countries.join(',')}`),
-    refetchInterval: 30_000,
+    // Fresh every 30 seconds, but only while Home is the tab in front.
+    refetchInterval: focused ? 30_000 : false,
   });
   const items = query.data?.lives ?? [];
 
@@ -72,8 +75,10 @@ export default function HomeScreen() {
       {live && (
       <ScrollView showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.grid, { paddingBottom: 110 + space }]}
+        onScroll={visible.onScroll}
+        scrollEventThrottle={visible.scrollEventThrottle}
         refreshControl={<PullRefresh onRefresh={() => query.refetch()} />}>
-        {!query.isLoading && <LiveGrid lives={items} tileWidth={tileWidth} />}
+        {!query.isLoading && <LiveGrid lives={items} tileWidth={tileWidth} band={visible.band} />}
         {query.isLoading && <GridSkeleton ragged count={6} aspect={1.45} style={{ width: '100%', paddingHorizontal: 0 }} />}
         {!query.isLoading && items.length === 0 && (
           <View style={styles.empty}>
@@ -108,10 +113,11 @@ export default function HomeScreen() {
 function HomeHouses({ tileWidth, bottom }: { tileWidth: number; bottom: number }) {
   const colors = useColors();
   const styles = useStyles();
+  const focused = useIsFocused();
   const query = useQuery({
     queryKey: ['houses', 'home'],
     queryFn: () => api<{ live: { live: Live; house: House }[]; popular: House[] }>('/houses/home'),
-    refetchInterval: 30_000,
+    refetchInterval: focused ? 30_000 : false,
   });
   const live = query.data?.live ?? [];
   const yours = live.filter((x) => x.house.joined || x.house.isHost).map((x) => x.live);

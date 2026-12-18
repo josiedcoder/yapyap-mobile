@@ -2,6 +2,16 @@ import type { MatchGame } from '@/lib/match';
 /** What the API sends. Images are URLs; screens also accept bundled pictures (numbers). */
 export type Img = string | number | null | undefined;
 
+/**
+ * An image source with a cache key that ignores a storage link's signature, so a picture
+ * signed again later (signed links change every so often) comes from the phone's cache
+ * instead of downloading again.
+ */
+export function cached<T>(src: T): T | { uri: string; cacheKey: string } {
+  if (typeof src !== 'string' || !src.includes('X-Amz-Signature=')) return src;
+  return { uri: src, cacheKey: src.slice(0, src.indexOf('?')) };
+}
+
 export type Person = {
   id: string;
   handle?: string;

@@ -31,6 +31,7 @@ import { YapPip } from '@/lib/pip';
 import type { Img, Person } from '@/lib/types';
 import { t, tChildren, useLanguage } from '@/lib/i18n';
 import { fonts, gutter, radius, type Palette } from '@/theme';
+import { cached } from '@/lib/types';
 
 export type Clip = { video: number | string; poster?: number | string | null };
 
@@ -81,7 +82,7 @@ export function Media({ source, clip, style, scrim, pip, iconSize = 40, children
     <View style={[styles.media, style]}>
       {image || clip ? (
         <>
-          {image && <Image source={image} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />}
+          {image && <Image source={cached(image)} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />}
           {clip && <LoopingVideo video={clip.video} pip={pip} />}
         </>
       ) : (
@@ -103,7 +104,8 @@ export function Media({ source, clip, style, scrim, pip, iconSize = 40, children
 }
 
 function LoopingVideo({ video, pip }: { video: number | string; pip?: boolean }) {
-  const player = useVideoPlayer(video, (p) => {
+  // Remote clips are kept on the phone after the first play (bundled ones are already local).
+  const player = useVideoPlayer(typeof video === 'string' ? { uri: video, useCaching: true } : video, (p) => {
     p.loop = true;
     p.muted = true;
     // iOS only starts picture in picture with an active playback audio session, which a muted
@@ -167,7 +169,7 @@ export function Avatar({ initial, source, size = 28, ring: ringProp, style }: Av
         style,
       ]}>
       {source ? (
-        <Image source={source} style={StyleSheet.absoluteFill} contentFit="cover" />
+        <Image source={cached(source)} style={StyleSheet.absoluteFill} contentFit="cover" />
       ) : (
         <Txt size={Math.round(size * 0.38)} weight="bold" color={colors.muted}>
           {initial}

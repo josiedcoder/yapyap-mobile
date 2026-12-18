@@ -1,6 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { router, useIsFocused } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
 import { GameLogo } from '@/components/game-logo';
 import { Icon } from '@/components/icon';
@@ -18,18 +19,59 @@ export function useTileWidth() {
   return (Math.min(width, 600) - GRID_PAD * 2 - GRID_GAP) / 2;
 }
 
-/** Lives in two columns, each tile under the shorter column: solo tiles, and group tiles with their stage. */
-export function LiveGrid({ lives, tileWidth }: { lives: Live[]; tileWidth: number }) {
+/** The part of a scrolling list on screen, in the list's own coordinates. */
+export type Band = { top: number; bottom: number };
+
+/**
+ * For a screen that scrolls a LiveGrid: which part is on screen, updated in steps as you
+ * scroll (not every frame), so only the tiles you can see play their clips.
+ */
+export function useVisibleBand(offset = 0) {
+  const { height } = useWindowDimensions();
+  const [top, setTop] = useState(0);
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const y = Math.max(0, Math.round(e.nativeEvent.contentOffset.y / 160) * 160);
+    if (y !== top) setTop(y);
+  };
+  return { band: { top: top - offset, bottom: top - offset + height } as Band, onScroll, scrollEventThrottle: 100 };
+}
+
+/** At most this many clips play at once; the rest show their picture. */
+const MAX_PLAYING = 4;
+
+/**
+ * Lives in two columns, each tile under the shorter column: solo tiles, and group tiles with
+ * their stage. A solo tile's clip plays only while the tile is on screen (`band`, or the
+ * first screenful without one) and the screen is the one in front.
+ */
+export function LiveGrid({ lives, tileWidth, band }: { lives: Live[]; tileWidth: number; band?: Band }) {
   const styles = useStyles();
+  const focused = useIsFocused();
+  const { height: screenH } = useWindowDimensions();
+  const view = band ?? { top: 0, bottom: screenH };
+  const cols = masonry(lives, tileWidth);
+  // Where each tile sits, to know which are on screen (with a little margin).
+  const playing = new Set<string>();
+  if (focused) {
+    const onScreen: { id: string; top: number }[] = [];
+    for (const col of cols) {
+      let y = 0;
+      for (const t of col) {
+        if (t.live.video && y < view.bottom + 80 && y + t.height > view.top - 80) onScreen.push({ id: t.live.id, top: y });
+        y += t.height + GRID_GAP;
+      }
+    }
+    for (const t of onScreen.sort((a, b) => a.top - b.top).slice(0, MAX_PLAYING)) playing.add(t.id);
+  }
   return (
     <>
-      {masonry(lives, tileWidth).map((col, c) => (
+      {cols.map((col, c) => (
         <View key={c} style={styles.column}>
           {col.map((t) =>
             t.live.kind === 'group' ? (
               <GroupTile key={t.live.id} live={t.live} width={tileWidth} height={t.height} />
             ) : (
-              <SoloTile key={t.live.id} live={t.live} width={tileWidth} height={t.height} />
+              <SoloTile key={t.live.id} live={t.live} width={tileWidth} height={t.height} play={playing.has(t.live.id)} />
             ),
           )}
         </View>
@@ -175,7 +217,7 @@ function GroupTile({ live, width, height }: { live: Live; width: number; height:
   );
 }
 
-function SoloTile({ live, width, height }: { live: Live; width: number; height: number }) {
+function SoloTile({ live, width, height, play }: { live: Live; width: number; height: number; play: boolean }) {
   const colors = useColors();
   const styles = useStyles();
   const title = liveTitle(live);
@@ -187,7 +229,7 @@ function SoloTile({ live, width, height }: { live: Live; width: number; height: 
       accessibilityRole="button"
       accessibilityLabel={`${named ? `${live.host.name} is live: ${title}` : `${live.host.name} is live`}${live.game ? `, playing ${gameName(live.game)}` : ''}`}
       style={[styles.tile, { width, height }]}>
-      <Media source={live.video ? undefined : live.image} clip={clipOf(live.video, live.poster)} scrim style={StyleSheet.absoluteFill} />
+      <Media source={live.video && play ? undefined : (live.poster ?? live.image)} clip={play ? clipOf(live.video, live.poster) : undefined} scrim style={StyleSheet.absoluteFill} />
       <TileTop live={live} />
       <View style={styles.bottom}>
         <View style={styles.nameRow}>

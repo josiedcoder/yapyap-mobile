@@ -114,6 +114,14 @@ export default function DiscoverScreen() {
                     <DarkPill icon="pin">{p.town ?? p.city}</DarkPill>
                   </View>
                 )}
+                {p.online && (
+                  <View style={styles.online}>
+                    <View style={styles.onlineDot} />
+                    <Txt size={11} weight="bold" color="#fff">
+                      Online
+                    </Txt>
+                  </View>
+                )}
               </Media>
               <View style={styles.body}>
                 <View style={styles.nameRow}>
@@ -236,6 +244,8 @@ const useStyles = makeStyles((colors) => ({
   person: { flex: 1, maxWidth: '48.5%', borderRadius: 16, overflow: 'hidden', backgroundColor: colors.surface },
   photo: { height: 200 },
   place: { position: 'absolute', left: 8, top: 8, right: 8, flexDirection: 'row' },
+  online: { position: 'absolute', left: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 5, height: 22, paddingHorizontal: 8, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.55)' },
+  onlineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.success },
   body: { padding: 10, paddingBottom: 12, gap: 2 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 }));

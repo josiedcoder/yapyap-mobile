@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icon';
 import { Media, Txt } from '@/components/ui';
 import { useColors } from '@/lib/theme';
+import { cached } from '@/lib/types';
 
 /** One slide of a profile: a photo or a short video. */
 export type Slide = { url: string; video?: boolean };
@@ -28,7 +29,8 @@ function setPlayerMuted(player: VideoPlayer, muted: boolean) {
 
 /** A looping video that plays only while it's the slide on screen. */
 function SlideVideo({ uri, active, muted, fit }: { uri: string; active: boolean; muted: boolean; fit: 'cover' | 'contain' }) {
-  const player = useVideoPlayer(uri, (p) => {
+  // Kept on the phone after the first play, so swiping back or reopening doesn't download it again.
+  const player = useVideoPlayer({ uri, useCaching: true }, (p) => {
     p.loop = true;
     p.muted = muted;
   });
@@ -89,7 +91,7 @@ export function ProfilePhotos({ photos, height, children, actions }: { photos: S
                   // Paused while the big view is open, so only one plays.
                   <SlideVideo uri={item.url} active={index === page && viewing === null} muted fit="cover" />
                 ) : (
-                  <Image source={item.url} style={{ width, height }} contentFit="cover" transition={150} />
+                  <Image source={cached(item.url)} style={{ width, height }} contentFit="cover" transition={150} />
                 )}
               </Pressable>
             )}
@@ -121,7 +123,7 @@ export function ProfilePhotos({ photos, height, children, actions }: { photos: S
                   accessibilityState={{ selected: i === page }}
                   onPress={() => jump(i)}
                   style={[styles.thumb, { borderColor: i === page ? '#fff' : 'transparent', opacity: i === page ? 1 : 0.75 }]}>
-                  {s.video ? <Media clip={{ video: s.url }} style={styles.thumbInner} iconSize={12} /> : <Image source={s.url} style={styles.thumbInner} contentFit="cover" transition={120} />}
+                  {s.video ? <Media clip={{ video: s.url }} style={styles.thumbInner} iconSize={12} /> : <Image source={cached(s.url)} style={styles.thumbInner} contentFit="cover" transition={120} />}
                   {s.video && <VideoMark small />}
                 </Pressable>
               ))}
@@ -179,7 +181,7 @@ export function PhotoViewer({ photos, start, onClose }: { photos: Slide[]; start
                   centerContent
                   showsHorizontalScrollIndicator={false}
                   showsVerticalScrollIndicator={false}>
-                  <Image source={item.url} style={{ width, height }} contentFit="contain" transition={120} />
+                  <Image source={cached(item.url)} style={{ width, height }} contentFit="contain" transition={120} />
                 </ScrollView>
               )
             }

@@ -19,7 +19,7 @@ import { useSession } from '@/lib/session';
 import { postStory } from '@/lib/stories';
 import { makeStyles, useColors } from '@/lib/theme';
 import { placeOf } from '@/lib/place';
-import { clipOf, compact, type Person, type Profile, type Wallet } from '@/lib/types';
+import { clipOf, compact, type Person, type Profile, type Wallet, cached } from '@/lib/types';
 import { gutter, radius } from '@/theme';
 
 export default function MeScreen() {
@@ -118,7 +118,7 @@ function MyProfile() {
         }>
         {/* Banner from your own photo, soft and dark, with you in front */}
         <View style={styles.banner}>
-          {!!cover && <Image source={cover} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={40} />}
+          {!!cover && <Image source={cached(cover)} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={40} />}
           <LinearGradient colors={['rgba(0,0,0,0.05)', 'rgba(0,0,0,0.55)']} style={StyleSheet.absoluteFill} />
         </View>
         <View style={styles.head}>
@@ -377,7 +377,7 @@ function PhotoStrip({ photos }: { photos: Slide[] }) {
       <ScrollView showsVerticalScrollIndicator={false} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
         {photos.map((s, i) => (
           <Pressable key={`${i}-${s.url}`} accessibilityRole="imagebutton" accessibilityLabel={`Your ${s.video ? 'video' : 'photo'} ${i + 1}. Open it bigger.`} onPress={() => setViewing(i)}>
-            {s.video ? <Media clip={{ video: s.url }} style={styles.stripPhoto} iconSize={20} /> : <Image source={s.url} style={styles.stripPhoto} contentFit="cover" transition={150} />}
+            {s.video ? <Media clip={{ video: s.url }} style={styles.stripPhoto} iconSize={20} /> : <Image source={cached(s.url)} style={styles.stripPhoto} contentFit="cover" transition={150} />}
             {s.video && <VideoMark />}
           </Pressable>
         ))}

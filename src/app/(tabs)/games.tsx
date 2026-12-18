@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -134,7 +134,8 @@ function GameLives({ bottom = 0 }: { bottom?: number }) {
   const styles = useStyles();
   const tileWidth = useTileWidth();
   const { requireAuth } = useSession();
-  const query = useQuery({ queryKey: ['lives', 'Games'], queryFn: () => api<{ lives: Live[] }>('/lives?tab=Games'), refetchInterval: 30_000 });
+  const focused = useIsFocused();
+  const query = useQuery({ queryKey: ['lives', 'Games'], queryFn: () => api<{ lives: Live[] }>('/lives?tab=Games'), refetchInterval: focused ? 30_000 : false });
   const lives = query.data?.lives ?? [];
   const body = query.isPending ? (
     <GridSkeleton count={4} aspect={1.45} style={{ width: '100%', paddingHorizontal: 0 }} />
