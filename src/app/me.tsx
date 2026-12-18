@@ -7,8 +7,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
 import { PhotoViewer, VideoMark, type Slide } from '@/components/photos';
+import { LevelCards } from '@/components/level-cards';
 import { RankBadges } from '@/components/rank-badges';
-import { Button, Coin, IconButton, Media, PremiumBadge, Star, STAR_COLOR, Txt, VerifiedTick } from '@/components/ui';
+import { Button, Coin, IconButton, Media, PremiumBadge, Star, Txt, VerifiedTick } from '@/components/ui';
 import { PullRefresh } from '@/components/pull-refresh';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -119,10 +120,7 @@ function MyProfile() {
               {me.bio}
             </Txt>
           )}
-          <View style={styles.badges}>
-            <LevelChip label={`Lv ${me.level ?? 1}`} note="Gifting" color={colors.yellow} />
-            <LevelChip label={`Charm ${me.charm ?? 1}`} note="Gold" color={STAR_COLOR} />
-          </View>
+          <LevelCards coinsSpent={me.coinsSpent ?? 0} goldEarned={me.starsTotal ?? 0} />
           <RankBadges userId={me.id} />
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
             <Button label="Edit profile" variant="ghost" size="sm" onPress={() => router.push('/edit-profile')} />
@@ -231,21 +229,6 @@ function MyProfile() {
   );
 }
 
-function LevelChip({ label, note, color }: { label: string; note: string; color: string }) {
-  const styles = useStyles();
-  const colors = useColors();
-  return (
-    <View style={[styles.status, { borderWidth: 1, borderColor: color }]}>
-      <Txt size={12} weight="bold" color={color}>
-        {label}
-      </Txt>
-      <Txt size={11} color={colors.muted}>
-        {note}
-      </Txt>
-    </View>
-  );
-}
-
 function Stat({ value, label, onPress }: { value: string; label: string; onPress?: () => void }) {
   const colors = useColors();
   return (
@@ -331,7 +314,6 @@ const useStyles = makeStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 4 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 28, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: colors.surface },
   stats: { flexDirection: 'row', alignItems: 'center', marginHorizontal: gutter, marginTop: 20, paddingVertical: 14, borderRadius: radius.md, backgroundColor: colors.surface },
   divider: { width: StyleSheet.hairlineWidth, height: 28, backgroundColor: colors.line },
