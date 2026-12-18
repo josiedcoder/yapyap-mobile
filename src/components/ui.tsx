@@ -9,7 +9,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
@@ -20,6 +19,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -704,21 +704,29 @@ export function Group({ children, title, style }: { children: ReactNode; title?:
 }
 
 /** A switch in the app's colours that ticks when flipped. */
+/**
+ * An on/off switch, drawn by the app (the system Switch on iPhone can skip its colours until
+ * it's first flipped). Yellow when on, like the rest of YapLive's accents.
+ */
 export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label?: string }) {
   const colors = useColors();
+  const styles = useStyles();
+  const knob = useAnimatedStyle(() => ({ transform: [{ translateX: withTiming(value ? 20 : 0, { duration: 160 }) }] }));
+  const track = useAnimatedStyle(() => ({ backgroundColor: withTiming(value ? colors.yellow : colors.surface2, { duration: 160 }) }));
   return (
-    <Switch
+    <Pressable
+      accessibilityRole="switch"
       accessibilityLabel={label}
-      value={value}
-      onValueChange={(v) => {
+      accessibilityState={{ checked: value }}
+      hitSlop={8}
+      onPress={() => {
         haptics.select();
-        onChange(v);
-      }}
-      trackColor={{ false: colors.surface2, true: colors.text }}
-      thumbColor={value ? colors.bg : colors.muted}
-      ios_backgroundColor={colors.surface2}
-      {...({ activeThumbColor: colors.bg } as object)}
-    />
+        onChange(!value);
+      }}>
+      <Animated.View style={[styles.toggle, track]}>
+        <Animated.View style={[styles.toggleKnob, knob]} />
+      </Animated.View>
+    </Pressable>
   );
 }
 
@@ -784,6 +792,8 @@ export function Empty({ icon = 'search', title, note }: { icon?: IconName; title
 }
 
 const useStyles = makeStyles((colors) => ({
+  toggle: { width: 51, height: 31, borderRadius: 16, padding: 2, justifyContent: 'center' },
+  toggleKnob: { width: 27, height: 27, borderRadius: 14, backgroundColor: '#fff', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
   center: { alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center' },
   media: { overflow: 'hidden', backgroundColor: colors.placeholder },

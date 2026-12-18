@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Alert, FlatList, Linking, Pressable, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { Button, Field, ListRow, Sheet, Txt } from '@/components/ui';
+import { Button, Field, ListRow, Media, Sheet, Toggle, Txt } from '@/components/ui';
 import { countries, countryName } from '@/data/countries';
 import { Flag } from '@/components/flag';
 import { api, errorMessage } from '@/lib/api';
@@ -135,7 +135,7 @@ export function GenderPrompt() {
   );
 }
 
-export type Place = { town: string; city: string; country: string | null };
+export type Place = { town: string; city: string; country: string | null; region?: string };
 
 /** Town, city and country, put in by hand or filled from the phone's location. */
 export function PlaceFields({ value, onChange }: { value: Place; onChange: (v: Place) => void }) {
@@ -151,7 +151,7 @@ export function PlaceFields({ value, onChange }: { value: Place; onChange: (v: P
           { text: 'Open settings', onPress: () => void Linking.openSettings() },
         ]);
       } else if (place) {
-        onChange({ town: place.town, city: place.city || value.city, country: place.country ?? value.country });
+        onChange({ town: place.town, city: place.city || value.city, region: place.region || value.region, country: place.country ?? value.country });
         haptics.success();
       } else Alert.alert('Location', 'We couldn’t tell which town you’re in. Type it instead.');
     } catch {
@@ -171,11 +171,58 @@ export function PlaceFields({ value, onChange }: { value: Place; onChange: (v: P
   );
 }
 
+/**
+ * What "Show me on Discover" means, as a picture: your own Discover card the way people near you
+ * see it, faded with a lock when you're hidden.
+ */
+/** Your Discover card among people nearby, with the switch that shows or hides it. */
+export function DiscoverPreview({ visible, onChange, name, photo, town }: { visible: boolean; onChange: (v: boolean) => void; name: string; photo?: string | null; town?: string | null }) {
+  const colors = useColors();
+  const styles = useStyles();
+  return (
+    <View style={styles.preview}>
+      <View style={styles.previewRow}>
+        <Media style={styles.previewSide} iconSize={18} />
+        <View style={styles.previewMineCol}>
+          {visible ? (
+            <Media source={photo ?? undefined} style={styles.previewMine} iconSize={24} />
+          ) : (
+            <View style={[styles.previewMine, styles.previewEmpty]}>
+              <Icon name="lock" size={18} color={colors.muted} />
+            </View>
+          )}
+          <Txt size={12} weight="bold" numberOfLines={1} color={visible ? colors.text : colors.muted} style={{ textAlign: 'center' }}>
+            {name || 'You'}
+          </Txt>
+          {!!town && (
+            <View style={styles.previewTown}>
+              <Icon name="pin" size={10} color={colors.muted} strokeWidth={2.2} />
+              <Txt size={10} color={colors.muted} numberOfLines={1} style={{ flexShrink: 1 }}>
+                {town}
+              </Txt>
+            </View>
+          )}
+        </View>
+        <Media style={styles.previewSide} iconSize={18} />
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Txt weight="bold">Show me on Discover</Txt>
+          <Txt size={12} color={colors.muted}>
+            {visible ? 'People near you can find and follow you.' : 'Hidden. People can still search your name.'}
+          </Txt>
+        </View>
+        <Toggle value={visible} onChange={onChange} label="Show me on Discover" />
+      </View>
+    </View>
+  );
+}
+
 /** Lower case without accents, so "cote" finds Côte d’Ivoire. */
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /** Looks like a Field; opens a searchable list, so everyone's country is spelled the same. */
-function CountryField({ value, onChange }: { value: string | null; onChange: (code: string) => void }) {
+export function CountryField({ value, onChange, label = 'Country', placeholder = 'Choose your country' }: { value: string | null; onChange: (code: string) => void; label?: string; placeholder?: string }) {
   const colors = useColors();
   const styles = useStyles();
   const [open, setOpen] = useState(false);
@@ -189,16 +236,16 @@ function CountryField({ value, onChange }: { value: string | null; onChange: (co
   return (
     <View style={{ gap: 6 }}>
       <Txt size={12} weight="semibold" color={colors.muted}>
-        Country
+        {label}
       </Txt>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Country, ${countryName(value) ?? 'not set'}`} onPress={() => setOpen(true)} style={styles.select}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${countryName(value) ?? 'not set'}`} onPress={() => setOpen(true)} style={styles.select}>
         {!!value && <Flag code={value} size={20} />}
         <Txt size={15} color={value ? colors.text : colors.muted} style={{ flex: 1 }}>
-          {value ? countryName(value) : 'Choose your country'}
+          {value ? countryName(value) : placeholder}
         </Txt>
         <Icon name="chevron" size={16} color={colors.muted} />
       </Pressable>
-      <Sheet open={open} onClose={close} title="Country">
+      <Sheet open={open} onClose={close} title={label}>
         <Field label="Search" value={query} onChangeText={setQuery} placeholder="e.g. Nigeria" autoCorrect={false} />
         <FlatList showsVerticalScrollIndicator={false}
           data={found}
@@ -226,6 +273,13 @@ function CountryField({ value, onChange }: { value: string | null; onChange: (co
 }
 
 const useStyles = makeStyles((colors) => ({
+  preview: { gap: 14, padding: 14, borderRadius: radius.lg, backgroundColor: colors.surface },
+  previewRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', gap: 8 },
+  previewSide: { width: 52, height: 70, marginTop: 13, borderRadius: 10, opacity: 0.5 },
+  previewMine: { width: 72, height: 96, borderRadius: 12, marginBottom: 4 },
+  previewEmpty: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  previewMineCol: { width: 84, alignItems: 'center', gap: 2 },
+  previewTown: { flexDirection: 'row', alignItems: 'center', gap: 2, maxWidth: '100%' },
   select: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 46, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   gender: { flex: 1, height: 48, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   notice: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: gutter, marginVertical: 8, padding: 14, borderRadius: radius.md, backgroundColor: colors.surface },

@@ -284,3 +284,12 @@ export function nationalityCode(text: string | null | undefined) {
   if (demonyms[t]) return demonyms[t];
   return countries.find(([, name]) => name.toLowerCase() === t)?.[0] ?? null;
 }
+
+const titleCase = (s: string) => s.replace(/(^|[\s-])\p{L}/gu, (m) => m.toUpperCase());
+
+/** How a nationality is written for a country: "Nigerian" for NG, else the country's name. */
+export function nationalityOf(code: string | null | undefined) {
+  if (!code) return null;
+  const word = Object.entries(demonyms).find(([, c]) => c === code)?.[0];
+  return word ? titleCase(word) : countryName(code);
+}

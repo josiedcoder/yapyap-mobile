@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Children, isValidElement, type ReactNode } from 'react';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import { useSyncExternalStore } from 'react';
 
 import { dictionaries } from '@/i18n';
@@ -173,7 +173,23 @@ export function tChildren(children: ReactNode, lang: string = current): ReactNod
 }
 
 // Alerts: titles, messages and button names.
-const alert = Alert.alert.bind(Alert);
+// The web has no native alert: React Native's is empty there, so use the browser's own
+// boxes (one action: OK/Cancel picks it or the cancel button).
+const alert: typeof Alert.alert =
+  Platform.OS === 'web'
+    ? (title, message, buttons) => {
+        const text = [title, message].filter(Boolean).join('\n\n');
+        const cancel = buttons?.find((b) => b.style === 'cancel');
+        const actions = buttons?.filter((b) => b !== cancel) ?? [];
+        if (!actions.length) {
+          window.alert(text);
+          return cancel?.onPress?.();
+        }
+        // More than one action can't fit a confirm box: the first is the yes.
+        if (window.confirm(text)) actions[0].onPress?.();
+        else cancel?.onPress?.();
+      }
+    : Alert.alert.bind(Alert);
 Alert.alert = (title, message, buttons, options) =>
   alert(
     t(title ?? ""),

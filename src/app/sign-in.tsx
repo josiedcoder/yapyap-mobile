@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PasswordField } from '@/components/password-field';
 import { Button, Field, Header, Txt } from '@/components/ui';
 import { api, errorMessage, type Tokens } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
@@ -53,7 +54,7 @@ export default function EmailAuthScreen() {
             {signup ? 'Create your account' : 'Welcome back'}
           </Txt>
           <Txt color={colors.muted} style={{ lineHeight: 20 }}>
-            {signup ? 'It takes a minute. You can add a photo next.' : 'Sign in with your email and password.'}
+            {signup ? 'Then we’ll set up your profile.' : 'Sign in with your email and password.'}
           </Txt>
           {signup && <Field label="Your name" value={name} onChangeText={setName} placeholder="e.g. Nkechi Obi" autoComplete="name" textContentType="name" maxLength={60} />}
           <Field
@@ -66,18 +67,27 @@ export default function EmailAuthScreen() {
             autoComplete="email"
             textContentType="emailAddress"
           />
-          <Field
+          <PasswordField
             label="Password"
-            hint={signup ? 'At least 8 characters' : undefined}
+            strength={signup}
             value={password}
             onChangeText={setPassword}
             placeholder={signup ? 'Make it strong' : 'Your password'}
-            secureTextEntry
-            autoCapitalize="none"
             autoComplete={signup ? 'new-password' : 'current-password'}
             textContentType={signup ? 'newPassword' : 'password'}
             onSubmitEditing={() => valid && !busy && void submit()}
           />
+          {!signup && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push({ pathname: '/forgot-password', params: email.trim() ? { email: email.trim() } : {} })}
+              hitSlop={8}
+              style={{ alignSelf: 'flex-end' }}>
+              <Txt size={14} weight="semibold" color={colors.muted}>
+                Forgot password?
+              </Txt>
+            </Pressable>
+          )}
           {error && (
             <Txt color={colors.alert} style={{ lineHeight: 20 }}>
               {error}

@@ -121,12 +121,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     const t = await loadTokens();
+    // Close every screen and go home first, and let that finish: signing out can open the
+    // sign-up wall, and on iOS a modal opened while others are closing gets lost or stuck.
+    if (router.canDismiss()) router.dismissAll();
+    router.replace('/');
+    await new Promise((r) => setTimeout(r, 450));
     await unregisterPush();
     if (t) void api('/auth/logout', { method: 'POST', body: { refreshToken: t.refreshToken } }).catch(() => {});
     await setTokens(null);
     qc.clear();
-    if (router.canDismiss()) router.dismissAll();
-    router.navigate('/');
   }, [qc]);
 
   const requireAuth = useCallback(

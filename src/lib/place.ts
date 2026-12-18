@@ -15,7 +15,7 @@ export const canLocate = !!requireOptionalNativeModule('ExpoLocation');
  * The town, city and country this phone is in. The phone turns its position into names; only the
  * names ever leave it, and only once the person saves.
  */
-export async function locate(): Promise<{ town: string; city: string; country: string | null } | 'denied' | null> {
+export async function locate(): Promise<{ town: string; city: string; region: string; country: string | null } | 'denied' | null> {
   const Location = await import('expo-location');
   const { granted } = await Location.requestForegroundPermissionsAsync();
   if (!granted) return 'denied';
@@ -24,5 +24,7 @@ export async function locate(): Promise<{ town: string; city: string; country: s
   if (!a) return null;
   const city = a.city ?? a.subregion ?? a.region ?? '';
   const town = a.district ?? (a.city ? a.subregion : null) ?? '';
-  return city || town ? { town: town === city ? '' : town, city, country: a.isoCountryCode?.toUpperCase() ?? null } : null;
+  // The state: "Lagos State" reads better as "Lagos", like the event lists.
+  const region = (a.region ?? '').replace(/\s+(State|Province|Region)$/i, '');
+  return city || town ? { town: town === city ? '' : town, city, region, country: a.isoCountryCode?.toUpperCase() ?? null } : null;
 }

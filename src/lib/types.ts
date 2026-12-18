@@ -19,6 +19,8 @@ export type Person = {
   town?: string | null;
   job?: string | null;
   nationality?: string | null;
+  /** State, province or region (Lagos, Gauteng), confirmed in sign-up. */
+  region?: string | null;
   followers?: string;
   followerCount?: number;
   level?: number;

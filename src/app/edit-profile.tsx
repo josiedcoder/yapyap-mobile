@@ -4,8 +4,11 @@ import { ActivityIndicator, Alert, Pressable, useWindowDimensions, View } from '
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { GenderPicker, PlaceFields, type Gender, type Place } from '@/components/discovery';
+import { CountryField, GenderPicker, PlaceFields, type Gender, type Place } from '@/components/discovery';
+import { nationalityCode, nationalityOf } from '@/data/countries';
+import { regionOf } from '@/data/regions';
 import { Icon } from '@/components/icon';
+import { JobPicker } from '@/components/job-picker';
 import { PhotoViewer, VideoMark } from '@/components/photos';
 import { Button, Field, Header, ListRow, Media, Sheet, Txt } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
@@ -35,8 +38,10 @@ export default function EditProfileScreen() {
     city: me?.city ?? '',
     country: me?.country ?? null,
   });
+  const [region, setRegion] = useState(me?.region ?? '');
   const [gender, setGender] = useState<Gender | null>(me?.gender ?? null);
-  const [nationality, setNationality] = useState(me?.nationality ?? '');
+  // Chosen from the flag list; saved as "Nigerian" (or the country's name). Old free text stays if it isn't a country.
+  const [nationalityCodeValue, setNationalityCode] = useState<string | null>(nationalityCode(me?.nationality));
   const [languages, setLanguages] = useState(me?.languages ?? '');
   const [avatar, setAvatar] = useState<Picked | null>(null);
   const [gallery, setGallery] = useState<Picked[]>(() => (me?.photos ?? []).map((p) => ({ key: p.key, uri: p.url, video: p.video })));
@@ -105,7 +110,8 @@ export default function EditProfileScreen() {
           city: place.city.trim() || null,
           town: place.town.trim() || null,
           country: place.country,
-          nationality: nationality.trim() || null,
+          region: (region.trim() || regionOf(place.country, place.city)) ?? null,
+          ...(nationalityCodeValue && { nationality: nationalityOf(nationalityCodeValue) }),
           languages: languages.trim() || null,
           ...(gender && { gender }),
           ...(avatar && { avatar: avatar.key }),
@@ -201,13 +207,19 @@ export default function EditProfileScreen() {
         <Field label="Name" value={name} onChangeText={setName} maxLength={60} />
         <Field label="Username" value={handle} onChangeText={setHandle} autoCapitalize="none" autoCorrect={false} maxLength={30} hint={`@${handle.replace(/^@/, '').toLowerCase()}`} />
         <GenderPicker value={gender} onChange={setGender} />
-        <Field label="Profession" value={job} onChangeText={setJob} placeholder="What do you do?" maxLength={60} />
+        <View style={{ gap: 6 }}>
+          <Txt size={12} weight="semibold" color={colors.muted}>
+            Profession
+          </Txt>
+          <JobPicker value={job} onChange={setJob} />
+        </View>
         <Field label="Bio" value={bio} onChangeText={setBio} multiline maxLength={300} hint={`${bio.length}/300`} />
         <PlaceFields value={place} onChange={setPlace} />
         <Txt size={12} color={colors.muted} style={{ marginTop: -8, lineHeight: 17 }}>
           {me.discoverable === false ? 'You’re hidden on Discover, so only your city shows on your profile.' : 'Shown on your profile and on Discover. Never your exact location.'}
         </Txt>
-        <Field label="Nationality" value={nationality} onChangeText={setNationality} placeholder="e.g. Nigerian" maxLength={60} />
+        <Field label="State or region" value={region} onChangeText={setRegion} placeholder={regionOf(place.country, place.city) ?? 'e.g. Lagos'} maxLength={60} />
+        <CountryField label="Nationality" placeholder="Where you’re from" value={nationalityCodeValue} onChange={setNationalityCode} />
         <Field label="Languages" value={languages} onChangeText={setLanguages} placeholder="e.g. English, Igbo, Pidgin" maxLength={120} />
 
       </KeyboardAwareScrollView>

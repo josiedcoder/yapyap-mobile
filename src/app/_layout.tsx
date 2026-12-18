@@ -58,7 +58,10 @@ export default function RootLayout() {
  * time: sign up before going on.
  */
 function Gate() {
-  const { ready, onboarded, guestExpired, signedIn } = useSession();
+  const { ready, onboarded, guestExpired, signedIn, me } = useSession();
+  // Everyone finishes setting up their profile (photo, nationality, where they are), however
+  // they signed up (email, Apple or Google) and even if they closed the app halfway.
+  const setupPending = signedIn && me?.profileDone === false;
   const { required: updateRequired } = useAppUpdate();
   useRecheckOnForeground();
   const path = usePathname();
@@ -72,10 +75,12 @@ function Gate() {
       }
     } else if (path === '/update') router.replace('/');
     else if (!onboarded && path !== '/onboarding') router.replace('/onboarding');
-    else if (guestExpired && !signedIn && !['/sign-up', '/sign-in', '/profile-setup'].includes(path)) {
+    // (The sign-in screens open setup themselves once you're in.)
+    else if (setupPending && !['/profile-setup', '/sign-up', '/sign-in', '/forgot-password'].includes(path)) router.push('/profile-setup');
+    else if (guestExpired && !signedIn && !['/sign-up', '/sign-in', '/forgot-password', '/profile-setup'].includes(path)) {
       router.push({ pathname: '/sign-up', params: { forced: '1' } });
     }
-  }, [ready, updateRequired, onboarded, guestExpired, signedIn, path]);
+  }, [ready, updateRequired, onboarded, guestExpired, signedIn, setupPending, path]);
   return <PushManager blocked={!ready || updateRequired || !onboarded} />;
 }
 
@@ -129,6 +134,7 @@ function App({ scheme, colors }: { scheme: Scheme; colors: Palette }) {
         {/* Opened from sign-up, which is a modal: on iPhone an ordinary screen pushed from a modal
             opens underneath it, so these are modals too. */}
         <Stack.Screen name="sign-in" options={{ presentation: 'fullScreenModal', animation: 'slide_from_right' }} />
+        <Stack.Screen name="forgot-password" options={{ presentation: 'fullScreenModal', animation: 'slide_from_right' }} />
         <Stack.Screen name="profile-setup" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="update" options={{ animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="notification-settings" />
