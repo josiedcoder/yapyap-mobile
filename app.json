@@ -130,7 +130,7 @@
     },
     "backgroundColor": "#0D0D0F",
     "extra": {
-      "apiUrl": "https://yapyap-api.fanzyapp.com",
+      "apiUrl": "https://api.yapliveapp.com",
       "router": {
         "asyncRoutes": {
           "web": true

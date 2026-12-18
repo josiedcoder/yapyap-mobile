@@ -5,7 +5,7 @@ import { Platform } from 'react-native';
 
 /** The YapLive API. EXPO_PUBLIC_API_URL overrides app.json's extra.apiUrl (local dev). */
 export const API_URL: string =
-  process.env.EXPO_PUBLIC_API_URL ?? (Constants.expoConfig?.extra?.apiUrl as string) ?? 'https://yapyap-api.fanzyapp.com';
+  process.env.EXPO_PUBLIC_API_URL ?? (Constants.expoConfig?.extra?.apiUrl as string) ?? 'https://api.yapliveapp.com';
 
 export type Tokens = { accessToken: string; refreshToken: string; expiresIn: number };
 

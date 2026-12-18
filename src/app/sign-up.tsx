@@ -11,6 +11,7 @@ import { Button, LiveBadge, Media, Txt } from '@/components/ui';
 import { clips, photos, scenes } from '@/data/sample';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
+import { openPage } from '@/lib/links';
 import { useSession } from '@/lib/session';
 import { AlwaysDark, makeStyles, useColors } from '@/lib/theme';
 import type { Me } from '@/lib/types';
@@ -123,6 +124,21 @@ function SignUpBody() {
         <Txt size={11} color={colors.muted} style={{ textAlign: 'center', marginTop: 10, lineHeight: 16 }}>
           You must be 18 or older. By continuing you agree to our Terms and Community Rules.
         </Txt>
+        <View style={styles.legal}>
+          {(
+            [
+              ['terms', 'Terms of Service'],
+              ['privacy', 'Privacy Policy'],
+              ['community', 'Community Rules'],
+            ] as const
+          ).map(([page, label]) => (
+            <Pressable key={page} accessibilityRole="link" onPress={() => openPage(page)} hitSlop={8}>
+              <Txt size={11} weight="semibold" color={colors.muted} style={styles.legalLink}>
+                {label}
+              </Txt>
+            </Pressable>
+          ))}
+        </View>
       </SafeAreaView>
     </View>
   );
@@ -138,4 +154,6 @@ const useStyles = makeStyles((colors) => ({
   closeBtn: { marginTop: 8, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: gutter, paddingTop: 28, paddingBottom: 12, backgroundColor: colors.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
   logo: { marginBottom: 6 },
+  legal: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 16, rowGap: 4, marginTop: 6 },
+  legalLink: { textDecorationLine: 'underline' },
 }));

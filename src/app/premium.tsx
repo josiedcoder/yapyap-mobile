@@ -1,13 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
 import { Button, GOLD, Txt } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
+import { openPage } from '@/lib/links';
 import { buy, manageSubscription, restore, storeAvailable, storeProducts } from '@/lib/purchases';
 import { useSession } from '@/lib/session';
 import { makeStyles, useColors } from '@/lib/theme';
@@ -175,13 +176,16 @@ export default function PremiumScreen() {
                   Restore purchases
                 </Txt>
               </Pressable>
-              {Platform.OS === 'ios' && (
-                <Pressable accessibilityRole="link" onPress={() => void Linking.openURL('https://www.apple.com/legal/internet-services/itunes/dev/stdeula/')} hitSlop={6}>
-                  <Txt size={12} weight="semibold" color={colors.muted}>
-                    Terms of use
-                  </Txt>
-                </Pressable>
-              )}
+              <Pressable accessibilityRole="link" onPress={() => openPage('terms')} hitSlop={6}>
+                <Txt size={12} weight="semibold" color={colors.muted}>
+                  Terms of Service
+                </Txt>
+              </Pressable>
+              <Pressable accessibilityRole="link" onPress={() => openPage('privacy')} hitSlop={6}>
+                <Txt size={12} weight="semibold" color={colors.muted}>
+                  Privacy Policy
+                </Txt>
+              </Pressable>
             </View>
           </>
         ) : wallet.data?.testTopup || !signedIn ? (
@@ -212,6 +216,6 @@ const useStyles = makeStyles((colors) => ({
   perks: { gap: 14, padding: 16, borderRadius: radius.lg, backgroundColor: colors.surface },
   perk: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   perkIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
-  links: { flexDirection: 'row', justifyContent: 'center', gap: 20, paddingTop: 2 },
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 20, rowGap: 6, paddingTop: 2 },
   footer: { gap: 8, paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 6 },
 }));

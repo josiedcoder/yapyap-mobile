@@ -14,6 +14,7 @@ import { useSession } from '@/lib/session';
 import { placeOf } from '@/lib/place';
 import type { Person } from '@/lib/types';
 import { haptics, hapticsEnabled, setHapticsEnabled } from '@/lib/haptics';
+import { openPage } from '@/lib/links';
 import { LANGUAGES, languageChosen, phoneLanguage, setLanguage, t, useLanguage } from '@/lib/i18n';
 import { setSoundEnabled, soundEnabled } from '@/lib/sound';
 import { gutter } from '@/theme';
@@ -154,6 +155,13 @@ export default function SettingsScreen() {
           />
         </Group>
 
+        <Group title="About">
+          <ListRow icon="help" label="Help and contact" onPress={() => openPage('support')} />
+          <ListRow icon="book" label="Terms of Service" onPress={() => openPage('terms')} />
+          <ListRow icon="lock" label="Privacy Policy" onPress={() => openPage('privacy')} />
+          <ListRow icon="shield" label="Community Rules" onPress={() => openPage('community')} last />
+        </Group>
+
         {signedIn && (
           <Group>
             <ListRow icon="logout" label="Log out" onPress={logOut} right={null} />
@@ -163,7 +171,7 @@ export default function SettingsScreen() {
 
         <View style={{ alignItems: 'center', paddingTop: 8 }}>
           <Txt size={12} color={colors.muted}>
-            YapLive {Constants.expoConfig?.version ?? ''} · test build
+            YapLive {Constants.expoConfig?.version ?? ''}
           </Txt>
           <Txt size={11} color={colors.muted} style={{ marginTop: 4 }}>
             Town names from GeoNames (geonames.org), CC BY 4.0
