@@ -115,6 +115,29 @@ export default function UserScreen() {
     ]);
   };
 
+  /** Admin: give or take away the blue tick. They get a notification when it's given. */
+  const setTick = () => {
+    setMenu(false);
+    const give = !person.verified;
+    Alert.alert(give ? `Give ${person.name} a blue tick?` : `Remove ${person.name}'s blue tick?`, give ? 'They get a notification, and they can host events in person.' : 'They can verify again with selfies.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: give ? 'Give tick' : 'Remove tick',
+        style: give ? 'default' : 'destructive',
+        onPress: async () => {
+          try {
+            await api(`/admin/users/${person.id}/verified`, { method: 'POST', body: { verified: give } });
+            haptics.success();
+            set({ person: { ...person, verified: give } });
+            void qc.invalidateQueries({ queryKey: key });
+          } catch (e) {
+            Alert.alert('Blue tick', errorMessage(e));
+          }
+        },
+      },
+    ]);
+  };
+
   return (
     <View style={styles.screen}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -300,6 +323,15 @@ export default function UserScreen() {
             right={null}
           />
           <ListRow icon="share" label="Share profile" onPress={share} right={null} last={!me?.isAdmin} />
+          {me?.isAdmin && (
+            <ListRow
+              icon="verified"
+              label={person.verified ? 'Remove blue tick' : 'Give blue tick'}
+              sub={person.verified ? 'Admin: they lose the tick' : 'Admin: they get verified and are told'}
+              onPress={setTick}
+              right={null}
+            />
+          )}
           {me?.isAdmin && (
             <ListRow
               icon="eyeOff"

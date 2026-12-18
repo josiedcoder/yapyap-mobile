@@ -35,6 +35,7 @@ const kindIcon: Record<Notice['kind'], IconName> = {
   visit: 'eye',
   mention: 'chat',
   message: 'chat',
+  account: 'verified',
 };
 
 function open(n: Notice) {
@@ -97,7 +98,7 @@ export default function NotificationsScreen() {
                       </Pressable>
                     ) : (
                       <View style={styles.iconAvatar}>
-                        <Icon name="eye" size={20} />
+                        {n.kind === 'account' ? <Icon name="verified" size={22} color={colors.verified} /> : <Icon name="eye" size={20} />}
                       </View>
                     )}
                     <View style={[styles.kind, n.kind === 'live' && { backgroundColor: colors.live }]}>

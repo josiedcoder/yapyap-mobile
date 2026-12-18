@@ -1,8 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, View } from 'react-native';
 
+import { openProfile } from '@/components/person-card';
 import { Button, Empty, PersonAvatar, Sheet, Txt, VerifiedTick } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
@@ -16,7 +16,7 @@ export type Viewer = { person: Person; stage: 'requested' | 'invited' | 'on' | n
  * Invite sends them a prompt, Accept takes someone who asked. Everyone else sees the
  * audience and can open a profile.
  */
-export function ViewersSheet({ liveId, open, onClose, isHost, group, total }: { liveId: string; open: boolean; onClose: () => void; isHost: boolean; group: boolean; total: number | string }) {
+export function ViewersSheet({ liveId, open, onClose, isHost, group, total, onProfile = openProfile }: { liveId: string; open: boolean; onClose: () => void; isHost: boolean; group: boolean; total: number | string; onProfile?: (p: Person) => void }) {
   const colors = useColors();
   const styles = useStyles();
   const qc = useQueryClient();
@@ -60,7 +60,7 @@ export function ViewersSheet({ liveId, open, onClose, isHost, group, total }: { 
                 accessibilityLabel={`Open ${v.person.name}'s profile`}
                 onPress={() => {
                   onClose();
-                  router.push({ pathname: '/user/[id]', params: { id: v.person.id } });
+                  onProfile(v.person);
                 }}
                 style={styles.who}>
                 <PersonAvatar person={v.person} size={40} ring="transparent" />

@@ -12,6 +12,7 @@ import { GiftFX, type GiftShow } from '@/components/gift-fx';
 import { Icon, type IconName } from '@/components/icon';
 import { LiveMedia, ParticipantVideo, RemoteSound, useLocalControls } from '@/components/live-media';
 import { ViewersSheet } from '@/components/live-viewers';
+import { PersonCard } from '@/components/person-card';
 import { DICE_ROW, GAME_STRIP, LiveGameStage, useLiveGame } from '@/components/live-game';
 import { PkStage, usePk } from '@/components/pk';
 import { AvatarStack, Button, Coin, CoinBalance, Media, PersonAvatar, Star, StarCount, Txt, GOLD, PremiumBadge } from '@/components/ui';
@@ -95,6 +96,8 @@ function LiveRoomScreenBody() {
   const [loaded, setLoaded] = useState<LiveDetail | null>(null);
   // In a PK the gift sheet opens on whichever host was tapped.
   const [giftTo, setGiftTo] = useState<string | undefined>(undefined);
+  // Someone tapped in the chat or on a seat: their card.
+  const [card, setCard] = useState<Person | null>(null);
   const { battle, mine } = usePk(id);
   const pkOn = !!battle && (battle.status === 'active' || battle.status === 'punishment');
   // Ludo or Whot on the stage: the board leads, with the players' cameras above it.
@@ -401,13 +404,13 @@ function LiveRoomScreenBody() {
           ) : gameOn && liveGame.game ? (
             <LiveGameStage liveId={id} game={liveGame.game} meId={me?.id} isHost={d.isHost} width={win.width - 24} height={boardH} onClose={liveGame.close} />
           ) : isGroup ? (
-            <Seats live={live} stage={stage} meId={me?.id} myStage={myStage} onJoin={askStage} stars={stars} />
+            <Seats live={live} stage={stage} meId={me?.id} myStage={myStage} onJoin={askStage} stars={stars} onPerson={setCard} />
           ) : null}
 
           <View style={[{ flex: 1 }, full && { justifyContent: 'flex-end' }]}>
             <ScrollView showsVerticalScrollIndicator={false} ref={scroll} style={[full ? styles.chatOnVideo : { flex: 1 }, clean && { opacity: 0 }]} pointerEvents={clean ? 'none' : 'auto'} contentContainerStyle={styles.chat} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
               {chat.map((m) => (
-                <Message key={m.id} m={m} />
+                <Message key={m.id} m={m} onPerson={setCard} />
               ))}
             </ScrollView>
             <View pointerEvents="none" style={[styles.banners, clean && { display: 'none' }]}>
@@ -499,7 +502,8 @@ function LiveRoomScreenBody() {
         </KeyboardAvoidingView>
 
         <Entrance liveId={id} chime={myStage === 'on'} sound={!muted} onEnter={(u) => addMessage({ id: `enter-${u.id}-${Date.now()}`, kind: 'join', text: '', user: u })} />
-        <ViewersSheet liveId={id} open={viewersOpen} onClose={() => setViewersOpen(false)} isHost={false} group={isGroup} total={viewers ?? live.viewers} />
+        <ViewersSheet liveId={id} open={viewersOpen} onClose={() => setViewersOpen(false)} isHost={false} group={isGroup} total={viewers ?? live.viewers} onProfile={(p) => leaveLiveTo({ pathname: '/user/[id]', params: { id: p.id } })} />
+        <PersonCard person={card} onClose={() => setCard(null)} onProfile={(p) => leaveLiveTo({ pathname: '/user/[id]', params: { id: p.id } })} />
         <GiftFX show={effects ? (shows[0] ?? null) : null} onDone={() => setShows((q) => q.slice(1))} />
         <RemoteSound muted={muted} />
 
@@ -887,7 +891,7 @@ function GuestVideo({ person, style, mirror, children }: { person: Person; style
   );
 }
 
-function Seats({ live, stage, meId, myStage, onJoin, stars }: { live: Live; stage: Person[]; meId?: string; myStage: LiveDetail['myStage']; onJoin: () => void; stars: number }) {
+function Seats({ live, stage, meId, myStage, onJoin, stars, onPerson }: { live: Live; stage: Person[]; meId?: string; myStage: LiveDetail['myStage']; onJoin: () => void; stars: number; onPerson: (p: Person) => void }) {
   const colors = useColors();
   const styles = useStyles();
   // Host takes a 2×2 block; up to 4 guests fill the rest, then an open seat.
@@ -898,12 +902,14 @@ function Seats({ live, stage, meId, myStage, onJoin, stars }: { live: Live; stag
     <View style={styles.seats}>
       <View style={styles.seatRow}>
         <HostVideo live={live} style={[styles.seat, { flex: 2, height: SEAT_H * 2 + 4 }]} iconSize={56}>
+          <SeatTap person={live.host} onPerson={onPerson} />
           <SeatLabel name={`${live.host.name} · Host`} mic />
           <StarTally amount={compact(stars)} />
         </HostVideo>
         <View style={{ flex: 1, gap: 4 }}>
           {right.map((g) => (
             <GuestVideo key={g.id} person={g} mirror={g.id === meId} style={[styles.seat, { height: SEAT_H }]}>
+              {g.id !== meId && <SeatTap person={g} onPerson={onPerson} />}
               <SeatLabel name={g.id === meId ? 'You' : g.name} />
             </GuestVideo>
           ))}
@@ -912,6 +918,7 @@ function Seats({ live, stage, meId, myStage, onJoin, stars }: { live: Live; stag
       <View style={styles.seatRow}>
         {below.map((g) => (
           <GuestVideo key={g.id} person={g} mirror={g.id === meId} style={[styles.seat, { flex: 1, height: SEAT_H }]}>
+            {g.id !== meId && <SeatTap person={g} onPerson={onPerson} />}
             <SeatLabel name={g.id === meId ? 'You' : g.name} />
           </GuestVideo>
         ))}
@@ -944,6 +951,11 @@ function StarTally({ amount }: { amount: string }) {
   );
 }
 
+/** The whole seat opens the card of whoever sits in it. */
+function SeatTap({ person, onPerson }: { person: Person; onPerson: (p: Person) => void }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={`${person.name}'s card`} onPress={() => onPerson(person)} style={FILL} />;
+}
+
 function SeatLabel({ name, mic }: { name: string; mic?: boolean }) {
   const colors = useColors();
   const styles = useStyles();
@@ -957,32 +969,36 @@ function SeatLabel({ name, mic }: { name: string; mic?: boolean }) {
   );
 }
 
-function Message({ m }: { m: LiveMessage }) {
+function Message({ m, onPerson }: { m: LiveMessage; onPerson: (p: Person) => void }) {
   const colors = useColors();
   const styles = useStyles();
+  const user = m.user;
+  const open = user ? () => onPerson(user) : undefined;
   if (m.kind === 'system' || m.kind === 'join') {
-    const gold = m.kind === 'join' && m.user?.premium;
+    const gold = m.kind === 'join' && user?.premium;
     return (
-      <Txt size={12} weight={gold ? 'bold' : undefined} color={gold ? GOLD : colors.muted} style={{ paddingHorizontal: 2 }}>
-        {m.kind === 'join' ? `${gold ? '👑 ' : ''}${m.user?.name ?? 'Someone'} ${gold ? 'has entered' : 'joined'}` : m.text}
-      </Txt>
+      <Pressable disabled={!open} onPress={open} accessibilityRole={open ? 'button' : undefined} style={{ alignSelf: 'flex-start' }}>
+        <Txt size={12} weight={gold ? 'bold' : undefined} color={gold ? GOLD : colors.muted} style={{ paddingHorizontal: 2 }}>
+          {m.kind === 'join' ? `${gold ? '👑 ' : ''}${user?.name ?? 'Someone'} ${gold ? 'has entered' : 'joined'}` : m.text}
+        </Txt>
+      </Pressable>
     );
   }
   const gift = m.kind === 'gift';
-  const premium = !!m.user?.premium;
+  const premium = !!user?.premium;
   return (
-    <View style={[styles.msg, gift && { backgroundColor: 'rgba(255,159,28,0.2)' }]}>
-      {m.user && <PersonAvatar person={m.user} size={20} ring="transparent" />}
+    <Pressable disabled={!open} onPress={open} accessibilityRole={open ? 'button' : undefined} style={[styles.msg, gift && { backgroundColor: 'rgba(255,159,28,0.2)' }]}>
+      {user && <PersonAvatar person={user} size={20} ring="transparent" />}
       <Txt size={13} style={{ lineHeight: 18, flexShrink: 1 }}>
         <Txt size={13} weight={premium ? 'bold' : 'semibold'} color={gift ? '#FFB54D' : premium ? GOLD : colors.muted}>
           {premium ? '👑 ' : ''}
-          {m.user?.name ?? 'Someone'}
-          {m.user?.level ? ` · Lv${m.user.level}` : ''}
+          {user?.name ?? 'Someone'}
+          {user?.level ? ` · Lv${user.level}` : ''}
           {'  '}
         </Txt>
         {m.text}
       </Txt>
-    </View>
+    </Pressable>
   );
 }
 

@@ -5,6 +5,7 @@ import { Alert, Animated, BackHandler, Easing, Pressable, StyleSheet, View } fro
 import Svg, { Circle, Defs, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { Icon } from '@/components/icon';
+import { PersonCard } from '@/components/person-card';
 import { Avatar, Button, Coin, PersonAvatar, Sheet, Txt } from '@/components/ui';
 import type { Person } from '@/data/sample';
 import { api } from '@/lib/api';
@@ -104,8 +105,11 @@ export function CpuTag() {
 }
 
 export function PlayerChip({ person, you, cpu, active, children }: { person: Person; you?: boolean; cpu?: boolean; active?: boolean; children?: ReactNode }) {
+  // A real opponent opens their card; computer players and you don't.
+  const [card, setCard] = useState(false);
+  const tappable = !you && !cpu;
   return (
-    <View style={[styles.chip, active && styles.chipOn]}>
+    <Pressable disabled={!tappable} onPress={() => setCard(true)} accessibilityRole={tappable ? 'button' : undefined} style={[styles.chip, active && styles.chipOn]}>
       {person.avatar ? <PersonAvatar person={person} size={28} ring="transparent" /> : <Avatar initial={person.initial} size={28} ring="transparent" />}
       <View style={{ flexShrink: 1 }}>
         <View style={styles.row}>
@@ -116,7 +120,8 @@ export function PlayerChip({ person, you, cpu, active, children }: { person: Per
         </View>
         {children}
       </View>
-    </View>
+      {tappable && <PersonCard person={card ? person : null} onClose={() => setCard(false)} />}
+    </Pressable>
   );
 }
 

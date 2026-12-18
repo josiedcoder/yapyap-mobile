@@ -8,6 +8,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Entrance } from '@/components/entrance';
 import { ViewersSheet } from '@/components/live-viewers';
+import { openProfile, PersonCard } from '@/components/person-card';
 import { GiftFX, type GiftShow } from '@/components/gift-fx';
 import { Icon, type IconName } from '@/components/icon';
 import { DICE_ROW, GAME_STRIP, LiveGameStage, StartGameSheet, useLiveGame } from '@/components/live-game';
@@ -80,6 +81,8 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
   const [stars, setStars] = useState(0);
   const [chat, setChat] = useState<LiveMessage[]>([{ id: 's', kind: 'system', text: 'You are live. Say hi to people as they join.', user: null }]);
   const [requests, setRequests] = useState<Person[]>([]);
+  // Someone tapped in the chat, a request or a seat: their card.
+  const [card, setCard] = useState<Person | null>(null);
   const [viewersOpen, setViewersOpen] = useState(false);
   const [guests, setGuests] = useState<Person[]>([]);
   /** Group lives have a stage; inviteAll asks everyone who comes in on it. */
@@ -360,6 +363,7 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
                   {guests.map((g) => (
                     <Pressable
                       key={g.id}
+                      onPress={() => setCard(g)}
                       onLongPress={() =>
                         Alert.alert(`Remove ${g.name}?`, 'They go back to watching.', [
                           { text: 'Cancel', style: 'cancel' },
@@ -408,10 +412,12 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
               </Txt>
               {requests.slice(0, 3).map((p) => (
                 <View key={p.id} style={styles.request}>
-                  <PersonAvatar person={p} size={32} ring="transparent" />
-                  <Txt weight="semibold" style={{ flex: 1 }}>
-                    {p.name}
-                  </Txt>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`${p.name}'s card`} onPress={() => setCard(p)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <PersonAvatar person={p} size={32} ring="transparent" />
+                    <Txt weight="semibold" style={{ flex: 1 }}>
+                      {p.name}
+                    </Txt>
+                  </Pressable>
                   <Pressable accessibilityRole="button" accessibilityLabel={`Decline ${p.name}`} onPress={() => void remove(p)} style={styles.small}>
                     <Icon name="x" size={16} />
                   </Pressable>
@@ -426,11 +432,11 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
           <ScrollView showsVerticalScrollIndicator={false} ref={scroll} style={[styles.chat, gameOn && styles.chatGame]} contentContainerStyle={{ gap: 6, justifyContent: 'flex-end', flexGrow: 1 }} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
             {chat.map((m) =>
               m.kind === 'system' || m.kind === 'join' ? (
-                <Txt key={m.id} size={12} weight={m.kind === 'join' && m.user?.premium ? 'bold' : undefined} color={m.kind === 'join' && m.user?.premium ? GOLD : 'rgba(255,255,255,0.75)'}>
+                <Txt key={m.id} onPress={m.user ? () => setCard(m.user) : undefined} size={12} weight={m.kind === 'join' && m.user?.premium ? 'bold' : undefined} color={m.kind === 'join' && m.user?.premium ? GOLD : 'rgba(255,255,255,0.75)'}>
                   {m.kind === 'join' ? (m.user?.premium ? `👑 ${m.user.name} has entered` : `${m.user?.name ?? 'Someone'} joined`) : m.text}
                 </Txt>
               ) : (
-                <View key={m.id} style={[styles.msg, m.kind === 'gift' && { backgroundColor: 'rgba(255,159,28,0.35)' }]}>
+                <Pressable key={m.id} disabled={!m.user} onPress={() => setCard(m.user)} style={[styles.msg, m.kind === 'gift' && { backgroundColor: 'rgba(255,159,28,0.35)' }]}>
                   <Txt size={13} color={colors.white} style={{ lineHeight: 18 }}>
                     <Txt size={13} weight="bold" color={m.kind === 'gift' ? '#FFD08A' : m.user?.premium ? GOLD : 'rgba(255,255,255,0.75)'}>
                       {m.user?.premium ? '👑 ' : ''}
@@ -438,7 +444,7 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
                     </Txt>
                     {m.text}
                   </Txt>
-                </View>
+                </Pressable>
               ),
             )}
           </ScrollView>
@@ -476,6 +482,23 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
 
       <Entrance liveId={id} chime onEnter={(u) => add({ id: `enter-${u.id}-${Date.now()}`, kind: 'join', text: '', user: u })} />
       <ViewersSheet liveId={id} open={viewersOpen} onClose={() => setViewersOpen(false)} isHost group={group} total={viewers} />
+      <PersonCard
+        person={card}
+        onClose={() => setCard(null)}
+        actions={(p) =>
+          group && p.id !== me?.id && !guests.some((g) => g.id === p.id) ? (
+            <Button
+              label={requests.some((r) => r.id === p.id) ? 'Accept on stage' : 'Invite on stage'}
+              icon="mic"
+              block
+              onPress={() => {
+                setCard(null);
+                void accept(p);
+              }}
+            />
+          ) : null
+        }
+      />
       <GiftFX show={shows[0] ?? null} onDone={() => setShows((q) => q.slice(1))} />
 
       <StartGameSheet open={gameOpen} onClose={() => setGameOpen(false)} liveId={id} guests={guests} />
@@ -562,7 +585,7 @@ function Summary({ summary }: { summary: LiveSummary }) {
           <View style={{ alignSelf: 'stretch', gap: 8 }}>
             <Txt weight="bold">Top gifters</Txt>
             {summary.topGifters.map((g, i) => (
-              <View key={g.person.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Pressable key={g.person.id} accessibilityRole="button" accessibilityLabel={`Open ${g.person.name}'s profile`} onPress={() => openProfile(g.person)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Txt weight="displayHeavy" color={colors.yellow} style={{ width: 18 }}>
                   {i + 1}
                 </Txt>
@@ -572,7 +595,7 @@ function Summary({ summary }: { summary: LiveSummary }) {
                 </Txt>
                 <Coin size={14} />
                 <Txt weight="bold">{g.coins.toLocaleString()}</Txt>
-              </View>
+              </Pressable>
             ))}
           </View>
         )}

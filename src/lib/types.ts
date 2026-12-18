@@ -230,7 +230,7 @@ export type DM = {
 
 export type Notice = {
   id: string;
-  kind: 'live' | 'follow' | 'gift' | 'event' | 'game' | 'house' | 'visit' | 'mention' | 'message';
+  kind: 'live' | 'follow' | 'gift' | 'event' | 'game' | 'house' | 'visit' | 'mention' | 'message' | 'account';
   person: Person | null;
   text: string;
   time: string;
