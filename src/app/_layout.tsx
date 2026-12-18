@@ -126,7 +126,10 @@ function App({ scheme, colors }: { scheme: Scheme; colors: Palette }) {
         ))}
         <Stack.Screen name="onboarding" options={{ animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="sign-up" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
-        <Stack.Screen name="profile-setup" options={{ gestureEnabled: false }} />
+        {/* Opened from sign-up, which is a modal: on iPhone an ordinary screen pushed from a modal
+            opens underneath it, so these are modals too. */}
+        <Stack.Screen name="sign-in" options={{ presentation: 'fullScreenModal', animation: 'slide_from_right' }} />
+        <Stack.Screen name="profile-setup" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="update" options={{ animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="notification-settings" />
       </Stack>
