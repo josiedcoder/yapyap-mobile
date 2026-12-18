@@ -368,6 +368,7 @@ export function IconButton({
   label,
   onPress,
   dot,
+  count,
   size = 40,
   color: colorProp,
   primary,
@@ -376,6 +377,8 @@ export function IconButton({
   label: string;
   onPress?: () => void;
   dot?: boolean;
+  /** An unread count, shown as a red label; 0 or less shows nothing. */
+  count?: number;
   size?: number;
   color?: string;
   primary?: boolean;
@@ -386,7 +389,7 @@ export function IconButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={count && count > 0 ? `${label}, ${count} unread` : label}
       onPress={onPress}
       hitSlop={4}
       style={({ pressed }) => [
@@ -396,7 +399,13 @@ export function IconButton({
         pressed && (primary ? { opacity: 0.8 } : { backgroundColor: colors.surface2 }),
       ]}>
       <Icon name={name} color={color} strokeWidth={primary ? 2.6 : undefined} />
-      {dot && <View style={styles.dot} />}
+      {count && count > 0 ? (
+        <View style={styles.count}>
+          <Text style={styles.countText}>{count > 99 ? '99+' : count}</Text>
+        </View>
+      ) : (
+        dot && <View style={styles.dot} />
+      )}
     </Pressable>
   );
 }
@@ -767,6 +776,8 @@ const useStyles = makeStyles((colors) => ({
   tag: { backgroundColor: colors.surface2, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, alignSelf: 'flex-start' },
   coins: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingLeft: 8, paddingRight: 12, borderRadius: radius.pill, backgroundColor: colors.surface2 },
   button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: radius.pill },
+  count: { position: 'absolute', top: 1, left: '58%', minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.alert, borderWidth: 2, borderColor: colors.bg },
+  countText: { color: '#fff', fontSize: 10, lineHeight: 12, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
   dot: { position: 'absolute', top: 9, right: 9, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.alert, borderWidth: 2, borderColor: colors.bg },
   chips: { gap: 8, paddingHorizontal: gutter, alignItems: 'center' },
   chipSmall: { height: 28, paddingHorizontal: 11, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line, justifyContent: 'center' },

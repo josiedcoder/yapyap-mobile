@@ -52,8 +52,8 @@ export default function HomeScreen() {
           <Logo size={32} text={24} />
         </View>
         <IconButton name="search" label="Search" onPress={() => router.push('/search')} />
-        <IconButton name="bell" label="Notifications" dot={!!badges?.notifications} onPress={() => requireAuth('see your notifications') && router.push('/notifications')} />
-        <IconButton name="chat" label="Messages" dot={!!badges?.messages} onPress={() => requireAuth('message people') && router.push('/messages')} />
+        <IconButton name="bell" label="Notifications" count={badges?.notifications} onPress={() => requireAuth('see your notifications') && router.push('/notifications')} />
+        <IconButton name="inbox" label="Messages" count={badges?.messages} onPress={() => requireAuth('message people') && router.push('/messages')} />
         <Pressable accessibilityRole="button" accessibilityLabel="Me" onPress={() => router.push('/me')} hitSlop={6} style={styles.meButton}>
           {me ? <PersonAvatar person={me} size={32} ring="transparent" /> : <Icon name="user" color={colors.muted} />}
         </Pressable>

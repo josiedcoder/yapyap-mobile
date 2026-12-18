@@ -122,7 +122,7 @@ export default function UserScreen() {
             !p.isMe && !p.blocked ? (
               <>
                 <PhotoAction icon={p.isFollowing ? 'check' : 'plus'} label={p.isFollowing ? 'Following' : 'Follow'} filled={!p.isFollowing} onPress={follow} />
-                <PhotoAction icon="chat" label="Message" onPress={() => message()} />
+                <PhotoAction icon="inbox" label="Message" onPress={() => message()} />
                 <PhotoAction icon="more" label="More" onPress={() => setMenu(true)} />
               </>
             ) : undefined
