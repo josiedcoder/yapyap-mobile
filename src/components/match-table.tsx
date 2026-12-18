@@ -1,7 +1,11 @@
 import { Basketball } from '@/app/play/basketball';
 import { Bowling } from '@/app/play/bowling';
+import { CheckersGame } from '@/app/play/checkers';
+import { ChessGame } from '@/app/play/chess';
 import { Golf } from '@/app/play/golf';
 import { Pool } from '@/app/play/pool';
+import { Shootout } from '@/app/play/penalty';
+import { SnakesAndLadders } from '@/app/play/snakes';
 import { Ludo } from '@/app/play/ludo';
 import { WhotTable } from '@/app/play/whot';
 import { ptsLabel, total, type BasketballState } from '@/lib/games/basketball';
@@ -9,6 +13,10 @@ import { scoreNow, type BowlingState } from '@/lib/games/bowling';
 import { totalStrokes, type GolfState } from '@/lib/games/golf';
 import { groupOf, left, type PoolState } from '@/lib/games/pool';
 import { HOME, type LudoState } from '@/lib/games/ludo';
+import { count as checkersCount, type CheckersState } from '@/lib/games/checkers';
+import { chessOf, type ChessMatchState } from '@/lib/games/chess-match';
+import type { PenaltyState } from '@/lib/games/penalty';
+import type { SnakesState } from '@/lib/games/snakes';
 import type { WhotState } from '@/lib/games/whot';
 import type { MatchGame, OnlineTable } from '@/lib/match';
 
@@ -30,6 +38,14 @@ export function MatchTable({ game, online }: { game: MatchGame; online: OnlineTa
       return <Golf online={online as OnlineTable<GolfState>} />;
     case 'pool':
       return <Pool online={online as OnlineTable<PoolState>} />;
+    case 'snakes':
+      return <SnakesAndLadders online={online as OnlineTable<SnakesState>} />;
+    case 'chess':
+      return <ChessGame online={online as OnlineTable<ChessMatchState>} />;
+    case 'checkers':
+      return <CheckersGame online={online as OnlineTable<CheckersState>} />;
+    case 'penalty':
+      return <Shootout online={online as OnlineTable<PenaltyState>} />;
   }
 }
 
@@ -56,8 +72,27 @@ export function seatLine(game: MatchGame, state: unknown, seat: number): string 
       const g = groupOf(s, seat);
       return g ? `${left(s, g)} ${g} left` : 'Open table';
     }
+    case 'snakes': {
+      const at = (state as SnakesState).positions[seat] ?? 0;
+      return at ? `Square ${at}` : 'Not started';
+    }
+    case 'chess': {
+      const s = state as ChessMatchState;
+      // Seat 0 is whoever's view this is: their colour is `mine`.
+      const white = (seat === 0) === ((s.mine ?? 'w') === 'w');
+      const c = chessOf(s);
+      return c.turn() === (white ? 'w' : 'b') && c.inCheck() ? 'In check!' : white ? 'White' : 'Black';
+    }
+    case 'checkers': {
+      const n = checkersCount((state as CheckersState).board, seat === 0 ? 0 : 1);
+      return `${n.men + n.kings} left${n.kings ? ` · ${n.kings} king${n.kings > 1 ? 's' : ''}` : ''}`;
+    }
+    case 'penalty': {
+      const k = (state as PenaltyState).kicks[seat] ?? [];
+      return `${k.filter(Boolean).length} of ${k.length} scored`;
+    }
   }
 }
 
 /** Board games fill the space they're given; the others leave room for the live's chat. */
-export const fillsLive = (game: MatchGame) => game === 'ludo' || game === 'basketball' || game === 'bowling' || game === 'golf' || game === 'pool';
+export const fillsLive = (game: MatchGame) => game !== 'whot';

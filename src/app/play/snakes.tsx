@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Line, Path } from 'react-native-svg';
 
 import { BoardSheen, Glide, GlossyToken, TableBackdrop, WoodFrame } from '@/components/game-art';
-import { Die, GameTop, PlayerChip, ResultSheet } from '@/components/game-ui';
+import { Die, GameTop, GoLiveButton, PlayerChip, ResultSheet, useTurnChime } from '@/components/game-ui';
 import { Button, Chips, Txt } from '@/components/ui';
 import { bots } from '@/data/bots';
 import { me } from '@/data/sample';
@@ -15,6 +15,7 @@ import { playSound } from '@/lib/sound';
 import { AlwaysDark } from '@/lib/theme';
 import { palettes } from '@/theme';
 import { resultFor, useReportResult } from '@/lib/game-results';
+import { useSecondsLeft, type OnlineTable } from '@/lib/match';
 
 const palette = palettes.dark;
 const tokenColors = ['#2F7FE0', '#E2483D', '#2FA35B', '#EDB92E'];
@@ -45,15 +46,38 @@ function framesFor(events: SnakesEvent[]): Frame[] {
   return frames;
 }
 
-function SnakesAndLadders() {
+/** The dice and status line under the board in a live. */
+const DICE_ROW = 76;
+
+/** Snakes & Ladders against the computer, or online when `online` is given (the server rolls). */
+export function SnakesAndLadders({ online }: { online?: OnlineTable<SnakesState> }) {
   const { width } = useWindowDimensions();
   const [opponents, setOpponents] = useState<(typeof opponentOptions)[number]>('3 players');
-  const [game, setGame] = useState<SnakesState | null>(null);
-  useReportResult('snakes', resultFor(game?.winner));
-  const [shown, setShown] = useState<number[]>([]);
+  const [local, setGame] = useState<SnakesState | null>(null);
+  const game = online ? online.state : local;
+  // Online wins are recorded by the server.
+  useReportResult('snakes', online ? null : resultFor(game?.winner));
+  const [shown, setShown] = useState<number[]>(() => online?.state.positions ?? []);
   const [queue, setQueue] = useState<Frame[]>([]);
   const [rollingFace, setRollingFace] = useState<number | null>(null);
-  const players = [me, ...bots];
+  const [sending, setSending] = useState(false);
+  /** Online: the events already played back, so each new roll hops once. */
+  const [seen, setSeen] = useState(() => online?.state.events.length ?? 0);
+  const watching = !!online?.watching;
+  const embedded = online?.embedded;
+  const secondsLeft = useSecondsLeft(online?.deadline ?? null);
+  const players = online ? online.seats.map((x) => ({ id: x.person.id, name: x.person.name, initial: x.person.initial, avatar: x.person.avatar ?? undefined })) : [me, ...bots];
+  const isBot = (seat: number) => (online ? !!online.seats[seat]?.bot : seat > 0);
+
+  // A new state from the server: play its hops back.
+  if (online && game && game.events.length !== seen) {
+    setSeen(game.events.length);
+    if (game.events.length > seen) {
+      const fresh = game.events.slice(seen);
+      setQueue((q) => [...q, ...framesFor(fresh)]);
+      if (!watching && fresh.some((e) => e.kind === 'roll' && e.seat !== 0)) playSound('g-dice', 0.6);
+    } else setShown(game.positions);
+  }
 
   const start = () => {
     haptics.press();
@@ -66,6 +90,31 @@ function SnakesAndLadders() {
   /** Dice tumble, then the real roll, then the hops. */
   const roll = (g: SnakesState, seat: number) => {
     playSound('g-dice', 0.7);
+    if (online) {
+      if (sending) return;
+      setSending(true);
+      let ticks = 0;
+      let landed = false;
+      const spin = setInterval(() => {
+        setRollingFace(1 + Math.floor(Math.random() * 6));
+        if (++ticks >= 6 && landed) {
+          clearInterval(spin);
+          setRollingFace(null);
+        }
+      }, 70);
+      void online
+        .send({ type: 'roll' })
+        .catch(() => haptics.error())
+        .finally(() => {
+          landed = true;
+          setSending(false);
+          if (ticks >= 6) {
+            clearInterval(spin);
+            setRollingFace(null);
+          }
+        });
+      return;
+    }
     let ticks = 0;
     const spin = setInterval(() => {
       setRollingFace(1 + Math.floor(Math.random() * 6));
@@ -79,7 +128,7 @@ function SnakesAndLadders() {
     }, 70);
   };
 
-  const busy = queue.length > 0 || rollingFace !== null;
+  const busy = queue.length > 0 || rollingFace !== null || sending;
 
   // Play the hops back one at a time.
   useEffect(() => {
@@ -99,19 +148,22 @@ function SnakesAndLadders() {
     return () => clearTimeout(t);
   }, [queue]);
 
-  // Computer turns.
+  // Computer turns (online, the server plays them).
   useEffect(() => {
-    if (!game || busy || game.winner !== undefined || game.turn === 0) return;
+    if (online || !game || busy || game.winner !== undefined || game.turn === 0) return;
     const t = setTimeout(() => roll(game, game.turn), BOT_DELAY);
     return () => clearTimeout(t);
   });
 
+  useTurnChime(!!game && !watching && game.turn === 0 && game.winner === undefined, !!online);
+
   if (!game) {
+    if (online) return <View style={styles.screen} />;
     return (
       <View style={styles.screen}>
         <TableBackdrop base="#0C1410" glow="#3F7A4E" />
         <SafeAreaView style={{ flex: 1 }}>
-          <GameTop title="Snakes & Ladders" subtitle="You vs the computer" />
+          <GameTop title="Snakes & Ladders" subtitle="You vs the computer" right={<GoLiveButton game="snakes" computers={opponentOptions.indexOf(opponents) + 1} />} />
           <View style={styles.setup}>
             <View style={{ marginBottom: 18 }}>
               <Board size={170} positions={[]} />
@@ -135,32 +187,72 @@ function SnakesAndLadders() {
     );
   }
 
-  const size = Math.min(width - 16, 520);
-  const myTurn = game.turn === 0 && game.winner === undefined && !busy;
+  const size = embedded ? Math.floor(Math.min(embedded.width, embedded.height - DICE_ROW)) : Math.min(width - 16, 520);
+  const myTurn = !watching && game.turn === 0 && game.winner === undefined && !busy;
   const over = game.winner !== undefined && !busy;
-  const names = players.map((p, i) => (i === 0 ? 'You' : p.name));
+  const names = players.map((p, i) => (i === 0 && !watching ? 'You' : p.name));
+  const clock = online && secondsLeft !== null && game.winner === undefined && secondsLeft <= 20 ? ` · ${secondsLeft}s` : '';
   const last = [...game.events].reverse().find((e) => e.kind !== 'roll' && e.kind !== 'move') ?? game.events[game.events.length - 1];
 
   const status = over
-    ? game.winner === 0
+    ? game.winner === 0 && !watching
       ? 'You reached 100!'
       : `${names[game.winner ?? 1]} reached 100`
     : busy
-      ? game.turn === 0 && rollingFace !== null
+      ? game.turn === 0 && rollingFace !== null && !watching
         ? 'Rolling…'
         : ' '
       : myTurn
-        ? 'Your turn · roll the dice'
-        : `${names[game.turn]} is rolling…`;
+        ? `Your turn · roll the dice${clock}`
+        : `${names[game.turn]} is rolling…${clock}`;
+
+  const dice = (
+    <View style={styles.bottom}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Roll the dice"
+        disabled={!myTurn}
+        onPress={() => {
+          haptics.press();
+          roll(game, 0);
+        }}>
+        <Die tumbling={rollingFace !== null} value={rollingFace ?? lastRoll(game.events)} color={tokenColors[game.turn]} glow={myTurn} />
+      </Pressable>
+      <View style={{ flex: 1, gap: 2 }}>
+        {last && (
+          <Txt size={12} color="rgba(255,255,255,0.7)" numberOfLines={2}>
+            {describe(last, names)}
+          </Txt>
+        )}
+        <Txt size={16} weight="display" color={palette.white}>
+          {status}
+        </Txt>
+      </View>
+    </View>
+  );
+
+  if (embedded) {
+    return (
+      <View style={{ width: embedded.width, alignItems: 'center' }}>
+        <Board size={size} positions={shown} />
+        {dice}
+      </View>
+    );
+  }
 
   return (
     <View style={styles.screen}>
       <TableBackdrop base="#0C1410" glow="#3F7A4E" />
       <SafeAreaView style={{ flex: 1 }}>
-        <GameTop title="Snakes & Ladders" subtitle="You vs the computer" />
+        <GameTop
+          title="Snakes & Ladders"
+          subtitle={online ? 'Online match' : 'You vs the computer'}
+          onClose={online?.onLeave}
+          right={online ? undefined : <GoLiveButton game="snakes" computers={game.positions.length - 1} />}
+        />
         <View style={styles.chips}>
           {game.positions.map((_, seat) => (
-            <PlayerChip key={seat} person={players[seat]} you={seat === 0} cpu={seat > 0} active={game.turn === seat && game.winner === undefined}>
+            <PlayerChip key={seat} person={players[seat]} you={seat === 0 && !watching} cpu={isBot(seat)} active={game.turn === seat && game.winner === undefined}>
               <View style={styles.row}>
                 <View style={[styles.dot, { backgroundColor: tokenColors[seat] }]} />
                 <Txt size={10} color="rgba(255,255,255,0.7)">
@@ -175,28 +267,7 @@ function SnakesAndLadders() {
           <Board size={size} positions={shown} />
         </View>
 
-        <View style={styles.bottom}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Roll the dice"
-            disabled={!myTurn}
-            onPress={() => {
-              haptics.press();
-              roll(game, 0);
-            }}>
-            <Die tumbling={rollingFace !== null} value={rollingFace ?? lastRoll(game.events)} color={tokenColors[game.turn]} glow={myTurn} />
-          </Pressable>
-          <View style={{ flex: 1, gap: 2 }}>
-            {last && (
-              <Txt size={12} color="rgba(255,255,255,0.7)" numberOfLines={2}>
-                {describe(last, names)}
-              </Txt>
-            )}
-            <Txt size={16} weight="display" color={palette.white}>
-              {status}
-            </Txt>
-          </View>
-        </View>
+        {dice}
         {myTurn && (
           <View style={{ paddingHorizontal: 16 }}>
             <Button label="Roll" size="lg" block haptic="press" onPress={() => roll(game, 0)} />
@@ -206,11 +277,18 @@ function SnakesAndLadders() {
 
       <ResultSheet
         open={over}
-        outcome={game.winner === 0 ? 'win' : 'lose'}
-        title={game.winner === 0 ? 'You won!' : `${players[game.winner ?? 1].name} won`}
-        coins={game.winner === 0 ? 20 : undefined}
-        note={game.winner === 0 ? 'Practice games are free. Real matches pay out to the winner.' : `You got to square ${game.positions[0]}.`}
-        onAgain={start}
+        outcome={watching ? undefined : game.winner === 0 ? 'win' : 'lose'}
+        title={game.winner === 0 && !watching ? 'You won!' : `${players[game.winner ?? 1].name} won`}
+        coins={game.winner === 0 && !online ? 20 : undefined}
+        note={
+          game.winner === 0
+            ? online
+              ? 'Your win counts in Rankings.'
+              : 'Practice games are free. Real matches pay out to the winner.'
+            : `You got to square ${game.positions[0]}.`
+        }
+        onAgain={online ? online.rematch : start}
+        againLabel={online ? 'Rematch' : undefined}
       />
     </View>
   );

@@ -52,8 +52,6 @@ const cpuNote: Record<string, string> = {
 
 function modesFor(id: string): Mode[] {
   const cpu: Mode[] = practice[id] ? [{ key: 'cpu', icon: 'games', title: 'Practice with the computer', note: cpuNote[id] }] : [];
-  // Computer-only for now: online play for these comes later.
-  if (id === 'chess' || id === 'checkers' || id === 'penalty') return cpu;
   if (id === 'trivia' || id === 'truth-dare') {
     return [
       ...cpu,
@@ -105,7 +103,7 @@ export default function GameScreen() {
         .catch((e: unknown) => Alert.alert('Play anyone', errorMessage(e)));
     }
     else if (mode === 'friends' || mode === 'friend') setInviting(true);
-    else if (mode === 'live') router.push('/go-live');
+    else if (mode === 'live') router.push(isMatchGame(game.id) ? { pathname: '/go-live', params: { game: game.id } } : '/go-live');
     else if (mode === 'join' && gameRooms[0]) router.push({ pathname: '/live/[id]', params: { id: (rooms[0] ?? gameRooms[0]).id } });
     else setSearching(true);
   };

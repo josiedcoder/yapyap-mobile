@@ -73,3 +73,35 @@ export function squareCell(square: number): [col: number, row: number] {
   const col = rowFromBottom % 2 === 0 ? inRow : 9 - inRow;
   return [col, 9 - rowFromBottom];
 }
+
+/* ---------- online ---------- */
+
+/** The computer (or a player who went quiet) just rolls: there's nothing else to choose. */
+export const snakesBot = (): { type: 'roll' } => ({ type: 'roll' });
+
+/** The table as one player sees it: they're seat 0, and the dice seed stays on the server. */
+export function rotateSnakes(s: SnakesState, seat: number): SnakesState {
+  const n = s.positions.length;
+  const rot = (i: number) => (i - seat + n) % n;
+  const from = (i: number) => (i + seat) % n;
+  return {
+    ...s,
+    seed: 0,
+    positions: s.positions.map((_, i) => s.positions[from(i)]),
+    turn: rot(s.turn),
+    winner: s.winner === undefined ? undefined : rot(s.winner),
+    events: s.events.map((e) => ({ ...e, seat: rot(e.seat) })),
+  };
+}
+
+/** How long the last roll takes to play out on screen: the hops, then any ladder or snake. */
+export function snakesReplayMs(s: SnakesState) {
+  let i = s.events.length - 1;
+  while (i >= 0 && s.events[i].kind !== 'roll') i--;
+  let ms = 600;
+  for (const e of s.events.slice(i + 1)) {
+    if (e.kind === 'move') ms += (e.to - e.from) * 140;
+    if (e.kind === 'ladder' || e.kind === 'snake') ms += 450;
+  }
+  return ms;
+}

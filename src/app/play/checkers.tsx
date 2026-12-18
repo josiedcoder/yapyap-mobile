@@ -3,13 +3,14 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BoardSheen, discShades, GlossyDisc, SlideIn, TableBackdrop, WoodFrame } from '@/components/game-art';
-import { GameTop, PlayerChip, ResultSheet } from '@/components/game-ui';
+import { GameTop, GoLiveButton, PlayerChip, ResultSheet, useTurnChime } from '@/components/game-ui';
 import { Button, Chips, Txt } from '@/components/ui';
 import { bots, difficulties, type Difficulty } from '@/data/bots';
 import { me } from '@/data/sample';
 import { resultFor, useReportResult } from '@/lib/game-results';
 import { computerMove, count, isKing, legalMoves, newCheckers, play, sideOf, type CheckersMove, type CheckersState } from '@/lib/games/checkers';
 import { haptics } from '@/lib/haptics';
+import { useSecondsLeft, type OnlineTable } from '@/lib/match';
 import { playSound } from '@/lib/sound';
 import { AlwaysDark } from '@/lib/theme';
 import { palettes } from '@/theme';
@@ -30,17 +31,30 @@ export default function CheckersScreen() {
   );
 }
 
-function CheckersGame() {
+/** Checkers against the computer, or online when `online` is given (the server checks every move). */
+export function CheckersGame({ online }: { online?: OnlineTable<CheckersState> }) {
   const { width, height } = useWindowDimensions();
   const [level, setLevel] = useState<Difficulty>('Medium');
-  const [game, setGame] = useState<CheckersState | null>(null);
+  const [local, setGame] = useState<CheckersState | null>(null);
+  const game = online ? online.state : local;
   /** The board on screen; trails `game` while a jump plays back hop by hop. */
-  const [shown, setShown] = useState<number[] | null>(null);
+  const [shown, setShown] = useState<number[] | null>(() => online?.state.board ?? null);
+  const [sending, setSending] = useState(false);
+  const watching = !!online?.watching;
+  const embedded = online?.embedded;
+  const secondsLeft = useSecondsLeft(online?.deadline ?? null);
+  const seatPerson = (i: number) => {
+    const p = online?.seats[i]?.person;
+    return p ? { id: p.id, name: p.name, initial: p.initial, avatar: p.avatar ?? undefined } : null;
+  };
+  const rival = seatPerson(1) ?? opponent;
+  const mePerson = seatPerson(0) ?? me;
   const [hops, setHops] = useState<{ board: number[]; wait: number; from: number; to: number }[]>([]);
   /** The last hop, so the piece can slide along it. */
   const [slide, setSlide] = useState<{ from: number; to: number; key: number } | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
-  useReportResult('checkers', resultFor(game?.winner));
+  // Online wins are recorded by the server.
+  useReportResult('checkers', online ? null : resultFor(game?.winner));
 
   const start = () => {
     haptics.press();
@@ -52,8 +66,41 @@ function CheckersGame() {
     setPicked(null);
   };
 
+  /** Each hop of a move as a board, so a multi-jump plays back one hop at a time. */
+  const hopsOf = (before: number[], m: CheckersMove, after: number[]) => {
+    const frames: { board: number[]; wait: number; from: number; to: number }[] = [];
+    let b = before.slice();
+    for (let i = 1; i < m.path.length; i++) {
+      b = b.slice();
+      b[m.path[i]] = b[m.path[i - 1]];
+      b[m.path[i - 1]] = 0;
+      if (m.jumped[i - 1] !== undefined) b[m.jumped[i - 1]] = 0;
+      frames.push({ board: i === m.path.length - 1 ? after : b, wait: i === 1 ? 0 : HOP_MS, from: m.path[i - 1], to: m.path[i] });
+    }
+    return frames;
+  };
+
+  // Online: a new board from the server plays back the move that made it.
+  const [seenBoard, setSeenBoard] = useState(() => online?.state.board);
+  if (online && game && game.board.join('') !== seenBoard?.join('')) {
+    setSeenBoard(game.board);
+    // Hop from the board before this move (the one on screen may still be playing back the last).
+    if (game.last && seenBoard) setHops((h) => [...h, ...hopsOf(seenBoard, game.last!, game.board)]);
+    else setShown(game.board);
+  }
+
   /** Plays a move, and queues each hop of a multi-jump so you can follow it. */
   const move = (g: CheckersState, m: CheckersMove) => {
+    if (online) {
+      if (sending) return;
+      setSending(true);
+      setPicked(null);
+      void online
+        .send({ type: 'jump', path: m.path })
+        .catch(() => haptics.error())
+        .finally(() => setSending(false));
+      return;
+    }
     const next = play(g, m);
     const frames: { board: number[]; wait: number; from: number; to: number }[] = [];
     let b = g.board.slice();
@@ -69,7 +116,7 @@ function CheckersGame() {
     setPicked(null);
   };
 
-  const busy = hops.length > 0;
+  const busy = hops.length > 0 || sending;
 
   useEffect(() => {
     const f = hops[0];
@@ -88,9 +135,9 @@ function CheckersGame() {
     return () => clearTimeout(t);
   }, [hops, shown]);
 
-  // The computer moves once your move has finished playing back.
+  // The computer moves once your move has finished playing back (online, the server plays for anyone away).
   useEffect(() => {
-    if (!game || busy || game.winner !== undefined || game.turn !== 1) return;
+    if (online || !game || busy || game.winner !== undefined || game.turn !== 1) return;
     const t = setTimeout(() => {
       const m = computerMove(game, level);
       if (m) move(game, m);
@@ -98,12 +145,15 @@ function CheckersGame() {
     return () => clearTimeout(t);
   });
 
+  useTurnChime(!!online && !watching && !!game && game.turn === 0 && game.winner === undefined, !!online);
+
   if (!game || !shown) {
+    if (online) return <View style={styles.screen} />;
     return (
       <View style={styles.screen}>
         <TableBackdrop base="#0A120D" glow="#2F6B45" />
         <SafeAreaView style={{ flex: 1 }}>
-          <GameTop title="Checkers" subtitle="You vs the computer" />
+          <GameTop title="Checkers" subtitle="You vs the computer" right={<GoLiveButton game="checkers" computers={1} />} />
           <View style={styles.setup}>
             <View style={{ marginBottom: 18 }}>
               <Board size={170} board={newCheckers().board} />
@@ -127,9 +177,9 @@ function CheckersGame() {
     );
   }
 
-  const size = Math.min(width - 16, height - 300, 560);
+  const size = embedded ? Math.floor(Math.min(embedded.width, embedded.height - 40)) : Math.min(width - 16, height - 300, 560);
   const over = game.winner !== undefined && !busy;
-  const myTurn = !over && !busy && game.turn === 0;
+  const myTurn = !watching && !over && !busy && game.turn === 0;
   const moves = myTurn ? legalMoves(game) : [];
   const movable = new Set(moves.map((m) => m.path[0]));
   const targets = picked === null ? [] : moves.filter((m) => m.path[0] === picked);
@@ -149,42 +199,60 @@ function CheckersGame() {
 
   const mine = count(shown, 0);
   const theirs = count(shown, 1);
+  const clock = online && secondsLeft !== null && !over && secondsLeft <= 20 ? ` · ${secondsLeft}s` : '';
   const status = over
-    ? game.winner === 0
-      ? `${opponent.name} has no moves left`
-      : game.winner === 'draw'
-        ? 'No captures in 40 moves each'
-        : 'You have no moves left'
+    ? game.winner === 'draw'
+      ? 'No captures in 40 moves each'
+      : watching
+        ? `${(game.winner === 0 ? rival : mePerson).name} has no moves left`
+        : game.winner === 0
+          ? `${rival.name} has no moves left`
+          : 'You have no moves left'
     : myTurn
-      ? mustJump
-        ? 'You must jump'
-        : 'Your move'
-      : game.turn === 1 && !busy
-        ? `${opponent.name} is thinking…`
-        : ' ';
+      ? (mustJump ? 'You must jump' : 'Your move') + clock
+      : watching && !busy
+        ? `${(game.turn === 0 ? mePerson : rival).name}’s move${clock}`
+        : game.turn === 1 && !busy
+          ? `${rival.name} is thinking…${clock}`
+          : ' ';
+
+  const board = (
+    <Board
+      size={size}
+      board={shown}
+      picked={picked}
+      movable={myTurn && picked === null ? movable : undefined}
+      targets={targets.map((t) => t.path[t.path.length - 1])}
+      last={busy ? undefined : game.last?.path}
+      slide={slide ?? undefined}
+      onTap={tap}
+    />
+  );
+
+  if (embedded) {
+    return (
+      <View style={{ width: embedded.width, alignItems: 'center', gap: 8 }}>
+        {board}
+        <Txt size={14} weight="display" color={palette.white} style={{ textAlign: 'center' }}>
+          {status}
+        </Txt>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.screen}>
       <TableBackdrop base="#0A120D" glow="#2F6B45" />
       <SafeAreaView style={{ flex: 1 }}>
-        <GameTop title="Checkers" subtitle={`You vs the computer · ${level}`} />
+        <GameTop title="Checkers" subtitle={online ? 'Online match' : `You vs the computer · ${level}`} onClose={online?.onLeave} />
         <View style={styles.body}>
           <View style={styles.sideRow}>
-            <PlayerChip person={opponent} cpu active={game.turn === 1 && !over} />
+            <PlayerChip person={rival} cpu={online ? !!online.seats[1]?.bot : true} active={game.turn === 1 && !over} />
             <Count men={theirs.men} kings={theirs.kings} colour={THEIRS} />
           </View>
-          <Board
-            size={size}
-            board={shown}
-            picked={picked}
-            movable={myTurn && picked === null ? movable : undefined}
-            targets={targets.map((t) => t.path[t.path.length - 1])}
-            last={busy ? undefined : game.last?.path}
-            slide={slide ?? undefined}
-            onTap={tap}
-          />
+          {board}
           <View style={styles.sideRow}>
-            <PlayerChip person={me} you active={myTurn} />
+            <PlayerChip person={mePerson} you={!watching} cpu={online ? !!online.seats[0]?.bot : false} active={game.turn === 0 && !over} />
             <Count men={mine.men} kings={mine.kings} colour={MINE} />
           </View>
           <Txt size={16} weight="display" color={palette.white} style={{ textAlign: 'center', marginTop: 6 }}>
@@ -193,13 +261,13 @@ function CheckersGame() {
         </View>
       </SafeAreaView>
       <ResultSheet
-        outcome={!over ? undefined : game.winner === 0 ? 'win' : game.winner === 'draw' ? 'draw' : 'lose'}
+        outcome={!over || watching ? undefined : game.winner === 0 ? 'win' : game.winner === 'draw' ? 'draw' : 'lose'}
         open={over}
-        title={game.winner === 0 ? 'You won!' : game.winner === 'draw' ? "It's a draw" : `${opponent.name} won`}
-        coins={game.winner === 0 ? 20 : undefined}
-        note={game.winner === 0 ? 'Practice games are free. Real matches pay out to the winner.' : status}
-        onAgain={() => setGame(null)}
-        againLabel="New game"
+        title={game.winner === 'draw' ? "It's a draw" : watching ? `${(game.winner === 0 ? mePerson : rival).name} won` : game.winner === 0 ? 'You won!' : `${rival.name} won`}
+        coins={game.winner === 0 && !online ? 20 : undefined}
+        note={game.winner === 0 && !watching ? (online ? 'Your win counts in Rankings.' : 'Practice games are free. Real matches pay out to the winner.') : status}
+        onAgain={online ? online.rematch : () => setGame(null)}
+        againLabel={online ? 'Rematch' : 'New game'}
       />
     </View>
   );

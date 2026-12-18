@@ -5,12 +5,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ChessPiece, type PieceKind } from '@/components/chess-pieces';
 import { BoardSheen, PieceShadow, SlideIn, TableBackdrop, WoodFrame } from '@/components/game-art';
-import { GameTop, PlayerChip, ResultSheet } from '@/components/game-ui';
+import { GameTop, GoLiveButton, PlayerChip, ResultSheet, useTurnChime } from '@/components/game-ui';
 import { Button, Chips, Sheet, Txt } from '@/components/ui';
 import { bots, difficulties, type Difficulty } from '@/data/bots';
 import { me } from '@/data/sample';
 import { resultFor, useReportResult } from '@/lib/game-results';
 import { computerMove } from '@/lib/games/chess-ai';
+import type { ChessMatchState } from '@/lib/games/chess-match';
+import { useSecondsLeft, type OnlineTable } from '@/lib/match';
 import { haptics } from '@/lib/haptics';
 import { playSound } from '@/lib/sound';
 import { AlwaysDark } from '@/lib/theme';
@@ -35,27 +37,50 @@ export default function ChessScreen() {
 
 type Over = { winner: 0 | 1 | 'draw'; why: string };
 
-function ChessGame() {
+/** Chess against the computer, or online when `online` is given (the server checks every move). */
+export function ChessGame({ online }: { online?: OnlineTable<ChessMatchState> }) {
   const { width, height } = useWindowDimensions();
   const [level, setLevel] = useState<Difficulty>('Medium');
   const [side, setSide] = useState<(typeof sides)[number]>('White');
   /** Moves so far (from+to+promotion), or null before a game starts. A new Chess each move keeps renders honest. */
-  const [moves, setMoves] = useState<string[] | null>(null);
+  const [localMoves, setMoves] = useState<string[] | null>(null);
+  /** Online: your move, shown straight away while the server checks it. */
+  const [sent, setSent] = useState<{ base: number; lan: string } | null>(null);
+  // Once the server's move list moves on, it already holds the move we sent: drop ours.
+  const waiting = online && sent && online.state.moves.length === sent.base ? sent : null;
+  if (sent && !waiting) setSent(null);
+  const serverMoves = online?.state.moves;
+  const moves = useMemo(() => (serverMoves ? (waiting ? [...serverMoves, waiting.lan] : serverMoves) : localMoves), [serverMoves, waiting, localMoves]);
+  const watching = !!online?.watching;
+  const embedded = online?.embedded;
+  const secondsLeft = useSecondsLeft(online?.deadline ?? null);
+  const seatPerson = (i: number) => {
+    const p = online?.seats[i]?.person;
+    return p ? { id: p.id, name: p.name, initial: p.initial, avatar: p.avatar ?? undefined } : null;
+  };
+  const opponentPerson = seatPerson(1) ?? opponent;
+  const mePerson = seatPerson(0) ?? me;
   const g = useMemo(() => {
     const c = new Chess();
     for (const m of moves ?? []) c.move(m);
     return c;
   }, [moves]);
   const fen = moves ? g.fen() : null;
-  const [mine, setMine] = useState<'w' | 'b'>('w');
+  const [localMine, setMine] = useState<'w' | 'b'>('w');
+  const mine = online ? (online.state.mine ?? 'w') : localMine;
   const [picked, setPicked] = useState<Square | null>(null);
   const [promo, setPromo] = useState<Move[] | null>(null);
   const [resigned, setResigned] = useState(false);
   const [confirmResign, setConfirmResign] = useState(false);
 
+  const ended = online?.state.winner;
   const over: Over | null = !fen
     ? null
-    : resigned
+    : online
+      ? ended === undefined
+        ? null
+        : { winner: ended === -1 ? 'draw' : ended === 0 ? 0 : 1, why: `${online.state.why ?? 'Game over'}.` }
+      : resigned
       ? { winner: 1, why: 'You resigned.' }
       : g.isCheckmate()
         ? { winner: g.turn() === mine ? 1 : 0, why: 'Checkmate.' }
@@ -68,7 +93,8 @@ function ChessGame() {
               : g.isDraw()
                 ? { winner: 'draw', why: '50 moves each without a capture or a pawn move.' }
                 : null;
-  useReportResult('chess', resultFor(over?.winner));
+  // Online wins are recorded by the server.
+  useReportResult('chess', online ? null : resultFor(over?.winner));
 
   // Every move is heard: a wooden tap, a heavier knock for a capture, a bell for check.
   useEffect(() => {
@@ -91,7 +117,9 @@ function ChessGame() {
     setMoves([]);
   };
 
-  const computerTurn = !!fen && !over && g.turn() !== mine;
+  const computerTurn = !online && !!fen && !over && g.turn() !== mine;
+  const theirTurn = !!fen && !over && g.turn() !== mine;
+  useTurnChime(!!online && !watching && !over && !!fen && g.turn() === mine, !!online);
 
   // The computer thinks after the board has drawn your move.
   useEffect(() => {
@@ -106,11 +134,12 @@ function ChessGame() {
   }, [computerTurn, fen, level]);
 
   if (!fen) {
+    if (online) return <View style={styles.screen} />;
     return (
       <View style={styles.screen}>
         <TableBackdrop base="#120E0B" glow="#8A5C36" />
         <SafeAreaView style={{ flex: 1 }}>
-          <GameTop title="Chess" subtitle="You vs the computer" />
+          <GameTop title="Chess" subtitle="You vs the computer" right={<GoLiveButton game="chess" computers={1} />} />
           <View style={styles.setup}>
             <View style={{ marginBottom: 18 }}>
               <Board size={170} game={new Chess()} flipped={false} />
@@ -138,11 +167,11 @@ function ChessGame() {
     );
   }
 
-  const size = Math.min(width - 16, height - 330, 560);
+  const size = embedded ? Math.floor(Math.min(embedded.width, embedded.height - 40)) : Math.min(width - 16, height - 330, 560);
   const targets = picked ? g.moves({ square: picked, verbose: true }) : [];
   const history = g.history({ verbose: true });
   const last = history[history.length - 1];
-  const myTurn = !over && g.turn() === mine;
+  const myTurn = !watching && !waiting && !over && g.turn() === mine;
 
   const tap = (sq: Square) => {
     if (!myTurn) return;
@@ -169,16 +198,51 @@ function ChessGame() {
     else haptics.select();
     setPicked(null);
     setPromo(null);
+    if (online) {
+      setSent({ base: online.state.moves.length, lan: m.lan });
+      online.send({ type: 'chess', from: m.from, to: m.to, promotion: m.promotion as 'q' | 'r' | 'b' | 'n' | undefined }).catch(() => {
+        haptics.error();
+        setSent(null);
+      });
+      return;
+    }
     setMoves((ms) => [...(ms ?? []), m.lan]);
   };
 
+  const clock = online && secondsLeft !== null && !over && secondsLeft <= 30 ? ` · ${secondsLeft}s` : '';
   const status = over
     ? over.why
-    : computerTurn
-      ? `${opponent.name} is thinking…`
-      : g.inCheck()
-        ? 'Check! Get your king to safety'
-        : 'Your move';
+    : watching
+      ? `${(g.turn() === 'w' ? mePerson : opponentPerson).name}’s move${clock}`
+      : theirTurn
+        ? `${opponentPerson.name} is thinking…${clock}`
+        : g.inCheck()
+          ? `Check! Get your king to safety${clock}`
+          : `Your move${clock}`;
+
+  const board = (
+    <Board
+      size={size}
+      game={g}
+      flipped={mine === 'b'}
+      picked={picked}
+      targets={targets}
+      last={last ? [last.from, last.to] : undefined}
+      lastKey={history.length}
+      onTap={tap}
+    />
+  );
+
+  if (embedded) {
+    return (
+      <View style={{ width: embedded.width, alignItems: 'center', gap: 8 }}>
+        {board}
+        <Txt size={14} weight="display" color={g.inCheck() && !over ? '#FFB4A8' : palette.white} style={{ textAlign: 'center' }}>
+          {status}
+        </Txt>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.screen}>
@@ -186,9 +250,10 @@ function ChessGame() {
       <SafeAreaView style={{ flex: 1 }}>
         <GameTop
           title="Chess"
-          subtitle={`You vs the computer · ${level}`}
+          subtitle={online ? 'Online match' : `You vs the computer · ${level}`}
+          onClose={online?.onLeave}
           right={
-            !over && history.length > 0 ? (
+            !online && !over && history.length > 0 ? (
               <Pressable accessibilityRole="button" onPress={() => setConfirmResign(true)} hitSlop={8} style={styles.resign}>
                 <Txt size={12} weight="bold" color={palette.white}>
                   Resign
@@ -198,21 +263,12 @@ function ChessGame() {
           }
         />
         <View style={styles.body}>
-          <SideRow game={g} colour={mine === 'w' ? 'b' : 'w'} active={computerTurn}>
-            <PlayerChip person={opponent} cpu active={computerTurn} />
+          <SideRow game={g} colour={mine === 'w' ? 'b' : 'w'} active={theirTurn}>
+            <PlayerChip person={opponentPerson} cpu={online ? !!online.seats[1]?.bot : true} active={theirTurn} />
           </SideRow>
-          <Board
-            size={size}
-            game={g}
-            flipped={mine === 'b'}
-            picked={picked}
-            targets={targets}
-            last={last ? [last.from, last.to] : undefined}
-            lastKey={history.length}
-            onTap={tap}
-          />
-          <SideRow game={g} colour={mine} active={myTurn}>
-            <PlayerChip person={me} you active={myTurn} />
+          {board}
+          <SideRow game={g} colour={mine} active={!over && g.turn() === mine}>
+            <PlayerChip person={mePerson} you={!watching} cpu={online ? !!online.seats[0]?.bot : false} active={!over && g.turn() === mine} />
           </SideRow>
           <Txt size={16} weight="display" color={g.inCheck() && !over ? '#FFB4A8' : palette.white} style={{ textAlign: 'center', marginTop: 6 }}>
             {status}
@@ -253,12 +309,20 @@ function ChessGame() {
 
       <ResultSheet
         open={!!over}
-        outcome={!over ? undefined : over.winner === 0 ? 'win' : over.winner === 'draw' ? 'draw' : 'lose'}
-        title={over?.winner === 0 ? 'Checkmate. You won!' : over?.winner === 'draw' ? "It's a draw" : `${opponent.name} won`}
-        coins={over?.winner === 0 ? 20 : undefined}
-        note={over?.winner === 0 ? 'Practice games are free. Real matches pay out to the winner.' : over?.why}
-        onAgain={() => setMoves(null)}
-        againLabel="New game"
+        outcome={!over || watching ? undefined : over.winner === 0 ? 'win' : over.winner === 'draw' ? 'draw' : 'lose'}
+        title={
+          over?.winner === 'draw'
+            ? "It's a draw"
+            : watching
+              ? `${(over?.winner === 0 ? mePerson : opponentPerson).name} won`
+              : over?.winner === 0
+                ? `${over.why.startsWith('Checkmate') ? 'Checkmate. ' : ''}You won!`
+                : `${opponentPerson.name} won`
+        }
+        coins={over?.winner === 0 && !online ? 20 : undefined}
+        note={over?.winner === 0 && !watching ? (online ? 'Your win counts in Rankings.' : 'Practice games are free. Real matches pay out to the winner.') : over?.why}
+        onAgain={online ? online.rematch : () => setMoves(null)}
+        againLabel={online ? 'Rematch' : 'New game'}
       />
     </View>
   );

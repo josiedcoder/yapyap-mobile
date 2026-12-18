@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Image, Pressable, StyleSheet, useWindowDimensions, View, type GestureResponderEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 
-import { Confetti, GameTop, PlayerChip, ResultSheet } from '@/components/game-ui';
+import { Confetti, GameTop, GoLiveButton, PlayerChip, ResultSheet, useTurnChime } from '@/components/game-ui';
 import { Button, Chips, Txt } from '@/components/ui';
 import { bots, difficulties, type Difficulty } from '@/data/bots';
 import { me } from '@/data/sample';
 import { resultFor, useReportResult } from '@/lib/game-results';
+import type { PenaltyKick, PenaltyState } from '@/lib/games/penalty';
 import { haptics } from '@/lib/haptics';
+import { useSecondsLeft, type OnlineTable } from '@/lib/match';
 import { playLoop, playSound, preloadSounds } from '@/lib/sound';
 import { AlwaysDark } from '@/lib/theme';
 import { fonts, palettes } from '@/theme';
@@ -42,7 +44,8 @@ const KITS = {
 };
 
 type Kicks = { me: boolean[]; cpu: boolean[] };
-type Phase = 'aim' | 'power' | 'runup' | 'flight' | 'result' | 'keep';
+/** Online also waits: for the server ('await'), and in goal after the strike for the result ('struck'). */
+type Phase = 'aim' | 'power' | 'runup' | 'flight' | 'result' | 'keep' | 'await' | 'struck';
 type Point = { u: number; v: number };
 type Outcome = 'goal' | 'saved' | 'post' | 'over' | 'wide';
 type TakerPose = 'idle' | 'runA' | 'runB' | 'plant' | 'strike' | 'follow' | 'cheer' | 'sad';
@@ -93,11 +96,28 @@ export default function PenaltyScreen() {
   );
 }
 
-function Shootout() {
+/** The shootout against the computer, or online when `online` is given (the server decides each kick). */
+export function Shootout({ online }: { online?: OnlineTable<PenaltyState> }) {
   const { width, height } = useWindowDimensions();
   const [level, setLevel] = useState<Difficulty>('Medium');
-  const [kicks, setKicks] = useState<Kicks | null>(null);
-  const [phase, setPhase] = useState<Phase>('aim');
+  const [localKicks, setKicks] = useState<Kicks | null>(null);
+  const st = online?.state;
+  const serverKicks = st?.kicks;
+  const kicks: Kicks | null = useMemo(() => (serverKicks ? { me: serverKicks[0] ?? [], cpu: serverKicks[1] ?? [] } : localKicks), [serverKicks, localKicks]);
+  const [phase, setPhase] = useState<Phase>(online ? 'await' : 'aim');
+  const watching = !!online?.watching;
+  const embedded = online?.embedded;
+  const secondsLeft = useSecondsLeft(online?.deadline ?? null);
+  const rivalPerson = online?.seats[1]?.person;
+  const rival = rivalPerson ? { id: rivalPerson.id, name: rivalPerson.name, initial: rivalPerson.initial, avatar: rivalPerson.avatar ?? undefined } : opponent;
+  const mePerson = online?.seats[0]?.person;
+  /** Online: the kick being played back, and how many have been. */
+  const [replay, setReplay] = useState<PenaltyKick | null>(null);
+  const [played, setPlayed] = useState(() => st?.count ?? 0);
+  if (st?.last && st.last.n > played) {
+    setPlayed(st.last.n);
+    setReplay(st.last);
+  }
   const [aim, setAim] = useState<Point | null>(null);
   const [banner, setBanner] = useState<{ text: string; good: boolean } | null>(null);
   const [diveAt, setDiveAt] = useState<Point | null>(null);
@@ -130,17 +150,26 @@ function Shootout() {
   const strides = useRef<ReturnType<typeof setInterval> | null>(null);
   const stopCrowd = useRef<(() => void) | null>(null);
 
-  const winner = kicks ? decided(kicks) : null;
-  const over = winner !== null && phase !== 'result' && phase !== 'flight' && phase !== 'runup';
-  useReportResult('penalty', resultFor(winner));
+  const winner = st ? (st.winner === undefined ? null : st.winner) : kicks ? decided(kicks) : null;
+  const over = winner !== null && (online ? phase === 'await' && !replay : phase !== 'result' && phase !== 'flight' && phase !== 'runup');
+  // Online wins are recorded by the server.
+  useReportResult('penalty', online ? null : resultFor(winner === 0 || winner === 1 ? winner : undefined));
 
-  const W = width;
-  const H = clamp(height - 300, 380, 600);
+  // Online: your kick to take, or a kick coming at you.
+  if (st && !watching && phase === 'await' && !replay && st.winner === undefined && st.turn === 0) {
+    if (st.phase === 'shoot') setPhase('aim');
+    else if (st.struck) setPhase('keep');
+  }
+
+  const W = embedded ? embedded.width : width;
+  const H = embedded ? Math.max(240, embedded.height - 96) : clamp(height - 300, 380, 600);
   const L = layout(W, H);
   const { GW, GH, gx, gy, gl, spot, BALL, KH, TH } = L;
   const aspect = GH / GW;
   const toScreen = (p: Point) => ({ x: gx + p.u * GW, y: gy + p.v * GH });
-  const myTurn = !!kicks && kicks.me.length === kicks.cpu.length;
+  /** You're taking the kick (otherwise you're in goal). */
+  const myTurn = st ? (replay ? replay.shooter === 0 : st.shooter === 0) : !!kicks && kicks.me.length === kicks.cpu.length;
+  useTurnChime(!!st && !watching && st.winner === undefined && st.turn === 0, !!online);
   const kit = myTurn ? KITS.you : KITS.cpu;
   const keeperKit = myTurn ? KITS.cpu.keeper : KITS.you.keeper;
 
@@ -160,17 +189,17 @@ function Shootout() {
 
   // The crowd hums while a shootout's on.
   useEffect(() => {
-    if (!kicks || over) {
+    if (!kicks || over || embedded) {
       stopCrowd.current?.();
       stopCrowd.current = null;
       return;
     }
     if (!stopCrowd.current) stopCrowd.current = playLoop('pen-crowd', 0.45);
-  }, [kicks, over]);
+  }, [kicks, over, embedded]);
 
   // The keeper shifts his weight while he waits.
   useEffect(() => {
-    if (phase !== 'aim' && phase !== 'power' && phase !== 'keep') return;
+    if (phase !== 'aim' && phase !== 'power' && phase !== 'keep' && phase !== 'await') return;
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(sway, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
@@ -327,7 +356,7 @@ function Shootout() {
         Animated.timing(confetti, { toValue: 1, duration: 2200, easing: Easing.linear, useNativeDriver: true }).start(() => setParty(null));
       }
       const text = {
-        goal: mine ? 'GOAL!' : `${opponent.name} scores`,
+        goal: mine ? 'GOAL!' : `${rival.name} scores`,
         saved: mine ? 'Saved!' : 'WHAT A SAVE!',
         post: 'Off the post!',
         over: 'Over the bar!',
@@ -338,11 +367,17 @@ function Shootout() {
       pop.setValue(0);
       Animated.spring(pop, { toValue: 1, friction: 5, tension: 140, useNativeDriver: true }).start();
       later(() => {
-        setKicks((ks) => (ks ? (mine ? { ...ks, me: [...ks.me, outcome === 'goal'] } : { ...ks, cpu: [...ks.cpu, outcome === 'goal'] }) : ks));
         setBanner(null);
         reset();
-        setPhase(mine ? 'keep' : 'aim');
         playSound('pen-whistle', 0.8);
+        if (online) {
+          // The server has the score; wait for whatever's next.
+          setReplay(null);
+          setPhase('await');
+          return;
+        }
+        setKicks((ks) => (ks ? (mine ? { ...ks, me: [...ks.me, outcome === 'goal'] } : { ...ks, cpu: [...ks.cpu, outcome === 'goal'] }) : ks));
+        setPhase(mine ? 'keep' : 'aim');
       }, 2300);
     });
   };
@@ -371,6 +406,15 @@ function Shootout() {
     powerLoop.current?.stop();
     haptics.press();
     const p = powerNow.current;
+    if (online) {
+      // The server works out where it goes; it plays back once the keeper has dived.
+      setPhase('await');
+      online.send({ type: 'kick', u: aim.u, v: aim.v, p }).catch(() => {
+        haptics.error();
+        setPhase('aim');
+      });
+      return;
+    }
     const off = p < SWEET[0] ? SWEET[0] - p : p > SWEET[1] ? p - SWEET[1] : 0;
     const angle = Math.random() * Math.PI * 2;
     const to = { u: aim.u + Math.cos(angle) * off * 0.7, v: aim.v + Math.sin(angle) * off * 0.7 - (p > SWEET[1] ? (p - SWEET[1]) * 3 : 0) };
@@ -386,9 +430,48 @@ function Shootout() {
     runUp(() => fly(to, guess, outcome, true));
   };
 
+  // Online, a kick that's been decided plays back: the run-up and flight, or (in goal, where
+  // you've watched the run-up already) just the flight.
+  useEffect(() => {
+    if (!replay) return;
+    const t = setTimeout(() => {
+      const keeperDive = replay.dive ?? { u: 0.5, v: 0.6 };
+      if (phase === 'struck') fly(replay.to, keeperDive, replay.outcome, replay.shooter === 0);
+      else {
+        reset();
+        runUp(() => fly(replay.to, keeperDive, replay.outcome, replay.shooter === 0));
+      }
+    }, 0);
+    return () => clearTimeout(t);
+    // Plays once per kick; runUp and fly read the latest layout.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [replay]);
+
+  // Online in goal: the taker runs up after the whistle; dive before he strikes, then the server says what happened.
+  useEffect(() => {
+    if (!online || phase !== 'keep') return;
+    playSound('pen-whistle', 0.8);
+    keepClock.setValue(0);
+    const clock = Animated.timing(keepClock, { toValue: 1, duration: WAIT_MS + RUN_MS + 110, easing: Easing.linear, useNativeDriver: false });
+    clock.start();
+    const t = setTimeout(() => {
+      runUp(() => {
+        setPhase('struck');
+        const d = dive.current;
+        online.send(d ? { type: 'dive', u: d.u, v: d.v } : { type: 'dive' }).catch(() => haptics.error());
+      });
+    }, WAIT_MS);
+    return () => {
+      clearTimeout(t);
+      clock.stop();
+    };
+    // Set up once per kick at you.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, online ? 1 : 0]);
+
   // Your turn in goal: the taker runs up after the whistle; dive before he strikes.
   useEffect(() => {
-    if (phase !== 'keep' || winner !== null) return;
+    if (online || phase !== 'keep' || winner !== null) return;
     keepClock.setValue(0);
     const clock = Animated.timing(keepClock, { toValue: 1, duration: WAIT_MS + RUN_MS + 110, easing: Easing.linear, useNativeDriver: false });
     clock.start();
@@ -436,7 +519,7 @@ function Shootout() {
     return (
       <View style={styles.screen}>
         <SafeAreaView style={{ flex: 1 }}>
-          <GameTop title="Penalty Shootout" subtitle="You vs the computer" />
+          <GameTop title="Penalty Shootout" subtitle="You vs the computer" right={<GoLiveButton game="penalty" computers={1} />} />
           <View style={styles.setup}>
             <View style={styles.preview}>
               <Image source={stands} style={StyleSheet.absoluteFill} resizeMode="cover" />
@@ -468,16 +551,23 @@ function Shootout() {
 
   const goals = (k: boolean[]) => k.filter(Boolean).length;
   const suddenDeath = kicks.me.length >= ROUNDS && kicks.cpu.length >= ROUNDS;
+  const clock = online && secondsLeft !== null && winner === null && secondsLeft <= 20 && (phase === 'aim' || phase === 'power') ? ` · ${secondsLeft}s` : '';
   const hint =
     phase === 'aim'
-      ? 'Your kick · tap the goal to aim'
+      ? `Your kick · tap the goal to aim${clock}`
       : phase === 'power'
-        ? 'Stop the bar in the green'
+        ? `Stop the bar in the green${clock}`
         : (phase === 'keep' || phase === 'runup') && !myTurn
           ? diveAt
             ? 'Set…'
             : `You're in goal · tap where to dive`
-          : ' ';
+          : phase === 'await' && st && !replay && winner === null
+            ? watching
+              ? `${(st.shooter === 0 ? mePerson?.name : rival.name) ?? ''} ${st.phase === 'shoot' ? 'is lining up the kick…' : 'has struck it…'}`
+              : st.shooter === 0
+                ? `${rival.name} is in goal…`
+                : `${rival.name} is lining up the kick…`
+            : ' ';
   const aimAt = aim && toScreen(aim);
   const diveMark = diveAt && toScreen(diveAt);
   const turn = keeperTurn.interpolate({ inputRange: [-90, 90], outputRange: ['-90deg', '90deg'] });
@@ -485,13 +575,11 @@ function Shootout() {
   const shakeX = shake.interpolate({ inputRange: [-1, 1], outputRange: [-6, 6] });
   const takerLeft = spot.x - TH * 0.47;
 
-  return (
-    <View style={styles.screen}>
-      <SafeAreaView style={{ flex: 1 }}>
-        <GameTop title="Penalty Shootout" subtitle={suddenDeath ? 'Sudden death' : `You vs the computer · ${level}`} />
+  const body = (
+    <>
         <View style={styles.board}>
-          <ScoreRow you kicks={kicks.me} goals={goals(kicks.me)} active={myTurn && !over} />
-          <ScoreRow kicks={kicks.cpu} goals={goals(kicks.cpu)} active={!myTurn && !over} />
+          <ScoreRow you={!watching} person={mePerson ? { id: mePerson.id, name: mePerson.name, initial: mePerson.initial, avatar: mePerson.avatar ?? undefined } : me} cpu={online ? !!online.seats[0]?.bot : false} kicks={kicks.me} goals={goals(kicks.me)} active={myTurn && !over} />
+          <ScoreRow person={rival} cpu={online ? !!online.seats[1]?.bot : true} kicks={kicks.cpu} goals={goals(kicks.cpu)} active={!myTurn && !over} />
         </View>
 
         <Animated.View style={[styles.scene, { height: H, transform: [{ translateX: shakeX }] }]}>
@@ -602,27 +690,37 @@ function Shootout() {
           </Txt>
           {phase === 'power' && <Button label="Shoot" size="lg" block haptic={false} onPress={shoot} />}
         </View>
+    </>
+  );
+
+  if (embedded) return <View style={{ width: embedded.width }}>{body}</View>;
+
+  return (
+    <View style={styles.screen}>
+      <SafeAreaView style={{ flex: 1 }}>
+        <GameTop title="Penalty Shootout" subtitle={suddenDeath ? 'Sudden death' : online ? 'Online match' : `You vs the computer · ${level}`} onClose={online?.onLeave} />
+        {body}
       </SafeAreaView>
 
       <ResultSheet
         open={over}
-        title={winner === 0 ? 'You won the shootout!' : `${opponent.name} won the shootout`}
-        coins={winner === 0 ? 20 : undefined}
-        note={`${goals(kicks.me)} – ${goals(kicks.cpu)}${suddenDeath ? ' after sudden death' : ''}.${winner === 0 ? ' Practice games are free. Real matches pay out to the winner.' : ''}`}
-        onAgain={() => setKicks(null)}
-        againLabel="New shootout"
-        outcome={winner === 0 ? 'win' : 'lose'}
+        title={watching ? `${(winner === 0 ? mePerson?.name : rival.name) ?? ''} won the shootout` : winner === 0 ? 'You won the shootout!' : `${rival.name} won the shootout`}
+        coins={winner === 0 && !online ? 20 : undefined}
+        note={`${goals(kicks.me)} – ${goals(kicks.cpu)}${suddenDeath ? ' after sudden death' : ''}.${winner === 0 && !watching ? (online ? ' Your win counts in Rankings.' : ' Practice games are free. Real matches pay out to the winner.') : ''}`}
+        onAgain={online ? online.rematch : () => setKicks(null)}
+        againLabel={online ? 'Rematch' : 'New shootout'}
+        outcome={watching ? undefined : winner === 0 ? 'win' : 'lose'}
       />
     </View>
   );
 }
 
-function ScoreRow({ you, kicks, goals, active }: { you?: boolean; kicks: boolean[]; goals: number; active: boolean }) {
+function ScoreRow({ you, person, cpu, kicks, goals, active }: { you?: boolean; person: typeof me; cpu: boolean; kicks: boolean[]; goals: number; active: boolean }) {
   const shown = Math.max(ROUNDS, kicks.length);
   return (
     <View style={styles.scoreRow}>
       <View style={{ width: 150 }}>
-        <PlayerChip person={you ? me : opponent} you={you} cpu={!you} active={active} />
+        <PlayerChip person={person} you={you} cpu={cpu} active={active} />
       </View>
       <View style={styles.dots}>
         {Array.from({ length: shown }, (_, i) => {

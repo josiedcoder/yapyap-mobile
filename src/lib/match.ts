@@ -7,12 +7,23 @@ import { useSocketEvent } from '@/lib/realtime';
 import type { Person } from '@/lib/types';
 
 /** Online games: the server deals, rolls and checks every move; this is your view of the table. */
-export const MATCH_GAMES = ['ludo', 'whot', 'basketball', 'bowling', 'golf', 'pool'] as const;
+export const MATCH_GAMES = ['ludo', 'whot', 'snakes', 'chess', 'checkers', 'pool', 'penalty', 'basketball', 'bowling', 'golf'] as const;
 export type MatchGame = (typeof MATCH_GAMES)[number];
-export const MATCH_NAMES: Record<MatchGame, string> = { ludo: 'Ludo', whot: 'Whot', basketball: 'Basketball Shootout', bowling: 'Bowling', golf: 'Mini Golf', pool: 'Pool' };
+export const MATCH_NAMES: Record<MatchGame, string> = {
+  ludo: 'Ludo',
+  whot: 'Whot',
+  snakes: 'Snakes & Ladders',
+  chess: 'Chess',
+  checkers: 'Checkers',
+  pool: 'Pool',
+  penalty: 'Penalty Shootout',
+  basketball: 'Basketball Shootout',
+  bowling: 'Bowling',
+  golf: 'Mini Golf',
+};
 export const MAX_OPPONENTS = 3;
-/** Opponents you can ask into one match of this game. */
-export const maxOpponents = (game: MatchGame) => (game === 'pool' ? 1 : MAX_OPPONENTS);
+/** Opponents you can ask into one match of this game: the one-on-one games take one. */
+export const maxOpponents = (game: MatchGame) => (game === 'pool' || game === 'chess' || game === 'checkers' || game === 'penalty' ? 1 : MAX_OPPONENTS);
 export const isMatchGame = (id: string | undefined): id is MatchGame => !!id && (MATCH_GAMES as readonly string[]).includes(id);
 
 export type MatchPlayer = { person: Person; status: 'invited' | 'joined' | 'declined' | 'left' | 'requested'; seat: number | null; bot: boolean; host: boolean };
@@ -44,7 +55,11 @@ export type Match<S = unknown> = {
 };
 
 export type MatchSummary = Pick<Match, 'id' | 'game' | 'status' | 'isHost' | 'me' | 'players' | 'winner' | 'createdAt' | 'open'> & { myTurn: boolean };
-export type MatchAction = { type: 'roll' } | { type: 'move'; token: number } | { type: 'play'; cardId: string; request?: string } | { type: 'market' } | { type: 'shoot'; vx: number; vy: number } | { type: 'bowl'; x: number; vx: number; vy: number; spin: number } | { type: 'putt'; vx: number; vy: number } | { type: 'cue'; vx: number; vy: number; x?: number; y?: number };
+export type MatchAction = { type: 'roll' } | { type: 'move'; token: number } | { type: 'play'; cardId: string; request?: string } | { type: 'market' } | { type: 'shoot'; vx: number; vy: number } | { type: 'bowl'; x: number; vx: number; vy: number; spin: number } | { type: 'putt'; vx: number; vy: number } | { type: 'cue'; vx: number; vy: number; x?: number; y?: number }
+  | { type: 'jump'; path: number[] }
+  | { type: 'chess'; from: string; to: string; promotion?: 'q' | 'r' | 'b' | 'n' }
+  | { type: 'kick'; u: number; v: number; p: number }
+  | { type: 'dive'; u?: number; v?: number };
 
 /** A match, kept current: the server pings when it changes, with a slow poll in case a ping is missed. */
 export function useMatch<S>(id: string | undefined) {

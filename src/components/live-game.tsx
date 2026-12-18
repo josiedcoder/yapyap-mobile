@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { GameLogo } from '@/components/game-logo';
@@ -11,7 +11,7 @@ import { errorMessage } from '@/lib/api';
 import { type Color, type LudoState } from '@/lib/games/ludo';
 import type { WhotState } from '@/lib/games/whot';
 import { haptics } from '@/lib/haptics';
-import { createMatch, MATCH_GAMES, MATCH_NAMES, MAX_OPPONENTS, useMatch, useSecondsLeft, type Match, type MatchAction, type MatchGame, type MatchPlayer } from '@/lib/match';
+import { createMatch, MATCH_GAMES, MATCH_NAMES, maxOpponents, useMatch, useSecondsLeft, type Match, type MatchAction, type MatchGame, type MatchPlayer } from '@/lib/match';
 import { useSocketEvent } from '@/lib/realtime';
 import { useSession } from '@/lib/session';
 import type { LiveDetail, Person } from '@/lib/types';
@@ -320,15 +320,24 @@ export function StartGameSheet({ open, onClose, liveId, guests }: { open: boolea
   const [picked, setPicked] = useState<string[]>([]);
   const [computers, setComputers] = useState(1);
   const [busy, setBusy] = useState(false);
-  const chosen = picked.filter((id) => guests.some((g) => g.id === id));
+  const most = maxOpponents(game);
+  // Switching to a 2-player game keeps only as many picks and computers as it seats.
+  const chosen = picked.filter((id) => guests.some((g) => g.id === id)).slice(0, most);
+  const cpus = Math.min(computers, most);
   const toggle = (id: string) => {
     haptics.select();
-    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= MAX_OPPONENTS ? p : [...p, id]));
+    setPicked((p) => {
+      const kept = p.slice(0, most);
+      if (kept.includes(id)) return kept.filter((x) => x !== id);
+      // One seat: tapping someone else swaps them in.
+      if (most === 1) return [id];
+      return kept.length >= most ? kept : [...kept, id];
+    });
   };
   const startGame = async () => {
     setBusy(true);
     try {
-      await createMatch(game, chosen, liveId, chosen.length ? undefined : computers);
+      await createMatch(game, chosen, liveId, chosen.length ? undefined : cpus);
       haptics.success();
       setPicked([]);
       onClose();
@@ -344,18 +353,18 @@ export function StartGameSheet({ open, onClose, liveId, guests }: { open: boolea
       <Txt size={13} color="rgba(255,255,255,0.7)">
         Everyone watching sees the board, with your cameras above it.
       </Txt>
-      <View style={styles.games}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, flexGrow: 0 }} contentContainerStyle={styles.games}>
         {MATCH_GAMES.map((g) => (
           <Pressable key={g} accessibilityRole="button" accessibilityState={{ selected: game === g }} onPress={() => setGame(g)} style={[styles.gameOpt, game === g && styles.gameOptOn]}>
             <GameLogo id={g} size={44} />
-            <Txt weight="bold" color="#fff">
+            <Txt size={12} weight="bold" color="#fff" numberOfLines={2} style={{ textAlign: 'center' }}>
               {MATCH_NAMES[g]}
             </Txt>
           </Pressable>
         ))}
-      </View>
+      </ScrollView>
       <Txt size={13} weight="semibold" color="rgba(255,255,255,0.7)">
-        Play with (up to {MAX_OPPONENTS})
+        {most === 1 ? 'Play with one person' : `Play with (up to ${most})`}
       </Txt>
       {guests.length ? (
         <View style={styles.people}>
@@ -392,9 +401,9 @@ export function StartGameSheet({ open, onClose, liveId, guests }: { open: boolea
             </Txt>
           </View>
           <View style={styles.counts}>
-            {[1, 2, 3].map((n) => (
-              <Pressable key={n} accessibilityRole="button" accessibilityLabel={`${n} computer player${n > 1 ? 's' : ''}`} accessibilityState={{ selected: computers === n }} onPress={() => setComputers(n)} style={[styles.count, computers === n && styles.countOn]}>
-                <Txt size={13} weight="bold" color={computers === n ? '#121212' : '#fff'}>
+            {[1, 2, 3].slice(0, most).map((n) => (
+              <Pressable key={n} accessibilityRole="button" accessibilityLabel={`${n} computer player${n > 1 ? 's' : ''}`} accessibilityState={{ selected: cpus === n }} onPress={() => setComputers(n)} style={[styles.count, cpus === n && styles.countOn]}>
+                <Txt size={13} weight="bold" color={cpus === n ? '#121212' : '#fff'}>
                   {n}
                 </Txt>
               </Pressable>
@@ -403,7 +412,7 @@ export function StartGameSheet({ open, onClose, liveId, guests }: { open: boolea
         </View>
       )}
       <Button
-        label={chosen.length ? `Ask ${chosen.length === 1 ? guests.find((g) => g.id === chosen[0])?.name.split(' ')[0] : `${chosen.length} people`} to play` : `Play ${computers === 1 ? 'the computer' : `${computers} computers`}`}
+        label={chosen.length ? `Ask ${chosen.length === 1 ? guests.find((g) => g.id === chosen[0])?.name.split(' ')[0] : `${chosen.length} people`} to play` : `Play ${cpus === 1 ? 'the computer' : `${cpus} computers`}`}
         size="lg"
         block
         disabled={busy}
@@ -435,8 +444,8 @@ const styles = StyleSheet.create({
   askBtn: { flexDirection: 'row', gap: 4, backgroundColor: '#FFD21F' },
   request: { height: REQUEST_H - 8, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, borderRadius: 16, backgroundColor: '#17171B', borderWidth: 1, borderColor: 'rgba(255,210,31,0.5)' },
   answer: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
-  games: { flexDirection: 'row', gap: 10, marginVertical: 12 },
-  gameOpt: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: 14, borderRadius: 16, borderWidth: 2, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.05)' },
+  games: { flexDirection: 'row', gap: 10, marginVertical: 12, paddingHorizontal: 16 },
+  gameOpt: { width: 96, alignItems: 'center', gap: 6, paddingVertical: 14, paddingHorizontal: 4, borderRadius: 16, borderWidth: 2, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.05)' },
   gameOptOn: { borderColor: '#FFD21F', backgroundColor: 'rgba(255,210,31,0.08)' },
   people: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 10, marginBottom: 16 },
   person: { width: 64, alignItems: 'center', gap: 4 },

@@ -178,3 +178,36 @@ export function computerMove(s: CheckersState, level: Difficulty): CheckersMove 
   }
   return best;
 }
+
+/* ---------- online ---------- */
+
+/** The same square seen from the other side of the board. */
+const across = (sq: number) => 63 - sq;
+/** A piece seen from the other side: theirs becomes "mine". */
+const swapPiece = (p: number) => (p === 0 ? 0 : p <= 2 ? p + 2 : p - 2);
+
+/**
+ * The board as one player sees it: everyone plays from the bottom as side 0 (red), so the
+ * second player's board is turned round and the colours swapped.
+ */
+export function rotateCheckers(s: CheckersState, seat: number): CheckersState {
+  if (seat === 0) return s;
+  return {
+    board: s.board.map((_, sq) => swapPiece(s.board[across(sq)])),
+    turn: s.turn === 0 ? 1 : 0,
+    winner: s.winner === undefined || s.winner === 'draw' ? s.winner : s.winner === 0 ? 1 : 0,
+    quiet: s.quiet,
+    last: s.last && { path: s.last.path.map(across), jumped: s.last.jumped.map(across) },
+  };
+}
+
+/** A move sent by a player, as the squares they tapped on their (turned) board; null if it isn't legal. */
+export function checkersMove(s: CheckersState, seat: number, path: number[]): CheckersState | null {
+  if (s.winner !== undefined || s.turn !== seat) return null;
+  const real = seat === 0 ? path : path.map(across);
+  const m = legalMoves(s).find((x) => x.path.length === real.length && x.path.every((sq, i) => sq === real[i]));
+  return m ? play(s, m) : null;
+}
+
+/** How long a move takes to watch: one slide per hop. */
+export const checkersReplayMs = (s: CheckersState) => (s.last ? (s.last.path.length - 1) * 260 + 400 : 0);
