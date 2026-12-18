@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 
 import { GameLogo } from '@/components/game-logo';
 import { Icon } from '@/components/icon';
 import { ListSkeleton } from '@/components/skeleton';
-import { AvatarStack, Button, Chips, Empty, Field, PersonAvatar, SectionHeader, Sheet, Txt } from '@/components/ui';
+import { AvatarStack, Button, Empty, Field, PersonAvatar, SectionHeader, Sheet, Txt } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { createMatch, MATCH_GAMES, MATCH_NAMES, maxOpponents, quickMatch, shareMatch, useGameRequests, type MatchGame, type MatchSummary } from '@/lib/match';
@@ -16,7 +16,65 @@ import { gutter, radius } from '@/theme';
 import { makeStyles, useColors } from '@/lib/theme';
 
 const openMatch = (id: string) => router.push({ pathname: '/match/[id]', params: { id } });
-const gameLabels = MATCH_GAMES.map((g) => MATCH_NAMES[g]);
+/** A game's tile in the sheet's slider. */
+const TILE = 84;
+
+/** Names short enough to sit under a logo. */
+const shortName = (g: MatchGame) => (g === 'basketball' ? 'Basketball' : MATCH_NAMES[g]);
+
+/** You against someone new: your photo, a mystery player, and VS between you. */
+function VersusArt() {
+  const colors = useColors();
+  const styles = useStyles();
+  const { me } = useSession();
+  return (
+    <View style={styles.vs} accessible={false}>
+      {me ? (
+        <PersonAvatar person={me} size={42} ring={colors.surface} />
+      ) : (
+        <View style={[styles.vsFace, { left: 0 }]}>
+          <Icon name="user" size={20} color={colors.muted} />
+        </View>
+      )}
+      <View style={[styles.vsFace, { left: 34 }]}>
+        <Txt size={18} weight="display" color={colors.yellow}>
+          ?
+        </Txt>
+      </View>
+      <View style={styles.vsBadge}>
+        <Txt size={9} weight="bold" color="#121212" style={{ letterSpacing: 0.4, lineHeight: 11 }}>
+          VS
+        </Txt>
+      </View>
+      <View style={styles.vsOnline} />
+    </View>
+  );
+}
+
+/**
+ * Play real people online: you against someone new, and a button. With games waiting for
+ * you, it says so and opens them instead. Picking the game happens in the sheet.
+ */
+export function PlayOnlineCard({ waiting = 0, onOpen, style }: { waiting?: number; onOpen: () => void; style?: object }) {
+  const colors = useColors();
+  const styles = useStyles();
+  return (
+    <Pressable accessibilityRole="button" onPress={onOpen} style={({ pressed }) => [styles.online, style, pressed && { opacity: 0.85 }]}>
+      <VersusArt />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Txt weight="bold">{waiting ? `${waiting} game${waiting === 1 ? '' : 's'} waiting for you` : 'Play real people online'}</Txt>
+        <Txt size={12} color={colors.muted}>
+          {waiting ? 'Requests and your turns' : 'Ludo, Whot, Pool and more, with anyone or your friends'}
+        </Txt>
+      </View>
+      <View style={[styles.onlineBtn, waiting ? { backgroundColor: colors.yellow } : null]}>
+        <Txt size={13} weight="bold" color={waiting ? '#121212' : colors.text}>
+          {waiting ? 'Open' : 'Play'}
+        </Txt>
+      </View>
+    </Pressable>
+  );
+}
 
 /** Online games: requests to you, matches you're in, and recent results. */
 export function GameRequests({ bottom = 0 }: { bottom?: number }) {
@@ -29,23 +87,7 @@ export function GameRequests({ bottom = 0 }: { bottom?: number }) {
   const mine = query.data?.mine ?? [];
   const recent = query.data?.recent ?? [];
 
-  const newMatch = (
-    <Pressable accessibilityRole="button" onPress={() => requireAuth('play online') && setPicking(true)} style={styles.new}>
-      <View style={styles.newIcons}>
-        <GameLogo id="ludo" size={38} />
-        <View style={{ marginLeft: -12 }}>
-          <GameLogo id="whot" size={38} />
-        </View>
-      </View>
-      <View style={{ flex: 1 }}>
-        <Txt weight="bold">Play someone online</Txt>
-        <Txt size={12} color={colors.muted}>
-          Ludo or Whot with anyone: a random player, people you pick, or a link
-        </Txt>
-      </View>
-      <Icon name="plus" />
-    </Pressable>
-  );
+  const newMatch = <PlayOnlineCard onOpen={() => requireAuth('play online') && setPicking(true)} style={{ marginTop: 8 }} />;
 
   return (
     <>
@@ -188,7 +230,14 @@ export function NewMatchSheet({ open, onClose, game: initial = 'ludo' }: { open:
   const colors = useColors();
   const styles = useStyles();
   const { me } = useSession();
-  const [gameLabel, setGameLabel] = useState(MATCH_NAMES[initial]);
+  const [game, setGame] = useState<MatchGame>(initial);
+  const slider = useRef<ComponentRef<typeof ScrollView>>(null);
+  // Opened for another game (a logo tapped): start on that one.
+  const [from, setFrom] = useState(initial);
+  if (initial !== from) {
+    setFrom(initial);
+    setGame(initial);
+  }
   const [picked, setPicked] = useState<Person[]>([]);
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
@@ -223,7 +272,6 @@ export function NewMatchSheet({ open, onClose, game: initial = 'ludo' }: { open:
   const found = q.length >= 2 ? (everyone.data ?? []).filter((p) => p.id !== me?.id && !known.some((k) => k.id === p.id)) : [];
   const list = [...known, ...found];
   const loading = people.isPending || (q.length >= 2 && everyone.isPending);
-  const game = MATCH_GAMES[gameLabels.indexOf(gameLabel)] ?? 'ludo';
   const toggle = (p: Person) => {
     haptics.select();
     setPicked((ps) => (ps.some((x) => x.id === p.id) ? ps.filter((x) => x.id !== p.id) : ps.length >= maxOpponents(game) ? ps : [...ps, p]));
@@ -248,7 +296,37 @@ export function NewMatchSheet({ open, onClose, game: initial = 'ludo' }: { open:
 
   return (
     <Sheet open={open} onClose={onClose} title="Play online">
-      <Chips options={gameLabels} value={gameLabel} onChange={setGameLabel} style={{ paddingHorizontal: 0 }} height={44} />
+      <ScrollView
+        ref={slider}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ marginHorizontal: -gutter, flexGrow: 0 }}
+        contentContainerStyle={styles.pickGames}
+        // Start with the chosen game in view.
+        onLayout={() => slider.current?.scrollTo({ x: Math.max(0, MATCH_GAMES.indexOf(game) * (TILE + 8) - TILE), animated: false })}>
+        {MATCH_GAMES.map((g) => {
+          const on = g === game;
+          return (
+            <Pressable
+              key={g}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={MATCH_NAMES[g]}
+              onPress={() => {
+                haptics.select();
+                setGame(g);
+                // Pool is one on one: keep only who fits.
+                setPicked((ps) => ps.slice(0, maxOpponents(g)));
+              }}
+              style={[styles.pickGame, on && styles.pickGameOn]}>
+              <GameLogo id={g} size={50} />
+              <Txt size={11} weight={on ? 'bold' : 'semibold'} color={on ? colors.text : colors.muted} numberOfLines={1}>
+                {shortName(g)}
+              </Txt>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
       <View style={{ gap: 8 }}>
         <Pressable accessibilityRole="button" disabled={!!busy} onPress={() => void go('quick')} style={({ pressed }) => [styles.way, pressed && { opacity: 0.8 }]}>
           <View style={[styles.wayIcon, { backgroundColor: colors.yellow }]}>
@@ -312,7 +390,7 @@ export function NewMatchSheet({ open, onClose, game: initial = 'ludo' }: { open:
         </Txt>
       )}
       <Button
-        label={busy === 'send' ? 'Sending…' : picked.length ? `Ask ${picked.map((p) => p.name.split(' ')[0]).join(', ')} to play` : 'Pick up to 3 people'}
+        label={busy === 'send' ? 'Sending…' : picked.length ? `Ask ${picked.map((p) => p.name.split(' ')[0]).join(', ')} to play` : maxOpponents(game) === 1 ? 'Pick someone to play' : `Pick up to ${maxOpponents(game)} people`}
         size="lg"
         block
         disabled={!picked.length || !!busy}
@@ -323,8 +401,15 @@ export function NewMatchSheet({ open, onClose, game: initial = 'ludo' }: { open:
 }
 
 const useStyles = makeStyles((colors) => ({
-  new: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: gutter, marginTop: 8, padding: 14, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
-  newIcons: { flexDirection: 'row' },
+  online: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: gutter, padding: 14, borderRadius: radius.md, backgroundColor: colors.surface },
+  onlineBtn: { height: 32, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.surface2, justifyContent: 'center' },
+  vs: { width: 76, height: 44, justifyContent: 'center' },
+  vsFace: { position: 'absolute', top: 1, width: 42, height: 42, borderRadius: 21, borderWidth: 2, borderColor: colors.surface, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
+  vsBadge: { position: 'absolute', left: 27, bottom: -4, height: 16, paddingHorizontal: 5, borderRadius: 8, backgroundColor: colors.yellow, borderWidth: 2, borderColor: colors.surface, justifyContent: 'center' },
+  vsOnline: { position: 'absolute', right: 0, top: 1, width: 11, height: 11, borderRadius: 6, backgroundColor: '#2ECC71', borderWidth: 2, borderColor: colors.surface },
+  pickGames: { gap: 8, paddingHorizontal: gutter },
+  pickGame: { width: TILE, alignItems: 'center', gap: 6, paddingVertical: 10, borderRadius: radius.md, borderWidth: 2, borderColor: 'transparent', backgroundColor: colors.surface2 },
+  pickGameOn: { borderColor: colors.yellow },
   list: { gap: 8, paddingHorizontal: gutter },
   none: { paddingHorizontal: gutter, paddingBottom: 4 },
   card: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.md, backgroundColor: colors.surface },

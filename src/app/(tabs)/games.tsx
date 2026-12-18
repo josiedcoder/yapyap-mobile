@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GameLogo } from '@/components/game-logo';
 import { Icon } from '@/components/icon';
-import { GameRequests, NewMatchSheet } from '@/components/game-requests';
+import { GameRequests, NewMatchSheet, PlayOnlineCard } from '@/components/game-requests';
 import { LiveGrid, useTileWidth } from '@/components/live-grid';
 import { RankingsBoard } from '@/components/rankings';
 import { GridSkeleton } from '@/components/skeleton';
@@ -78,25 +78,11 @@ export default function GamesScreen() {
           </View>
         </View>
 
-        <Pressable accessibilityRole="button" onPress={() => (waiting ? setView('Requests') : requireAuth('play online') && setPlayOnline(true))} style={styles.online}>
-          <View style={styles.row}>
-            <GameLogo id="ludo" size={40} />
-            <View style={{ marginLeft: -14 }}>
-              <GameLogo id="whot" size={40} />
-            </View>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Txt weight="bold">{waiting ? `${waiting} game${waiting === 1 ? '' : 's'} waiting for you` : 'Play real people online'}</Txt>
-            <Txt size={12} color={colors.muted}>
-              {waiting ? 'Requests and your turns' : 'Ask friends to a game of Ludo or Whot'}
-            </Txt>
-          </View>
-          <View style={[styles.watch, waiting ? { backgroundColor: colors.yellow } : null]}>
-            <Txt size={13} weight="bold" color={waiting ? '#121212' : colors.text}>
-              {waiting ? 'Open' : 'Play'}
-            </Txt>
-          </View>
-        </Pressable>
+        <PlayOnlineCard
+          waiting={waiting}
+          onOpen={() => (waiting ? setView('Requests') : requireAuth('play online') && setPlayOnline(true))}
+          style={{ marginTop: 16 }}
+        />
 
         </>
         )}
@@ -137,7 +123,7 @@ export default function GamesScreen() {
       </ScrollView>
       </>
       )}
-      <NewMatchSheet open={playOnline} onClose={() => setPlayOnline(false)} />
+      <NewMatchSheet open={playOnline} onClose={() => setPlayOnline(false)}  />
     </SafeAreaView>
   );
 }
@@ -220,7 +206,5 @@ const useStyles = makeStyles((colors) => ({
   game: { minHeight: 150, padding: 14, gap: 10, borderRadius: radius.md, backgroundColor: colors.surface },
   gameTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   gameFoot: { marginTop: 'auto', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  online: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: gutter, marginTop: 16, padding: 14, borderRadius: radius.md, backgroundColor: colors.surface },
   liveGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 12, maxWidth: 600, width: '100%', alignSelf: 'center' },
-  watch: { height: 32, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.surface2, justifyContent: 'center' },
 }));
