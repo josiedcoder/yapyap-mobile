@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { Flag } from '@/components/flag';
 import { Icon } from '@/components/icon';
 import { Button, Field, Sheet, Txt } from '@/components/ui';
-import { countries, countryName, flagOf } from '@/data/countries';
+import { countries, countryName } from '@/data/countries';
 import { regions } from '@/data/regions';
 import { type EventPlace, useEventPlace } from '@/lib/event-place';
 import { TOP_COUNTRIES } from '@/lib/live-countries';
@@ -23,7 +24,7 @@ export function EventPlaceButton({ onPress }: { onPress: () => void }) {
   const { place } = useEventPlace();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`Events near ${placeLabel(place)}. Change`} onPress={onPress} hitSlop={6} style={styles.pill}>
-      {place.country ? <Txt size={13}>{flagOf(place.country)}</Txt> : <Icon name="globe" size={14} color={colors.muted} />}
+      {place.country ? <Flag code={place.country} size={18} /> : <Icon name="globe" size={14} color={colors.muted} />}
       <Txt size={13} weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>
         {placeLabel(place)}
       </Txt>
@@ -77,7 +78,7 @@ export function EventPlaceSheet({ open, onClose }: { open: boolean; onClose: () 
           <ScrollView style={{ maxHeight: 360 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             {countryList.map(([code, name]) => (
               <Pressable key={code} accessibilityRole="button" accessibilityLabel={name} onPress={() => pickCountry(code)} style={styles.countryRow}>
-                <Txt size={20}>{flagOf(code)}</Txt>
+                <Flag code={code} size={26} />
                 <Txt weight={code === draft.country ? 'bold' : 'regular'} style={{ flex: 1 }}>
                   {name}
                 </Txt>
@@ -89,7 +90,7 @@ export function EventPlaceSheet({ open, onClose }: { open: boolean; onClose: () 
       ) : (
         <>
           <Pressable accessibilityRole="button" accessibilityLabel={`Country: ${countryName(draft.country) ?? 'none'}. Change`} onPress={() => setChoosingCountry(true)} style={styles.current}>
-            {draft.country && <Txt size={22}>{flagOf(draft.country)}</Txt>}
+            {draft.country && <Flag code={draft.country} size={28} />}
             <View style={{ flex: 1 }}>
               <Txt size={12} color={colors.muted}>
                 Country

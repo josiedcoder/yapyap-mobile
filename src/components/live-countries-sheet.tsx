@@ -2,9 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { Flag } from '@/components/flag';
 import { Icon } from '@/components/icon';
 import { Button, Sheet, Txt } from '@/components/ui';
-import { countryName, flagOf } from '@/data/countries';
+import { countryName } from '@/data/countries';
 import { api } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { TOP_COUNTRIES, useLiveCountries } from '@/lib/live-countries';
@@ -18,7 +19,7 @@ export function LiveCountriesButton({ onPress }: { onPress: () => void }) {
   const more = countries.length - 1;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`Countries first: ${countries.map((c) => countryName(c)).join(', ') || 'everywhere'}`} onPress={onPress} hitSlop={8} style={styles.button}>
-      {countries[0] ? <Txt size={16}>{flagOf(countries[0])}</Txt> : <Icon name="globe" size={15} color={colors.muted} />}
+      {countries[0] ? <Flag code={countries[0]} size={20} /> : <Icon name="globe" size={15} color={colors.muted} />}
       {more > 0 && (
         <Txt size={11} weight="bold" color={colors.muted}>
           +{more}
@@ -64,7 +65,7 @@ export function LiveCountriesSheet({ open, onClose }: { open: boolean; onClose: 
     const n = counts.get(code);
     return (
       <Pressable key={code} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={countryName(code) ?? code} onPress={() => toggle(code)} style={styles.row}>
-        <Txt size={22}>{flagOf(code)}</Txt>
+        <Flag code={code} size={28} />
         <View style={{ flex: 1 }}>
           <Txt weight="semibold">{countryName(code)}</Txt>
           {(note || n) && (
