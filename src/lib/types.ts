@@ -51,6 +51,8 @@ export type Me = Person & {
   /** Their gallery, with the keys the API needs to keep or reorder them. */
   photos?: { key: string; url: string; video?: boolean }[];
   followingCount: number;
+  /** What they're into, from src/data/interests. */
+  interests?: string[];
   hasPassword: boolean;
   joined: string;
 };
@@ -217,6 +219,7 @@ export type Profile = {
   events: YapEvent[];
   houses: House[];
   bio: string;
+  interests?: string[];
   following: string;
   followers: string;
   starsEarned: string;

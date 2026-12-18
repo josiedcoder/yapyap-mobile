@@ -8,8 +8,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CountryField, DiscoverPreview, PlaceFields, type Gender, type Place } from '@/components/discovery';
 import { Flag } from '@/components/flag';
-import { Icon, type IconName } from '@/components/icon';
+import { Icon } from '@/components/icon';
 import { JobPicker } from '@/components/job-picker';
+import { interests } from '@/data/interests';
 import { jobOf } from '@/data/jobs';
 import { Button, Field, Media, Txt } from '@/components/ui';
 import { countryName, nationalityCode, nationalityOf } from '@/data/countries';
@@ -37,13 +38,6 @@ type StepKey = (typeof STEPS)[number]['key'];
 
 const MAX_EXTRAS = 6;
 
-const interests: [IconName, string][] = [
-  ['music', 'Music'], ['smile', 'Comedy'], ['sparkle', 'Dance'], ['games', 'Games'], ['utensils', 'Food'], ['shirt', 'Fashion'],
-  ['wand', 'Beauty'], ['ball', 'Sports'], ['dumbbell', 'Fitness'], ['plane', 'Travel'], ['chat', 'Talk shows'], ['mic', 'Podcasts'],
-  ['sun', 'Faith'], ['laptop', 'Tech'], ['palette', 'Art'], ['book', 'Books'], ['film', 'Movies'], ['camera', 'Photography'],
-  ['paw', 'Pets'], ['car', 'Cars'], ['briefcase', 'Business'], ['cap', 'Education'], ['leaf', 'Nature'], ['news', 'News'],
-  ['heart', 'Dating'], ['users', 'Family'],
-];
 
 
 /** After signing up: one question a screen, saved as they go; the photo is required. */
@@ -76,7 +70,7 @@ export default function ProfileSetupScreen() {
   const [finding, setFinding] = useState(false);
   const [showMe, setShowMe] = useState(true);
   const [job, setJob] = useState(jobOf(me?.job) ?? '');
-  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(me?.interests ?? []));
 
   const current = STEPS[step]!;
   const avatar = photo?.uri ?? (typeof me?.avatar === 'string' ? me.avatar : undefined);
@@ -217,7 +211,7 @@ export default function ProfileSetupScreen() {
                 ? { town: place.town.trim() || null, city: place.city.trim() || null, region: guessedRegion.trim() || null, country: place.country, discoverable: showMe }
                 : key === 'job'
                   ? { job: job.trim() || null }
-                  : { profileDone: true };
+                  : { interests: [...picked], profileDone: true };
     if (Object.keys(body).length && !(await save(body))) return;
     if (step < STEPS.length - 1) return go(step + 1);
     haptics.success();

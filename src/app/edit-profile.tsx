@@ -9,6 +9,7 @@ import { nationalityCode, nationalityOf } from '@/data/countries';
 import { regionOf } from '@/data/regions';
 import { Icon } from '@/components/icon';
 import { JobPicker } from '@/components/job-picker';
+import { interests } from '@/data/interests';
 import { PhotoViewer, VideoMark } from '@/components/photos';
 import { Button, Field, Header, ListRow, Media, Sheet, Txt } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
@@ -32,6 +33,7 @@ export default function EditProfileScreen() {
   const [name, setName] = useState(me?.name ?? '');
   const [handle, setHandle] = useState(me?.handle ?? '');
   const [job, setJob] = useState(me?.job ?? '');
+  const [into, setInto] = useState<string[]>(me?.interests ?? []);
   const [bio, setBio] = useState(me?.bio ?? '');
   const [place, setPlace] = useState<Place>({
     town: me?.town ?? '',
@@ -106,6 +108,7 @@ export default function EditProfileScreen() {
           name: name.trim(),
           handle: handle.trim().replace(/^@/, '').toLowerCase(),
           job: job.trim() || null,
+          interests: into,
           bio: bio.trim(),
           city: place.city.trim() || null,
           town: place.town.trim() || null,
@@ -214,6 +217,29 @@ export default function EditProfileScreen() {
           <JobPicker value={job} onChange={setJob} />
         </View>
         <Field label="Bio" value={bio} onChangeText={setBio} multiline maxLength={300} hint={`${bio.length}/300`} />
+        <View style={{ gap: 8 }}>
+          <Txt size={12} weight="semibold" color={colors.muted}>
+            What you’re into
+          </Txt>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {interests.map(([icon, t]) => {
+              const on = into.includes(t);
+              return (
+                <Pressable
+                  key={t}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: on }}
+                  onPress={() => (haptics.select(), setInto((x) => (on ? x.filter((i) => i !== t) : [...x, t])))}
+                  style={[styles.interest, on && { backgroundColor: colors.text }]}>
+                  <Icon name={icon} size={15} color={on ? colors.bg : colors.muted} />
+                  <Txt size={13} weight="semibold" color={on ? colors.bg : colors.text}>
+                    {t}
+                  </Txt>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
         <PlaceFields value={place} onChange={setPlace} />
         <Txt size={12} color={colors.muted} style={{ marginTop: -8, lineHeight: 17 }}>
           {me.discoverable === false ? 'You’re hidden on Discover, so only your city shows on your profile.' : 'Shown on your profile and on Discover. Never your exact location.'}
@@ -265,6 +291,7 @@ export default function EditProfileScreen() {
 }
 
 const useStyles = makeStyles((colors) => ({
+  interest: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.surface },
   screen: { flex: 1, backgroundColor: colors.bg },
   body: { padding: gutter, gap: 18, paddingBottom: 40 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

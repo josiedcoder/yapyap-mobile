@@ -8,8 +8,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '@/components/icon';
 import { PhotoViewer, VideoMark, type Slide } from '@/components/photos';
 import { LevelLine } from '@/components/level-cards';
+import { Flag } from '@/components/flag';
+import { interestIcon } from '@/data/interests';
+import { LinearGradient } from 'expo-linear-gradient';
 import { RankBadges } from '@/components/rank-badges';
-import { Button, Coin, IconButton, Media, PremiumBadge, Star, Txt, VerifiedTick } from '@/components/ui';
+import { Button, Coin, GOLD, IconButton, Media, PremiumBadge, Star, Txt, VerifiedTick } from '@/components/ui';
 import { PullRefresh } from '@/components/pull-refresh';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -75,7 +78,21 @@ function MyProfile() {
   const seenCount = visitors.data?.counts?.all ?? seen.length;
   const upcoming = tickets.data?.tickets.length ?? 0;
 
-  const about = [me.job, placeOf(me)].filter(Boolean).join(' · ');
+  const place = placeOf(me);
+  const cover = me.photo ?? me.avatar;
+  const into = me.interests ?? [];
+
+  // What's left to make the profile feel complete, most useful first.
+  const todo: { done: boolean; label: string; icon: IconName; to: Href }[] = [
+    { done: (me.photos?.length ?? 0) >= 3, label: 'Add at least 3 photos', icon: 'image', to: '/edit-profile' },
+    { done: !!me.bio?.trim(), label: 'Write a short bio', icon: 'pencil', to: '/edit-profile' },
+    { done: into.length > 0, label: 'Pick what you’re into', icon: 'sparkle', to: '/edit-profile' },
+    { done: !!me.job, label: 'Add what you do', icon: 'briefcase', to: '/edit-profile' },
+    { done: !!me.verified, label: 'Get the blue tick', icon: 'verified', to: '/verify' },
+  ];
+  const doneCount = todo.filter((t) => t.done).length + 1; // the photo they added in sign-up
+  const strength = Math.round((doneCount / (todo.length + 1)) * 100);
+  const nextUp = todo.find((t) => !t.done);
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
@@ -99,84 +116,156 @@ function MyProfile() {
             }}
           />
         }>
-        {/* Who you are */}
-        <View style={styles.head}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Edit your photo and profile" onPress={() => router.push('/edit-profile')}>
-            <Media source={me.photo ?? me.avatar} style={styles.photo} iconSize={36} />
-          </Pressable>
-          <View style={styles.stats}>
-            <Stat value={p?.followers ?? me.followers ?? '0'} label="Followers" onPress={() => router.push('/connections')} />
-            <Stat value={compact(me.followingCount)} label="Following" onPress={() => router.push({ pathname: '/connections', params: { tab: 'following' } })} />
-            <Stat value={compact(seenCount)} label="Views" onPress={() => router.push('/visitors')} />
-          </View>
+        {/* Banner from your own photo, soft and dark, with you in front */}
+        <View style={styles.banner}>
+          {!!cover && <Image source={cover} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={40} />}
+          <LinearGradient colors={['rgba(0,0,0,0.05)', 'rgba(0,0,0,0.55)']} style={StyleSheet.absoluteFill} />
         </View>
-        <View style={styles.about}>
+        <View style={styles.head}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Edit your photo and profile" onPress={() => router.push('/edit-profile')} style={styles.photoWrap}>
+            <Media source={cover} style={styles.photo} iconSize={40} />
+            <View style={styles.editBadge}>
+              <Icon name="pencil" size={13} color={colors.bg} strokeWidth={2.4} />
+            </View>
+          </Pressable>
           <View style={styles.nameRow}>
-            <Txt size={18} weight="bold" numberOfLines={1} style={{ flexShrink: 1 }}>
+            <Txt size={24} weight="display" numberOfLines={1} style={{ flexShrink: 1 }}>
               {me.name}
             </Txt>
-            {me.verified && <VerifiedTick size={16} />}
-            {me.premium && <PremiumBadge size={16} />}
+            {me.verified && <VerifiedTick size={18} />}
+            {me.premium && <PremiumBadge size={18} />}
           </View>
-          {!!about && (
-            <Txt size={13} color={colors.muted}>
-              {about}
-            </Txt>
+          {(!!me.job || !!place) && (
+            <View style={styles.chips}>
+              {!!me.job && (
+                <View style={styles.chip}>
+                  <Icon name="briefcase" size={13} color={colors.muted} />
+                  <Txt size={12} weight="semibold" color={colors.muted}>
+                    {me.job}
+                  </Txt>
+                </View>
+              )}
+              {!!place && (
+                <View style={styles.chip}>
+                  {me.country ? <Flag code={me.country} size={13} /> : <Icon name="pin" size={13} color={colors.muted} />}
+                  <Txt size={12} weight="semibold" color={colors.muted}>
+                    {place}
+                  </Txt>
+                </View>
+              )}
+            </View>
           )}
           {!!me.bio && (
-            <Txt size={14} style={{ lineHeight: 20, marginTop: 4 }}>
+            <Txt size={14} style={{ textAlign: 'center', lineHeight: 20, maxWidth: 320, marginTop: 4 }}>
               {me.bio}
             </Txt>
           )}
         </View>
-        <View style={styles.actions}>
-          <Button label="Edit profile" variant="ghost" size="sm" style={{ flex: 1 }} onPress={() => router.push('/edit-profile')} />
-          <Button label="Go live" variant="ghost" size="sm" icon="video" style={{ flex: 1 }} onPress={() => router.push('/go-live')} />
+
+        <View style={styles.stats}>
+          <Stat value={p?.followers ?? me.followers ?? '0'} label="Followers" onPress={() => router.push('/connections')} />
+          <View style={styles.statLine} />
+          <Stat value={compact(me.followingCount)} label="Following" onPress={() => router.push({ pathname: '/connections', params: { tab: 'following' } })} />
+          <View style={styles.statLine} />
+          <Stat value={compact(me.starsTotal ?? 0)} label="Gold earned" onPress={() => router.push({ pathname: '/wallet', params: { tab: 'Earnings' } })} />
         </View>
+
+        <View style={styles.actions}>
+          <Button label="Edit profile" variant="ghost" style={{ flex: 1 }} onPress={() => router.push('/edit-profile')} />
+          <Button label="Go live" icon="video" style={{ flex: 1 }} onPress={() => router.push('/go-live')} />
+        </View>
+
+        {nextUp && (
+          <Pressable accessibilityRole="button" onPress={() => router.push(nextUp.to)} style={({ pressed }) => [styles.strength, pressed && { opacity: 0.85 }]}>
+            <View style={styles.strengthTop}>
+              <Txt weight="bold" style={{ flex: 1 }}>
+                Profile {strength}% done
+              </Txt>
+              <Txt size={12} color={colors.muted}>
+                {doneCount}/{todo.length + 1}
+              </Txt>
+            </View>
+            <View style={styles.track}>
+              <View style={[styles.fill, { width: `${strength}%` }]} />
+            </View>
+            <View style={styles.next}>
+              <View style={styles.nextIcon}>
+                <Icon name={nextUp.icon} size={16} color={colors.text} />
+              </View>
+              <Txt size={13} weight="semibold" style={{ flex: 1 }}>
+                {nextUp.label}
+              </Txt>
+              <Icon name="chevron" size={15} color={colors.muted} />
+            </View>
+          </Pressable>
+        )}
+
         <View style={{ paddingHorizontal: gutter, paddingTop: 14, gap: 10 }}>
           <LevelLine coinsSpent={me.coinsSpent ?? 0} goldEarned={me.starsTotal ?? 0} />
           <RankBadges userId={me.id} align="start" />
         </View>
 
-        {/* Photos */}
+        {into.length > 0 && (
+          <>
+            <SectionHead title="Into" action="Edit" onAction={() => router.push('/edit-profile')} />
+            <View style={styles.tags}>
+              {into.map((t) => (
+                <View key={t} style={styles.tag}>
+                  <Icon name={interestIcon(t)} size={14} color={colors.muted} />
+                  <Txt size={13} weight="semibold">
+                    {t}
+                  </Txt>
+                </View>
+              ))}
+            </View>
+          </>
+        )}
+
         <SectionHead title="Photos" note={`${me.photos?.length ?? 0}/9`} />
         <PhotoStrip photos={(me.photos ?? []).map((p) => ({ url: p.url, video: p.video }))} />
 
-        {/* Money */}
-        <SectionHead title="Balance" note={w ? `${compact(w.earnings.month)} Gold this month` : undefined} />
-        <View style={styles.card}>
-          <Pressable accessibilityRole="button" style={styles.balance} onPress={() => router.push('/wallet')}>
-            <Coin size={18} />
-            <View style={{ flex: 1 }}>
-              <Txt weight="bold">{me.coins.toLocaleString()}</Txt>
-              <Txt size={11} color={colors.muted}>
+        <SectionHead title="Wallet" />
+        <View style={styles.wallet}>
+          <LinearGradient colors={[`${GOLD}24`, `${GOLD}05`]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+          <View style={{ flexDirection: 'row' }}>
+            <Pressable accessibilityRole="button" style={{ flex: 1, gap: 4 }} onPress={() => router.push('/wallet')}>
+              <Txt size={12} color={colors.muted}>
                 Coins
               </Txt>
-            </View>
-          </Pressable>
-          <View style={styles.divider} />
-          <Pressable accessibilityRole="button" style={styles.balance} onPress={() => router.push({ pathname: '/wallet', params: { tab: 'Earnings' } })}>
-            <Star size={18} />
-            <View style={{ flex: 1 }}>
-              <Txt weight="bold">{me.stars.toLocaleString()}</Txt>
-              <Txt size={11} color={colors.muted} numberOfLines={1}>
-                {w ? `Gold · ≈ ₦${Math.round(me.stars * w.starValue).toLocaleString()}` : 'Gold'}
+              <View style={styles.row}>
+                <Coin size={20} />
+                <Txt size={20} weight="display">
+                  {me.coins.toLocaleString()}
+                </Txt>
+              </View>
+            </Pressable>
+            <Pressable accessibilityRole="button" style={{ flex: 1, gap: 4 }} onPress={() => router.push({ pathname: '/wallet', params: { tab: 'Earnings' } })}>
+              <Txt size={12} color={colors.muted}>
+                Gold
               </Txt>
-            </View>
-          </Pressable>
+              <View style={styles.row}>
+                <Star size={20} />
+                <Txt size={20} weight="display">
+                  {me.stars.toLocaleString()}
+                </Txt>
+              </View>
+            </Pressable>
+          </View>
+          <View style={styles.walletFoot}>
+            <Txt size={12} color={colors.muted} style={{ flex: 1 }}>
+              {w ? `≈ ₦${Math.round(me.stars * w.starValue).toLocaleString()} to cash out · ${compact(w.earnings.month)} Gold this month` : ' '}
+            </Txt>
+            <Button label="Top up" size="sm" icon="plus" onPress={() => router.push('/wallet')} />
+          </View>
         </View>
 
-        {/* Everything else */}
-        <SectionHead title="More" />
-        <View style={styles.menu}>
-          <MenuRow icon="eye" label="Profile views" note={seenCount ? (visitors.data?.locked ? `${seenCount} · Premium` : String(seenCount)) : undefined} to="/visitors" />
-          <MenuRow icon="calendar" label="Events and tickets" note={upcoming ? `${upcoming} upcoming` : undefined} to="/tickets" />
-          <MenuRow icon="trophy" label="Rankings" to="/rankings" />
-          {!me.verified && <MenuRow icon="verified" label="Get verified" to="/verify" />}
-          <MenuRow icon="crown" label="Premium" note={me.premium ? 'Active' : undefined} to="/premium" last />
+        <View style={styles.tiles}>
+          <Tile icon="eye" label="Profile views" value={seenCount ? compact(seenCount) : undefined} note={visitors.data?.locked && seenCount ? 'See who with Premium' : undefined} to="/visitors" />
+          <Tile icon="ticket" label="Tickets" value={upcoming ? String(upcoming) : undefined} note={upcoming ? 'Upcoming' : undefined} to="/tickets" />
+          <Tile icon="trophy" label="Rankings" to="/rankings" />
+          <Tile icon="crown" label="Premium" note={me.premium ? 'Active' : 'Unlimited chats'} to="/premium" />
         </View>
 
-        {/* Stories */}
         <SectionHead title="Moments" note={`${p?.moments.length ?? 0}`} />
         <View style={styles.moments}>
           <Pressable accessibilityRole="button" accessibilityLabel="Add a story" onPress={postStory} style={[styles.addMoment, { width: tile, height: tile * 1.3 }]}>
@@ -196,18 +285,50 @@ function MyProfile() {
   );
 }
 
-function SectionHead({ title, note }: { title: string; note?: string }) {
+function Tile({ icon, label, value, note, to }: { icon: IconName; label: string; value?: string; note?: string; to: Href }) {
+  const colors = useColors();
+  const styles = useStyles();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => router.push(to)} style={({ pressed }) => [styles.tile, pressed && { backgroundColor: colors.surface2 }]}>
+      <View style={styles.row}>
+        <Icon name={icon} size={18} color={colors.text} />
+        {!!value && (
+          <Txt size={15} weight="bold" style={{ marginLeft: 'auto' }}>
+            {value}
+          </Txt>
+        )}
+      </View>
+      <View>
+        <Txt weight="semibold">{label}</Txt>
+        {!!note && (
+          <Txt size={11} color={colors.muted} numberOfLines={1}>
+            {note}
+          </Txt>
+        )}
+      </View>
+    </Pressable>
+  );
+}
+
+function SectionHead({ title, note, action, onAction }: { title: string; note?: string; action?: string; onAction?: () => void }) {
   const colors = useColors();
   const styles = useStyles();
   return (
     <View style={styles.sectionHead}>
-      <Txt size={13} weight="bold" color={colors.muted}>
+      <Txt size={16} weight="bold">
         {title}
       </Txt>
       {!!note && (
         <Txt size={12} color={colors.muted}>
           {note}
         </Txt>
+      )}
+      {!!action && (
+        <Pressable accessibilityRole="button" hitSlop={8} onPress={onAction}>
+          <Txt size={13} weight="semibold" color={colors.muted}>
+            {action}
+          </Txt>
+        </Pressable>
       )}
     </View>
   );
@@ -216,8 +337,8 @@ function SectionHead({ title, note }: { title: string; note?: string }) {
 function Stat({ value, label, onPress }: { value: string; label: string; onPress?: () => void }) {
   const colors = useColors();
   return (
-    <Pressable accessibilityRole={onPress ? 'button' : undefined} onPress={onPress} disabled={!onPress} style={{ flex: 1, alignItems: 'center', gap: 1 }}>
-      <Txt size={17} weight="bold">
+    <Pressable accessibilityRole={onPress ? 'button' : undefined} onPress={onPress} disabled={!onPress} style={{ flex: 1, alignItems: 'center', gap: 2 }}>
+      <Txt size={19} weight="display">
         {value}
       </Txt>
       <Txt size={12} color={colors.muted}>
@@ -280,17 +401,31 @@ const useStyles = makeStyles((colors) => ({
   stripAdd: { alignItems: 'center', justifyContent: 'center', gap: 4 },
   screen: { flex: 1, backgroundColor: colors.bg },
   top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingTop: 4 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: gutter, paddingTop: 8 },
-  photo: { width: 84, height: 84, borderRadius: 42 },
-  stats: { flex: 1, flexDirection: 'row' },
-  about: { paddingHorizontal: gutter, paddingTop: 12, gap: 2 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  actions: { flexDirection: 'row', gap: 8, paddingHorizontal: gutter, paddingTop: 14 },
-  sectionHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: gutter, paddingTop: 24, paddingBottom: 10 },
-  card: { flexDirection: 'row', alignItems: 'center', marginHorizontal: gutter, borderRadius: radius.md, backgroundColor: colors.surface },
-  balance: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14 },
-  divider: { width: StyleSheet.hairlineWidth, height: 32, backgroundColor: colors.line },
-  wallet: { gap: 12, marginHorizontal: gutter, padding: 16, borderRadius: radius.md, backgroundColor: colors.surface },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  banner: { height: 112, marginHorizontal: gutter, marginTop: 4, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.surface },
+  head: { alignItems: 'center', gap: 6, paddingHorizontal: gutter, marginTop: -54 },
+  photoWrap: { padding: 4, borderRadius: 58, backgroundColor: colors.bg, marginBottom: 4 },
+  photo: { width: 104, height: 104, borderRadius: 52 },
+  editBadge: { position: 'absolute', right: 6, bottom: 6, width: 28, height: 28, borderRadius: 14, backgroundColor: colors.text, borderWidth: 3, borderColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 26, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: colors.surface },
+  stats: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: gutter, paddingTop: 18 },
+  statLine: { width: StyleSheet.hairlineWidth, height: 26, backgroundColor: colors.line },
+  actions: { flexDirection: 'row', gap: 8, paddingHorizontal: gutter, paddingTop: 16 },
+  strength: { marginHorizontal: gutter, marginTop: 14, padding: 14, gap: 10, borderRadius: radius.md, backgroundColor: colors.surface },
+  strengthTop: { flexDirection: 'row', alignItems: 'center' },
+  track: { height: 6, borderRadius: 3, backgroundColor: colors.surface2, overflow: 'hidden' },
+  fill: { height: 6, borderRadius: 3, backgroundColor: colors.yellow },
+  next: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  nextIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: gutter },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.surface },
+  sectionHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: gutter, paddingTop: 26, paddingBottom: 12 },
+  wallet: { gap: 14, marginHorizontal: gutter, padding: 16, borderRadius: radius.lg, borderWidth: 1, borderColor: `${GOLD}33`, overflow: 'hidden', backgroundColor: colors.surface },
+  walletFoot: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: gutter, paddingTop: 10 },
+  tile: { width: '48.8%', gap: 14, padding: 14, borderRadius: radius.md, backgroundColor: colors.surface },
   moments: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, paddingHorizontal: gutter },
   addMoment: { borderRadius: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line, alignItems: 'center', justifyContent: 'center', gap: 6 },
   menu: { marginHorizontal: gutter, borderRadius: radius.md, backgroundColor: colors.surface, overflow: 'hidden' },
