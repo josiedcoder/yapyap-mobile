@@ -9,7 +9,7 @@ import { api } from './api';
 // Phone notifications, the way Spotip does them: the phone's own push token (APNs on
 // iPhone, FCM on Android) goes to the API, which sends to Apple and Firebase directly.
 
-export type PushCategory = 'lives' | 'messages' | 'gifts' | 'follows' | 'events' | 'houses';
+export type PushCategory = 'lives' | 'messages' | 'gifts' | 'follows' | 'events' | 'houses' | 'highlights';
 
 export const pushCategories: { key: PushCategory; label: string; note: string }[] = [
   { key: 'lives', label: 'Lives', note: 'When people you follow go live, and stage invites' },
@@ -18,12 +18,27 @@ export const pushCategories: { key: PushCategory; label: string; note: string }[
   { key: 'follows', label: 'New followers', note: 'When someone follows you' },
   { key: 'events', label: 'Events', note: 'New events, tickets sold, and reminders before they start' },
   { key: 'houses', label: 'Houses', note: 'New messages, polls, join requests and house lives' },
+  { key: 'highlights', label: 'Highlights', note: 'Busy lives near you, game nights and reminders' },
 ];
 
 export const isPushSupported = Platform.OS === 'ios' || Platform.OS === 'android';
 
 /** Where a notification goes when tapped, as the API and the bell describe it. */
-export type Target = { live?: string; user?: string; event?: string; game?: string; house?: string; chat?: string; match?: string };
+export type Target = { live?: string; user?: string; event?: string; game?: string; house?: string; chat?: string; match?: string; page?: string };
+
+/** Screens a push can open by name. */
+const PAGES: Record<string, Href> = {
+  home: '/',
+  games: '/games',
+  discover: '/discover',
+  messages: '/messages',
+  visitors: '/visitors',
+  rankings: '/rankings',
+  premium: '/premium',
+  me: '/me',
+  wallet: '/wallet',
+  events: '/events',
+};
 
 export function hrefFor(t: Target | null | undefined, kind?: string): Href | null {
   if (t?.live) return { pathname: '/live/[id]', params: { id: t.live } };
@@ -33,6 +48,7 @@ export function hrefFor(t: Target | null | undefined, kind?: string): Href | nul
   if (t?.match) return { pathname: '/match/[id]', params: { id: t.match } };
   if (t?.game) return { pathname: '/game/[id]', params: { id: t.game } };
   if (t?.house) return { pathname: '/house/[id]', params: { id: t.house } };
+  if (t?.page && PAGES[t.page]) return PAGES[t.page];
   if (kind === 'visit') return '/visitors';
   return null;
 }
@@ -75,7 +91,7 @@ async function ensureChannels() {
     Notifications.setNotificationChannelAsync('lives', { ...base, name: 'Lives', description: 'People you follow going live, stage invites', importance: AndroidImportance.MAX }),
     Notifications.setNotificationChannelAsync('messages', { ...base, name: 'Messages', description: 'New messages and requests', importance: AndroidImportance.MAX }),
     Notifications.setNotificationChannelAsync('gifts', { ...base, name: 'Gifts and Gold', description: 'Gifts and earnings' }),
-    Notifications.setNotificationChannelAsync('activity', { ...base, name: 'Activity', description: 'Followers, events and houses' }),
+    Notifications.setNotificationChannelAsync('activity', { ...base, name: 'Activity', description: 'Followers, events, houses and highlights' }),
   ]).catch(() => {});
 }
 
