@@ -6,9 +6,10 @@ import { useSyncExternalStore } from 'react';
 import { dictionaries } from '@/i18n';
 
 /**
- * The app's languages, like Bigo's and TikTok's list. The app is written in English; each other
- * language is a dictionary from the English text to its translation (src/i18n/<code>.json, made
- * by scripts/i18n-extract.mjs and scripts/i18n-translate.py). Text with numbers or names in it
+ * The app's languages: the main international ones only, no local languages such as Yoruba
+ * or Hausa. The app is written in English; each other language is a dictionary from the
+ * English text to its translation (src/i18n/<code>.json, made by scripts/i18n-extract.mjs
+ * and scripts/i18n-translate.py). Text with numbers or names in it
  * is matched by pattern: "{0} live now" covers "9 live now".
  */
 export const LANGUAGES: { code: string; name: string; english: string }[] = [
@@ -18,11 +19,6 @@ export const LANGUAGES: { code: string; name: string; english: string }[] = [
   { code: 'pt', name: 'Português', english: 'Portuguese' },
   { code: 'ar', name: 'العربية', english: 'Arabic' },
   { code: 'sw', name: 'Kiswahili', english: 'Swahili' },
-  { code: 'ha', name: 'Hausa', english: 'Hausa' },
-  { code: 'yo', name: 'Yorùbá', english: 'Yoruba' },
-  { code: 'ig', name: 'Igbo', english: 'Igbo' },
-  { code: 'am', name: 'አማርኛ', english: 'Amharic' },
-  { code: 'zu', name: 'isiZulu', english: 'Zulu' },
   { code: 'hi', name: 'हिन्दी', english: 'Hindi' },
   { code: 'ur', name: 'اردو', english: 'Urdu' },
   { code: 'bn', name: 'বাংলা', english: 'Bengali' },

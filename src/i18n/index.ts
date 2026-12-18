@@ -4,11 +4,6 @@ import es from './es.json';
 import pt from './pt.json';
 import ar from './ar.json';
 import sw from './sw.json';
-import ha from './ha.json';
-import yo from './yo.json';
-import ig from './ig.json';
-import am from './am.json';
-import zu from './zu.json';
 import hi from './hi.json';
 import ur from './ur.json';
 import bn from './bn.json';
@@ -30,7 +25,7 @@ import pl from './pl.json';
 import fa from './fa.json';
 import { glossaryFor } from './glossary';
 
-const machine: Record<string, Record<string, string>> = { fr, es, pt, ar, sw, ha, yo, ig, am, zu, hi, ur, bn, id, ms, tl, vi, th, zh, ja, ko, tr, ru, uk, de, it, nl, pl, fa };
+const machine: Record<string, Record<string, string>> = { fr, es, pt, ar, sw, hi, ur, bn, id, ms, tl, vi, th, zh, ja, ko, tr, ru, uk, de, it, nl, pl, fa };
 
 /** Machine translations, with the checked glossary (glossary.ts) on top. */
 export const dictionaries: Record<string, Record<string, string>> = Object.fromEntries(

@@ -1,7 +1,7 @@
 /**
  * Checked translations of the app's most visible short labels (tabs, headers, main buttons).
  * Machine translation gets these wrong without context ("Rematch" → "Réglage"), so these win
- * over src/i18n/<code>.json. Hausa, Yoruba, Igbo, Amharic and Zulu use the machine's for now.
+ * over src/i18n/<code>.json.
  */
 const ORDER = ['fr', 'es', 'pt', 'ar', 'sw', 'hi', 'ur', 'bn', 'id', 'ms', 'tl', 'vi', 'th', 'zh', 'ja', 'ko', 'tr', 'ru', 'uk', 'de', 'it', 'nl', 'pl', 'fa'] as const;
 

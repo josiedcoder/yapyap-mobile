@@ -26,7 +26,6 @@ I18N = os.path.join(HERE, "..", "src", "i18n")
 # App code → NLLB code.
 LANGS = {
     "fr": "fra_Latn", "es": "spa_Latn", "pt": "por_Latn", "ar": "arb_Arab", "sw": "swh_Latn",
-    "ha": "hau_Latn", "yo": "yor_Latn", "ig": "ibo_Latn", "am": "amh_Ethi", "zu": "zul_Latn",
     "hi": "hin_Deva", "ur": "urd_Arab", "bn": "ben_Beng", "id": "ind_Latn", "ms": "zsm_Latn",
     "tl": "tgl_Latn", "vi": "vie_Latn", "th": "tha_Thai", "zh": "zho_Hans", "ja": "jpn_Jpan",
     "ko": "kor_Hang", "tr": "tur_Latn", "ru": "rus_Cyrl", "uk": "ukr_Cyrl", "de": "deu_Latn",
