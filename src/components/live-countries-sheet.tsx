@@ -18,13 +18,13 @@ export function LiveCountriesButton({ onPress }: { onPress: () => void }) {
   const more = countries.length - 1;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`Countries first: ${countries.map((c) => countryName(c)).join(', ') || 'everywhere'}`} onPress={onPress} hitSlop={8} style={styles.button}>
-      {countries[0] ? <Txt size={14}>{flagOf(countries[0])}</Txt> : <Icon name="globe" size={15} color={colors.muted} />}
+      {countries[0] ? <Txt size={16}>{flagOf(countries[0])}</Txt> : <Icon name="globe" size={15} color={colors.muted} />}
       {more > 0 && (
         <Txt size={11} weight="bold" color={colors.muted}>
           +{more}
         </Txt>
       )}
-      <Icon name="settings" size={15} color={colors.muted} />
+      <Icon name="settings" size={16} color={colors.muted} />
     </Pressable>
   );
 }
@@ -102,7 +102,7 @@ export function LiveCountriesSheet({ open, onClose }: { open: boolean; onClose: 
 
 const useStyles = makeStyles((colors) =>
   StyleSheet.create({
-    button: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 30, paddingHorizontal: 10, marginLeft: 4, borderRadius: 15, backgroundColor: colors.surface },
+    button: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 38, paddingHorizontal: 12, borderRadius: 19, backgroundColor: colors.surface2 },
     row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
     section: { marginTop: 14, marginBottom: 2, letterSpacing: 0.6 },
     box: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },

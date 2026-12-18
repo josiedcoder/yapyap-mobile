@@ -63,11 +63,11 @@ export default function HomeScreen() {
         </Pressable>
       </View>
 
-      <PillTabs options={homeTabs} value={tab} onChange={setTab} />
+      <PillTabs options={homeTabs} value={tab} onChange={setTab} trailing={<LiveCountriesButton onPress={() => setPicking(true)} />} />
 
       {tab === 'Rankings' && <RankingsBoard kinds={['Top hosts', 'Top gifters']} bottom={space} />}
       {tab === 'Houses' && <HomeHouses tileWidth={tileWidth} bottom={space} />}
-      {live && <TextTabs options={liveSorts} value={sort} onChange={setSort} trailing={<LiveCountriesButton onPress={() => setPicking(true)} />} />}
+      {live && <TextTabs options={liveSorts} value={sort} onChange={setSort} />}
       <LiveCountriesSheet open={picking} onClose={() => setPicking(false)} />
       {live && (
       <ScrollView showsVerticalScrollIndicator={false}

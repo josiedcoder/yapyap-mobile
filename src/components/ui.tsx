@@ -561,11 +561,11 @@ export function UnderlineTabs<T extends string>({ options, value, onChange, scro
 }
 
 /** Main sub-tabs: each option sits in a round pill; the chosen one is filled. */
-export function PillTabs<T extends string>({ options, value, onChange }: { options: readonly T[]; value: T; onChange: (v: T) => void }) {
+export function PillTabs<T extends string>({ options, value, onChange, trailing }: { options: readonly T[]; value: T; onChange: (v: T) => void; trailing?: ReactNode }) {
   const styles = useStyles();
   const colors = useColors();
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillTabsScroll} contentContainerStyle={styles.pillTabs}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillTabsScroll} contentContainerStyle={[styles.pillTabs, !!trailing && { flexGrow: 1 }]}>
       {options.map((t) => {
         const on = t === value;
         return (
@@ -584,6 +584,12 @@ export function PillTabs<T extends string>({ options, value, onChange }: { optio
           </Pressable>
         );
       })}
+      {trailing && (
+        <>
+          <View style={{ flex: 1 }} />
+          {trailing}
+        </>
+      )}
     </ScrollView>
   );
 }
