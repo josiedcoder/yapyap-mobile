@@ -73,6 +73,8 @@ export type Live = {
   demo: boolean;
   /** In a PK battle right now. */
   pk?: boolean;
+  /** The game being played in it right now (ludo, pool…), shown as its logo on the tile. */
+  game?: string | null;
   /** Group lives: the host asks everyone who comes in on stage. */
   inviteToStage?: boolean;
   startedAt: string;
