@@ -706,7 +706,7 @@ export function Shootout({ online }: { online?: OnlineTable<PenaltyState> }) {
         open={over}
         title={watching ? `${(winner === 0 ? mePerson?.name : rival.name) ?? ''} won the shootout` : winner === 0 ? 'You won the shootout!' : `${rival.name} won the shootout`}
         coins={winner === 0 && !online ? 20 : undefined}
-        note={`${goals(kicks.me)} – ${goals(kicks.cpu)}${suddenDeath ? ' after sudden death' : ''}.${winner === 0 && !watching ? (online ? ' Your win counts in Rankings.' : ' Practice games are free. Real matches pay out to the winner.') : ''}`}
+        note={`${goals(kicks.me)} – ${goals(kicks.cpu)}${suddenDeath ? ' after sudden death' : ''}.${winner === 0 && !watching ? (online ? ' Your win counts in Rankings.' : ' Practice games are just for fun. Real matches count in Rankings.') : ''}`}
         onAgain={online ? online.rematch : () => setKicks(null)}
         againLabel={online ? 'Rematch' : 'New shootout'}
         outcome={watching ? undefined : winner === 0 ? 'win' : 'lose'}

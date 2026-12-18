@@ -320,7 +320,7 @@ export function ChessGame({ online }: { online?: OnlineTable<ChessMatchState> })
                 : `${opponentPerson.name} won`
         }
         coins={over?.winner === 0 && !online ? 20 : undefined}
-        note={over?.winner === 0 && !watching ? (online ? 'Your win counts in Rankings.' : 'Practice games are free. Real matches pay out to the winner.') : over?.why}
+        note={over?.winner === 0 && !watching ? (online ? 'Your win counts in Rankings.' : 'Practice games are just for fun. Real matches count in Rankings.') : over?.why}
         onAgain={online ? online.rematch : () => setMoves(null)}
         againLabel={online ? 'Rematch' : 'New game'}
       />

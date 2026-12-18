@@ -265,7 +265,7 @@ export function CheckersGame({ online }: { online?: OnlineTable<CheckersState> }
         open={over}
         title={game.winner === 'draw' ? "It's a draw" : watching ? `${(game.winner === 0 ? mePerson : rival).name} won` : game.winner === 0 ? 'You won!' : `${rival.name} won`}
         coins={game.winner === 0 && !online ? 20 : undefined}
-        note={game.winner === 0 && !watching ? (online ? 'Your win counts in Rankings.' : 'Practice games are free. Real matches pay out to the winner.') : status}
+        note={game.winner === 0 && !watching ? (online ? 'Your win counts in Rankings.' : 'Practice games are just for fun. Real matches count in Rankings.') : status}
         onAgain={online ? online.rematch : () => setGame(null)}
         againLabel={online ? 'Rematch' : 'New game'}
       />

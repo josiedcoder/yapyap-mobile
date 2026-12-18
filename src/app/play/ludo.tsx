@@ -296,7 +296,7 @@ export function Ludo({ online }: { online?: OnlineTable<LudoState> }) {
               ? 'Your win counts in Rankings.'
               : `You got ${game.tokens[0].filter((p) => p === HOME).length} of 4 home.`
             : game.winner === 0
-              ? 'Practice games are free. Real matches pay out to the winner.'
+              ? 'Practice games are just for fun. Real matches count in Rankings.'
               : `You got ${game.tokens[0].filter((p) => p === HOME).length} of 4 home.`
         }
         onAgain={online ? online.rematch : start}

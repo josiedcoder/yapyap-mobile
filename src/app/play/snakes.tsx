@@ -284,7 +284,7 @@ export function SnakesAndLadders({ online }: { online?: OnlineTable<SnakesState>
           game.winner === 0
             ? online
               ? 'Your win counts in Rankings.'
-              : 'Practice games are free. Real matches pay out to the winner.'
+              : 'Practice games are just for fun. Real matches count in Rankings.'
             : `You got to square ${game.positions[0]}.`
         }
         onAgain={online ? online.rematch : start}

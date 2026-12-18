@@ -371,7 +371,7 @@ export function WhotTable({ online }: { online?: OnlineTable<WhotState> }) {
                 </View>
               )}
               <Txt size={13} color={palette.muted}>
-                {online ? 'Your win counts in Rankings.' : 'Practice games don’t cost anything. Real matches pay out to the winner.'}
+                {online ? 'Your win counts in Rankings.' : 'Practice games are just for fun. Real matches count in Rankings.'}
               </Txt>
             </>
           ) : (

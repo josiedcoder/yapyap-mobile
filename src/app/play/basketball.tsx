@@ -272,7 +272,7 @@ export function Basketball({ online }: { online?: OnlineTable<BasketballState> }
         outcome={view.winner === undefined || watching ? undefined : view.winner === -1 ? 'draw' : view.winner === 0 ? 'win' : 'lose'}
         title={view.winner === -1 ? "It's a tie" : view.winner === 0 ? 'You won!' : `${names[view.winner ?? 1]} won`}
         coins={view.winner === 0 && !online ? 20 : undefined}
-        note={online ? undefined : 'Practice games are free. Real matches pay out to the winner.'}
+        note={online ? undefined : 'Practice games are just for fun. Real matches count in Rankings.'}
         standings={players.map((p, i) => ({ person: p, you: i === 0 && !watching, label: ptsLabel(totals[i]) })).sort((a, b) => Number(b.label.split(' ')[0]) - Number(a.label.split(' ')[0]))}
         onAgain={online ? online.rematch : () => setLocal(null)}
         againLabel={online ? 'Rematch' : 'New shootout'}
