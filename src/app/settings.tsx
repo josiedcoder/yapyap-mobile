@@ -14,6 +14,7 @@ import { useSession } from '@/lib/session';
 import { placeOf } from '@/lib/place';
 import type { Person } from '@/lib/types';
 import { haptics, hapticsEnabled, setHapticsEnabled } from '@/lib/haptics';
+import { LANGUAGES, languageChosen, phoneLanguage, setLanguage, t, useLanguage } from '@/lib/i18n';
 import { setSoundEnabled, soundEnabled } from '@/lib/sound';
 import { gutter } from '@/theme';
 import { makeStyles, themePreferences, useColors, useTheme, type ThemePreference } from '@/lib/theme';
@@ -32,6 +33,16 @@ export default function SettingsScreen() {
   const { preference, setPreference } = useTheme();
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const appearance = themePreferences.find((t) => t.value === preference)!;
+  const language = useLanguage();
+  const [languageOpen, setLanguageOpen] = useState(false);
+  const followsPhone = !languageChosen();
+  const languageName = LANGUAGES.find((l) => l.code === language)?.name ?? 'English';
+  const phoneName = LANGUAGES.find((l) => l.code === phoneLanguage())?.name ?? 'English';
+  const pickLanguage = (code: string | null) => {
+    haptics.select();
+    setLanguage(code);
+    setLanguageOpen(false);
+  };
 
   const logOut = () =>
     Alert.alert('Log out?', undefined, [
@@ -115,6 +126,7 @@ export default function SettingsScreen() {
 
         <Group title="App">
           <ListRow icon="bell" label="Notifications" onPress={() => router.push('/notification-settings')} />
+          <ListRow icon="globe" label="Language" note={languageName} onPress={() => setLanguageOpen(true)} />
           <ListRow icon="moon" label="Appearance" note={appearance.label} onPress={() => setAppearanceOpen(true)} />
           <ListRow icon="bolt" label="Haptic feedback" sub="Small taps when you press things" right={<Toggle
                 value={hapticsOn}
@@ -172,6 +184,31 @@ export default function SettingsScreen() {
             </View>
           ))
         )}
+      </Sheet>
+
+      <Sheet open={languageOpen} onClose={() => setLanguageOpen(false)} title="Language">
+        <ScrollView style={{ maxHeight: 520, marginTop: 8 }} showsVerticalScrollIndicator={false}>
+          <Group>
+            <ListRow
+              icon="phone"
+              label="Phone language"
+              sub={phoneName}
+              onPress={() => pickLanguage(null)}
+              right={followsPhone ? <Icon name="check" color={colors.text} /> : null}
+            />
+            {LANGUAGES.map((l, i) => (
+              <ListRow
+                key={l.code}
+                label={l.name}
+                // The language's name in the app's current language ("Français" says "French" in English).
+                note={l.code === language ? undefined : t(l.english, language)}
+                onPress={() => pickLanguage(l.code)}
+                right={!followsPhone && l.code === language ? <Icon name="check" color={colors.text} /> : null}
+                last={i === LANGUAGES.length - 1}
+              />
+            ))}
+          </Group>
+        </ScrollView>
       </Sheet>
 
       <Sheet open={appearanceOpen} onClose={() => setAppearanceOpen(false)} title="Appearance">

@@ -28,6 +28,7 @@ import { haptics, type HapticKind } from '@/lib/haptics';
 import { makeStyles, useColors } from '@/lib/theme';
 import { YapPip } from '@/lib/pip';
 import type { Img, Person } from '@/lib/types';
+import { t, tChildren, useLanguage } from '@/lib/i18n';
 import { fonts, gutter, radius, type Palette } from '@/theme';
 
 export type Clip = { video: number | string; poster?: number | string | null };
@@ -44,9 +45,15 @@ type TxtProps = TextProps & {
 };
 
 /** Text in the app's fonts. `weight: 'display'` uses Bricolage Grotesque. */
-export function Txt({ size = 14, weight = 'regular', color, style, ...rest }: TxtProps) {
+export function Txt({ size = 14, weight = 'regular', color, style, children, ...rest }: TxtProps) {
   const colors = useColors();
-  return <Text {...rest} style={[{ fontSize: size, fontFamily: fonts[weight], color: color ?? colors.text }, style]} />;
+  // Shown in the person's language (src/lib/i18n): redraws when they switch.
+  const lang = useLanguage();
+  return (
+    <Text {...rest} style={[{ fontSize: size, fontFamily: fonts[weight], color: color ?? colors.text }, style]}>
+      {tChildren(children, lang)}
+    </Text>
+  );
 }
 
 /* ---------- photos and placeholders ---------- */
@@ -682,11 +689,13 @@ export function ListRow({
 export function Group({ children, title, style }: { children: ReactNode; title?: string; style?: StyleProp<ViewStyle> }) {
   const styles = useStyles();
   const colors = useColors();
+  const lang = useLanguage();
   return (
     <View style={style}>
       {title && (
+        // Translated before it's put in capitals, so it still matches the dictionary.
         <Txt size={12} weight="bold" color={colors.muted} style={styles.groupTitle}>
-          {title.toUpperCase()}
+          {t(title, lang).toUpperCase()}
         </Txt>
       )}
       <View style={styles.group}>{children}</View>
@@ -717,12 +726,13 @@ export function Toggle({ value, onChange, label }: { value: boolean; onChange: (
 export function Field({ label, hint, style, ...input }: TextInputProps & { label: string; hint?: string }) {
   const styles = useStyles();
   const colors = useColors();
+  const lang = useLanguage();
   return (
     <View style={{ gap: 6 }}>
       <Txt size={12} weight="semibold" color={colors.muted}>
         {label}
       </Txt>
-      <TextInput placeholderTextColor={colors.muted} {...input} style={[styles.field, input.multiline && { height: 96, paddingTop: 12, textAlignVertical: 'top' }, style]} />
+      <TextInput placeholderTextColor={colors.muted} {...input} placeholder={input.placeholder ? t(input.placeholder, lang) : input.placeholder} style={[styles.field, input.multiline && { height: 96, paddingTop: 12, textAlignVertical: 'top' }, style]} />
       {hint && (
         <Txt size={12} color={colors.muted}>
           {hint}

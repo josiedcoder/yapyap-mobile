@@ -8,6 +8,7 @@ import { api, loadTokens, onTokens, setTokens, type Tokens } from './api';
 import { useSocketEvent } from './realtime';
 import type { Me, Person } from './types';
 import { unregisterPush } from './push';
+import { identifyBuyer } from './purchases';
 
 // Who's using the app. Guests browse freely; actions that need an account (chat, gifts,
 // follows, going live, posting) open sign-up, and after 10 minutes of guest use in all
@@ -67,6 +68,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const me = hasTokens ? (meQuery.data ?? null) : null;
   useEffect(() => setGamePlayer(me ? { name: me.name, initial: me.initial, avatar: typeof me.avatar === 'string' ? me.avatar : null } : null), [me]);
   const signedIn = !!hasTokens && !!me;
+  // Store purchases belong to the signed-in account (undefined: still finding out).
+  const buyerId = hasTokens === false ? null : me?.id;
+  useEffect(() => {
+    if (buyerId !== undefined) void identifyBuyer(buyerId);
+  }, [buyerId]);
 
   // Live balances: gifts in, coins out.
   useSocketEvent<{ coins?: number; stars?: number }>('wallet', (balances) => {

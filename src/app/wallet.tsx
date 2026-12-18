@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
@@ -10,6 +10,7 @@ import { WalletSkeleton } from '@/components/skeleton';
 import { PullRefresh } from '@/components/pull-refresh';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
+import { buy as storeBuy, storeAvailable, storeProducts } from '@/lib/purchases';
 import { makeStyles, useColors } from '@/lib/theme';
 import type { Me, Wallet } from '@/lib/types';
 import { gutter, radius } from '@/theme';
@@ -36,9 +37,45 @@ export default function WalletScreen() {
   const [cashout, setCashout] = useState(false);
   const query = useQuery({ queryKey: ['wallet'], queryFn: () => api<Wallet>('/wallet') });
   const w = query.data;
+  const selling = storeAvailable && !!w?.store?.on;
+  const productIds = (w?.packs ?? []).map((p) => p.product).filter((id): id is string => !!id);
+  const products = useQuery({
+    queryKey: ['store-products', productIds],
+    enabled: selling && productIds.length > 0,
+    staleTime: 10 * 60_000,
+    queryFn: () => storeProducts(productIds, 'coins'),
+  });
+  const productFor = (p: Wallet['packs'][number]) => (p.product ? products.data?.[p.product] : undefined);
+
+  const buyFromStore = async () => {
+    if (!w) return;
+    const chosen = w.packs[pack]!;
+    const product = productFor(chosen);
+    if (!product) return Alert.alert('Top up', 'This pack isn’t available right now. Try again in a moment.');
+    const before = w.coins;
+    const amount = chosen.coins + (chosen.bonus ?? 0);
+    setBuying(true);
+    try {
+      const res = await storeBuy(product, (r) => r.coins >= before + amount);
+      if (!res.ok) {
+        if (!res.cancelled) Alert.alert('Top up', res.message ?? 'The purchase didn’t go through.');
+        return;
+      }
+      haptics.success();
+      qc.setQueryData<Me>(['me'], (old) => (old ? { ...old, coins: res.coins } : old));
+      void query.refetch();
+      if (res.coins >= before + amount) Alert.alert('Coins added', `You now have ${res.coins.toLocaleString()} coins.`);
+      else Alert.alert('Thanks for your purchase', 'Your coins will show up in a minute.');
+    } catch (e) {
+      Alert.alert('Top up', errorMessage(e));
+    } finally {
+      setBuying(false);
+    }
+  };
 
   const buy = async () => {
     if (!w) return;
+    if (selling) return buyFromStore();
     const chosen = w.packs[pack]!;
     setBuying(true);
     try {
@@ -125,14 +162,27 @@ export default function WalletScreen() {
                       </Txt>
                     )}
                     <Txt size={13} color={colors.muted}>
-                      {p.price}
+                      {(selling && productFor(p)?.priceString) || p.price}
                     </Txt>
                   </Pressable>
                 );
               })}
             </View>
             <View style={{ paddingHorizontal: gutter, gap: 8, marginTop: 12 }}>
-              {w.testTopup ? (
+              {selling ? (
+                <>
+                  <Button
+                    label={buying ? 'Buying…' : `Buy ${chosen.coins.toLocaleString()} coins`}
+                    size="lg"
+                    block
+                    disabled={buying || !productFor(chosen)}
+                    onPress={buy}
+                  />
+                  <Txt size={11} color={colors.muted} style={{ textAlign: 'center', lineHeight: 16 }}>
+                    {Platform.OS === 'ios' ? 'Paid with your Apple Account.' : 'Paid with Google Play.'} Coins don’t expire and can’t be exchanged for money.
+                  </Txt>
+                </>
+              ) : w.testTopup ? (
                 <>
                   <Button label={buying ? 'Adding…' : `Add ${chosen.coins.toLocaleString()} coins (free in test)`} size="lg" block disabled={buying} onPress={buy} />
                   <Txt size={11} color={colors.muted} style={{ textAlign: 'center', lineHeight: 16 }}>

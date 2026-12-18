@@ -1,13 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
 import { Button, GOLD, Txt } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
+import { buy, manageSubscription, restore, storeAvailable, storeProducts } from '@/lib/purchases';
 import { useSession } from '@/lib/session';
 import { makeStyles, useColors } from '@/lib/theme';
 import type { Me, Wallet } from '@/lib/types';
@@ -36,6 +37,58 @@ export default function PremiumScreen() {
   const chats = me?.chats;
   const wallet = useQuery({ queryKey: ['wallet'], enabled: signedIn, queryFn: () => api<Wallet>('/wallet') });
   const [busy, setBusy] = useState(false);
+  const selling = storeAvailable && !!wallet.data?.store?.on;
+  const productId = wallet.data?.store?.premiumProduct;
+  const product = useQuery({
+    queryKey: ['store-products', 'premium', productId],
+    enabled: selling && !!productId,
+    staleTime: 10 * 60_000,
+    queryFn: async () => (await storeProducts([productId!], 'subscription'))[productId!] ?? null,
+  });
+  const price = (selling && product.data?.priceString) || '$4.99';
+  const storeName = Platform.OS === 'ios' ? 'Apple Account' : 'Google Play';
+
+  const afterPremium = (premium: boolean) => {
+    void qc.invalidateQueries({ queryKey: ['me'] });
+    void qc.invalidateQueries({ queryKey: ['wallet'] });
+    void qc.invalidateQueries({ queryKey: ['visitors'] });
+    if (premium) {
+      haptics.success();
+      Alert.alert('Welcome to Premium', 'Your 100 monthly coins are in your wallet.');
+    } else Alert.alert('Thanks for subscribing', 'Premium will switch on in a minute.');
+  };
+
+  const subscribe = async () => {
+    if (!requireAuth('get Premium')) return;
+    if (!product.data) return Alert.alert('Premium', 'Premium isn’t available right now. Try again in a moment.');
+    setBusy(true);
+    try {
+      const res = await buy(product.data, (r) => r.premium);
+      if (!res.ok) {
+        if (!res.cancelled) Alert.alert('Premium', res.message ?? 'The purchase didn’t go through.');
+        return;
+      }
+      afterPremium(res.premium);
+    } catch (e) {
+      Alert.alert('Premium', errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const restorePremium = async () => {
+    if (!requireAuth('restore Premium')) return;
+    setBusy(true);
+    try {
+      const res = await restore();
+      if (res?.premium) afterPremium(true);
+      else Alert.alert('Restore purchases', 'We didn’t find a Premium subscription on this account.');
+    } catch (e) {
+      Alert.alert('Restore purchases', errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   // Until the stores sell Premium, test builds can switch it on free, like the test top-up.
   const startTest = async () => {
@@ -70,7 +123,7 @@ export default function PremiumScreen() {
             YapLive Premium
           </Txt>
           <Txt size={14} color={colors.muted} style={{ textAlign: 'center', lineHeight: 20, maxWidth: 300 }}>
-            $4.99 a month. Everyone gets {chats?.freePerMonth ?? 2} free new chats a month; Premium has no limit.
+            {price} a month. Everyone gets {chats?.freePerMonth ?? 2} free new chats a month; Premium has no limit.
           </Txt>
           {me?.premium ? (
             <Txt size={12} weight="semibold" color={colors.success}>
@@ -104,7 +157,33 @@ export default function PremiumScreen() {
       </ScrollView>
       <View style={styles.footer}>
         {me?.premium ? (
-          <Button label="Boost me on Discover" icon="bolt" size="lg" block onPress={() => router.navigate('/discover')} />
+          <>
+            <Button label="Boost me on Discover" icon="bolt" size="lg" block onPress={() => router.navigate('/discover')} />
+            {selling && (
+              <Button label="Manage subscription" variant="ghost" size="sm" block onPress={() => void manageSubscription()} />
+            )}
+          </>
+        ) : selling ? (
+          <>
+            <Button label={busy ? 'One moment…' : `Get Premium · ${price} a month`} icon="crown" size="lg" block disabled={busy || !product.data} onPress={() => void subscribe()} />
+            <Txt size={11} color={colors.muted} style={{ textAlign: 'center', lineHeight: 16 }}>
+              Renews every month at {price} until you cancel. Charged to your {storeName}; cancel any time in its subscription settings, at least a day before it renews.
+            </Txt>
+            <View style={styles.links}>
+              <Pressable accessibilityRole="button" onPress={() => void restorePremium()} hitSlop={6}>
+                <Txt size={12} weight="semibold" color={colors.muted}>
+                  Restore purchases
+                </Txt>
+              </Pressable>
+              {Platform.OS === 'ios' && (
+                <Pressable accessibilityRole="link" onPress={() => void Linking.openURL('https://www.apple.com/legal/internet-services/itunes/dev/stdeula/')} hitSlop={6}>
+                  <Txt size={12} weight="semibold" color={colors.muted}>
+                    Terms of use
+                  </Txt>
+                </Pressable>
+              )}
+            </View>
+          </>
         ) : wallet.data?.testTopup || !signedIn ? (
           <>
             <Button label={busy ? 'Starting…' : 'Start Premium'} icon="crown" size="lg" block disabled={busy} onPress={() => void startTest()} />
@@ -133,5 +212,6 @@ const useStyles = makeStyles((colors) => ({
   perks: { gap: 14, padding: 16, borderRadius: radius.lg, backgroundColor: colors.surface },
   perk: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   perkIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
+  links: { flexDirection: 'row', justifyContent: 'center', gap: 20, paddingTop: 2 },
   footer: { gap: 8, paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 6 },
 }));

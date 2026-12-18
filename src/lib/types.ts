@@ -238,7 +238,9 @@ export type Wallet = {
   /** The share of a gift's worth the creator keeps, e.g. 0.6. */
   creatorShare?: number;
   testTopup: boolean;
-  packs: { id: string; coins: number; price: string; bonus?: number; popular?: boolean }[];
+  packs: { id: string; coins: number; price: string; bonus?: number; popular?: boolean; product?: string }[];
+  /** App Store / Google Play purchases (RevenueCat), when the API has them switched on. */
+  store?: { on: boolean; premiumProduct: string; premiumEntitlement: string };
   earnings: {
     today: number;
     week: number;
