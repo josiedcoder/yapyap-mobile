@@ -9,7 +9,6 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Entrance } from '@/components/entrance';
 import { GiftFX, type GiftShow } from '@/components/gift-fx';
-import { GameLogo } from '@/components/game-logo';
 import { Icon, type IconName } from '@/components/icon';
 import { LiveMedia, ParticipantVideo } from '@/components/live-media';
 import { DICE_ROW, GAME_STRIP, LiveGameStage, useLiveGame } from '@/components/live-game';
@@ -17,7 +16,6 @@ import { PkStage, usePk } from '@/components/pk';
 import { AvatarStack, Button, Coin, CoinBalance, Media, PersonAvatar, Star, StarCount, Txt, GOLD, PremiumBadge } from '@/components/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
-import { gameName } from '@/lib/match';
 import { report } from '@/lib/report';
 import { askPremium } from '@/lib/premium';
 import { joinLive, useSocketEvent } from '@/lib/realtime';
@@ -328,22 +326,12 @@ function LiveRoomScreenBody() {
                   <Txt size={13} weight="bold" numberOfLines={1}>
                     {live.host.name}
                   </Txt>
-                  {gameOn && liveGame.game ? (
-                    // During a game, the game it's playing instead of the Gold count.
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                      <GameLogo id={liveGame.game.game} size={13} />
-                      <Txt size={11} weight="bold" color="#FFD21F" numberOfLines={1} style={{ flexShrink: 1 }}>
-                        Playing {gameName(liveGame.game.game)}
-                      </Txt>
-                    </View>
-                  ) : (
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                      <Star size={11} />
-                      <Txt size={11} weight="semibold" color={colors.muted}>
-                        {compact(stars)}
-                      </Txt>
-                    </View>
-                  )}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                    <Star size={11} />
+                    <Txt size={11} weight="semibold" color={colors.muted}>
+                      {compact(stars)}
+                    </Txt>
+                  </View>
                 </View>
               </Pressable>
               {!d.isHost && (

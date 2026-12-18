@@ -7,7 +7,6 @@ import Animated, { FadeInLeft, FadeOutUp } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Entrance } from '@/components/entrance';
-import { GameLogo } from '@/components/game-logo';
 import { GiftFX, type GiftShow } from '@/components/gift-fx';
 import { Icon, type IconName } from '@/components/icon';
 import { DICE_ROW, GAME_STRIP, LiveGameStage, StartGameSheet, useLiveGame } from '@/components/live-game';
@@ -16,7 +15,6 @@ import { PK_BLUE, PkStage, usePk } from '@/components/pk';
 import { Button, Coin, LiveBadge, Media, PersonAvatar, Sheet, Star, STAR_COLOR, Txt, GOLD } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
-import { gameName } from '@/lib/match';
 import { miniLive } from '@/lib/mini-live';
 import { joinLive, useSocketEvent } from '@/lib/realtime';
 import { useSession } from '@/lib/session';
@@ -247,41 +245,24 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
       <SafeAreaView style={{ flex: 1 }}>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
           <View style={styles.top}>
-            {gameOn && liveGame.game ? (
-              // During a game, the game takes the place of LIVE and the Gold count.
-              <View style={[styles.status, styles.playing]} accessibilityLabel={`Playing ${gameName(liveGame.game.game)}`}>
-                <GameLogo id={liveGame.game.game} size={24} />
-                <View style={{ flexShrink: 1 }}>
-                  <Txt size={8} weight="bold" color="#FFD21F" style={{ letterSpacing: 0.8, lineHeight: 10 }}>
-                    PLAYING
-                  </Txt>
-                  <Txt size={13} weight="bold" color={colors.white} numberOfLines={1} style={{ lineHeight: 16 }}>
-                    {gameName(liveGame.game.game)}
-                  </Txt>
-                </View>
-              </View>
-            ) : (
-              <View style={styles.status}>
-                <LiveBadge />
-                <Txt size={13} weight="bold" color={colors.white}>
-                  {clock(seconds)}
-                </Txt>
-              </View>
-            )}
+            <View style={styles.status}>
+              <LiveBadge />
+              <Txt size={13} weight="bold" color={colors.white}>
+                {clock(seconds)}
+              </Txt>
+            </View>
             <View style={styles.status}>
               <Icon name="eye" size={14} color={colors.white} strokeWidth={2.2} />
               <Txt size={13} weight="bold" color={colors.white}>
                 {compact(viewers)}
               </Txt>
             </View>
-            {!gameOn && (
-              <View style={[styles.status, { borderWidth: 1, borderColor: STAR_COLOR }]}>
-                <Star size={16} />
-                <Txt size={13} weight="bold" color={colors.white}>
-                  {stars.toLocaleString()}
-                </Txt>
-              </View>
-            )}
+            <View style={[styles.status, { borderWidth: 1, borderColor: STAR_COLOR }]}>
+              <Star size={16} />
+              <Txt size={13} weight="bold" color={colors.white}>
+                {stars.toLocaleString()}
+              </Txt>
+            </View>
             <Pressable
               accessibilityRole="button"
               onPress={() => {
@@ -636,7 +617,6 @@ const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: '#000' },
   top: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingTop: 8 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 8, borderRadius: radius.pill, backgroundColor: 'rgba(0,0,0,0.5)' },
-  playing: { flexShrink: 1, paddingLeft: 4, paddingRight: 12, borderWidth: 1, borderColor: 'rgba(255,210,31,0.55)', backgroundColor: 'rgba(0,0,0,0.6)' },
   end: { marginLeft: 'auto', height: 32, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: 'rgba(0,0,0,0.5)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)', justifyContent: 'center' },
   middle: { flex: 1, flexDirection: 'row', paddingHorizontal: 12, paddingTop: 12 },
   middleGame: { flex: 0, paddingTop: 0 },

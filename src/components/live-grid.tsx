@@ -4,8 +4,8 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { GameLogo } from '@/components/game-logo';
 import { Icon } from '@/components/icon';
-import { DarkPill, LiveBadge, Media, PersonAvatar, PremiumBadge, Star, Txt, VerifiedTick } from '@/components/ui';
-import { gameName } from '@/lib/match';
+import { DarkPill, Media, PersonAvatar, PremiumBadge, Star, Txt, VerifiedTick } from '@/components/ui';
+import { isMatchGame, MATCH_NAMES } from '@/lib/match';
 import { clipOf, liveTitle, type Live } from '@/lib/types';
 import { makeStyles, useColors } from '@/lib/theme';
 
@@ -75,41 +75,45 @@ export function masonry(items: Live[], width: number) {
 
 function TileTop({ live }: { live: Live }) {
   const styles = useStyles();
+  // A game's badge takes the right, so its tile shows the Gold on the left, or the viewers when there's no Gold yet.
+  const viewersLeft = !!live.game && live.starCount === 0;
   return (
     <>
       <View style={styles.topLeft}>
         <View style={styles.liveRow}>
-          <LiveBadge />
+          {/* Live: a red dot on its own, beside the Gold the host has earned in it. */}
+          <View style={styles.redDot} accessibilityLabel="Live" />
+          {live.starCount > 0 && (
+            <View style={styles.stars} accessibilityLabel={`${live.stars} Gold`}>
+              <Star size={13} />
+              <Txt size={11} weight="bold" color="#fff">
+                {live.stars}
+              </Txt>
+            </View>
+          )}
+          {viewersLeft && <DarkPill icon="eye">{live.viewers}</DarkPill>}
           {live.pk && (
-            // A PK battle: a lightning bolt beside LIVE.
+            // A PK battle: a lightning bolt.
             <View style={styles.pk} accessibilityLabel="PK battle">
               <Icon name="bolt" size={12} color="#FFD21F" strokeWidth={1.5} filled />
             </View>
           )}
-          {live.house && (
-            // A house's live: the Houses icon beside LIVE.
+          {live.house && !live.game && (
+            // A house's live: the Houses icon (not while a game's on: the game says it all).
             <View style={styles.houseTag} accessibilityLabel={`Live in ${live.house.name}`}>
               <Icon name="house" size={13} color="#121212" strokeWidth={2.4} />
             </View>
           )}
         </View>
-        {live.starCount > 0 && (
-          <View style={styles.stars}>
-            <Star size={13} />
-            <Txt size={11} weight="bold" color="#fff">
-              {live.stars}
-            </Txt>
-          </View>
-        )}
       </View>
-      <View style={styles.topRight}>
-        <DarkPill icon="eye">{live.viewers}</DarkPill>
-      </View>
+      <View style={styles.topRight}>{live.game ? <PlayingBadge live={live} /> : <DarkPill icon="eye">{live.viewers}</DarkPill>}</View>
     </>
   );
 }
 
-/** The game being played in the live: its own logo and name, above the title. */
+const gameName = (id: string) => (isMatchGame(id) ? MATCH_NAMES[id] : id);
+
+/** The game being played in the live, in place of LIVE and its Gold: the game's logo and name. */
 function PlayingBadge({ live }: { live: Live }) {
   const styles = useStyles();
   if (!live.game) return null;
@@ -117,15 +121,13 @@ function PlayingBadge({ live }: { live: Live }) {
   const name = live.game === 'basketball' ? 'Basketball' : gameName(live.game);
   return (
     <View style={styles.playing} accessibilityLabel={`Playing ${name}`}>
-      <GameLogo id={live.game} size={30} />
-      <View style={{ flexShrink: 1 }}>
-        <Txt size={9} weight="bold" color="#FFD21F" style={{ letterSpacing: 0.8, lineHeight: 11 }}>
-          PLAYING
-        </Txt>
-        <Txt size={13} weight="bold" color="#fff" numberOfLines={1} style={{ lineHeight: 16 }}>
-          {name}
-        </Txt>
-      </View>
+      <Txt size={8} weight="bold" color="#FFD21F" style={{ letterSpacing: 0.8, lineHeight: 10 }}>
+        PLAYING
+      </Txt>
+      <GameLogo id={live.game} size={34} />
+      <Txt size={10} weight="bold" color="#fff" numberOfLines={1} style={{ lineHeight: 13 }}>
+        {name}
+      </Txt>
     </View>
   );
 }
@@ -148,7 +150,6 @@ function GroupTile({ live, width, height }: { live: Live; width: number; height:
       <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.7)']} style={styles.stageShade} />
       <TileTop live={live} />
       <View style={styles.bottom}>
-        <PlayingBadge live={live} />
         <View style={styles.nameRow}>
           <Txt weight="bold" color={colors.white} numberOfLines={1} style={{ flexShrink: 1 }}>
             {title}
@@ -189,7 +190,6 @@ function SoloTile({ live, width, height }: { live: Live; width: number; height: 
       <Media source={live.video ? undefined : live.image} clip={clipOf(live.video, live.poster)} scrim style={StyleSheet.absoluteFill} />
       <TileTop live={live} />
       <View style={styles.bottom}>
-        <PlayingBadge live={live} />
         <View style={styles.nameRow}>
           <Txt weight="bold" color={colors.white} numberOfLines={named ? 2 : 1} style={{ flexShrink: 1 }}>
             {title}
@@ -226,19 +226,18 @@ const useStyles = makeStyles((colors) => ({
   seats: { flexDirection: 'row', gap: SEAT_GAP },
   more: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' },
   topLeft: { position: 'absolute', top: 10, left: 10, alignItems: 'flex-start', gap: 5 },
+  redDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.live },
   topRight: { position: 'absolute', top: 10, right: 10 },
   stars: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 20, paddingHorizontal: 6, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.5)' },
   liveRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   playing: {
-    flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
-    maxWidth: '100%',
-    gap: 7,
-    padding: 4,
-    paddingRight: 10,
-    marginBottom: 7,
-    borderRadius: 11,
+    width: 66,
+    gap: 3,
+    paddingTop: 5,
+    paddingBottom: 5,
+    paddingHorizontal: 4,
+    borderRadius: 12,
     backgroundColor: 'rgba(0,0,0,0.6)',
     borderWidth: 1,
     borderColor: 'rgba(255,210,31,0.55)',
