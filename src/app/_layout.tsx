@@ -143,6 +143,7 @@ function App({ scheme, colors }: { scheme: Scheme; colors: Palette }) {
         <Stack.Screen name="host-live" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="premium" options={{ presentation: 'modal' }} />
         {/* Games: full screen, and no swipe-to-close mid-game. */}
+        <Stack.Screen name="match/[id]" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
         {games.map((g) => (
           <Stack.Screen key={g} name={`play/${g}`} options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
         ))}

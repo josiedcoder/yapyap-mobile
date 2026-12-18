@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { Share } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -52,6 +52,8 @@ export type Match<S = unknown> = {
   /** People asking to play the host instead (only the host gets these). */
   requests?: Person[];
   createdAt: string;
+  /** A rematch someone asked for once this game ended: who's in, and whether you are. */
+  rematch?: { id: string; status: Match['status']; ready: Person[]; meIn: boolean } | null;
 };
 
 export type MatchSummary = Pick<Match, 'id' | 'game' | 'status' | 'isHost' | 'me' | 'players' | 'winner' | 'createdAt' | 'open'> & { myTurn: boolean };
@@ -189,3 +191,12 @@ export function useSecondsLeft(deadline: string | null) {
   if (!deadline) return null;
   return Math.max(0, Math.ceil((new Date(deadline).getTime() - now) / 1000));
 }
+
+/** Play the same people again: asks for a rematch, or says yes to the one they asked for. */
+export async function askRematch(matchId: string) {
+  return api<Match>(`/games/matches/${matchId}/rematch`, { method: 'POST' });
+}
+
+/** Who asked for a rematch of the game that just ended, for the result sheet to say so. */
+export const RematchContext = createContext<Person | null>(null);
+export const useRematchAsker = () => useContext(RematchContext);

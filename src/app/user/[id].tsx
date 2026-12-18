@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
 import { ProfilePhotos } from '@/components/photos';
+import { PlayInviteSheet } from '@/components/play-invite';
 import { RankBadges } from '@/components/rank-badges';
 import { Button, Empty, Header, ListRow, LiveBadge, Media, PremiumBadge, Sheet, Star, Tag, Txt, UnderlineTabs, VerifiedTick } from '@/components/ui';
 import { DetailSkeleton } from '@/components/skeleton';
@@ -18,7 +19,7 @@ import { makeStyles, useColors } from '@/lib/theme';
 import { placeOf } from '@/lib/place';
 import { nationalityCode } from '@/data/countries';
 import { Flag } from '@/components/flag';
-import { clipOf, type Profile } from '@/lib/types';
+import { clipOf, seenText, type Profile } from '@/lib/types';
 import { gutter, radius } from '@/theme';
 
 const tabs = ['Moments', 'Events', 'Houses'] as const;
@@ -28,7 +29,7 @@ export default function UserScreen() {
   const colors = useColors();
   const styles = useStyles();
   const { id, via } = useLocalSearchParams<{ id: string; via?: string }>();
-  const { requireAuth, refreshMe } = useSession();
+  const { requireAuth, refreshMe, me } = useSession();
   const qc = useQueryClient();
   const key = ['user', id];
   const query = useQuery({ queryKey: key, queryFn: () => api<Profile>(`/users/${encodeURIComponent(id)}${via ? `?via=${encodeURIComponent(via)}` : ''}`) });
@@ -37,6 +38,7 @@ export default function UserScreen() {
   const { width } = useWindowDimensions();
   const [tab, setTab] = useState<Tab>('Moments');
   const [menu, setMenu] = useState(false);
+  const [playWith, setPlayWith] = useState(false);
   const tile = (width - gutter * 2 - 8) / 3;
 
   if (!p) {
@@ -159,6 +161,14 @@ export default function UserScreen() {
               {p.followsYou && <Tag>Follows you</Tag>}
               {!!p.pk?.wins && <Tag>{p.pk.streak > 1 ? `🔥 ${p.pk.streak} PK wins in a row` : `${p.pk.wins} PK win${p.pk.wins === 1 ? '' : 's'}`}</Tag>}
             </View>
+            {!p.isMe && !!seenText(person) && (
+              <View style={styles.seenRow}>
+                {person.online && <View style={styles.seenDot} />}
+                <Txt size={12} weight="semibold" color={person.online ? '#4ADE80' : 'rgba(255,255,255,0.75)'}>
+                  {seenText(person)}
+                </Txt>
+              </View>
+            )}
           </View>
         </ProfilePhotos>
 
@@ -280,7 +290,29 @@ export default function UserScreen() {
 
       <Sheet open={menu} onClose={() => setMenu(false)}>
         <View style={styles.sheetGroup}>
-          <ListRow icon="share" label="Share profile" onPress={share} right={null} last />
+          <ListRow
+            icon="games"
+            label="Invite to a game"
+            onPress={() => {
+              setMenu(false);
+              setPlayWith(true);
+            }}
+            right={null}
+          />
+          <ListRow icon="share" label="Share profile" onPress={share} right={null} last={!me?.isAdmin} />
+          {me?.isAdmin && (
+            <ListRow
+              icon="eyeOff"
+              label="Hide from accounts"
+              sub="Admin: they won’t see each other"
+              onPress={() => {
+                setMenu(false);
+                router.push({ pathname: '/hide-accounts', params: { id: person.id } });
+              }}
+              right={null}
+              last
+            />
+          )}
         </View>
         <View style={styles.sheetGroup}>
           <ListRow
@@ -297,6 +329,7 @@ export default function UserScreen() {
         </View>
         <Button label="Cancel" variant="ghost" block onPress={() => setMenu(false)} haptic={false} />
       </Sheet>
+      <PlayInviteSheet person={playWith ? person : null} onClose={() => setPlayWith(false)} profile={false} />
     </View>
   );
 }
@@ -364,6 +397,8 @@ const useStyles = makeStyles((colors) => ({
   fact: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 28, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: colors.surface },
   stats: { flexDirection: 'row', paddingVertical: 12, borderRadius: radius.md, backgroundColor: colors.surface, marginTop: 4 },
   tagRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  seenRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
+  seenDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#4ADE80' },
   photoAction: { alignItems: 'center', gap: 4, width: 50 },
   photoActionCircle: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.35)' },
   photoActionLabel: { textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 4 },

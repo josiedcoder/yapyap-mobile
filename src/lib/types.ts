@@ -27,7 +27,24 @@ export type Person = {
   charm?: number;
   starsTotal?: number;
   online?: boolean;
+  /** When they were last in the app; null while online. */
+  lastSeen?: string | null;
 };
+
+/** "Online now" or "Last seen 5m ago", from someone's online state. Null when it isn't known. */
+export function seenText(p: { online?: boolean; lastSeen?: string | null }, now = Date.now()) {
+  if (p.online) return 'Online now';
+  if (!p.lastSeen) return null;
+  const mins = Math.max(0, Math.floor((now - new Date(p.lastSeen).getTime()) / 60000));
+  if (mins < 1) return 'Last seen just now';
+  if (mins < 60) return `Last seen ${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `Last seen ${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return 'Last seen yesterday';
+  if (days < 7) return `Last seen ${days} days ago`;
+  return 'Last seen a while ago';
+}
 
 export type Me = Person & {
   email: string | null;
@@ -46,6 +63,10 @@ export type Me = Person & {
   profileDone: boolean;
   /** Shown to others on Discover. */
   discoverable?: boolean;
+  /** Others can't open their followers and following lists. */
+  hideFollows?: boolean;
+  /** Admins get the admin tools (hiding accounts from each other). */
+  isAdmin?: boolean;
   /** Null until they choose; Discover shows them the other one. */
   gender?: 'woman' | 'man' | null;
   /** Their gallery, with the keys the API needs to keep or reorder them. */
@@ -176,6 +197,7 @@ export type HousePostSocial = { likes?: number; liked?: boolean; replyTo?: { id:
 export type HousePost =
   | ({ id: string; kind: 'text'; by: Person | null; text: string; time: string; at?: string; mine?: boolean; image?: null } & HousePostSocial)
   | ({ id: string; kind: 'photo'; by: Person | null; image: string; text?: string | null; time: string; at?: string; mine?: boolean } & HousePostSocial)
+  | ({ id: string; kind: 'voice'; by: Person | null; audio: string | null; seconds: number; time: string; at?: string; mine?: boolean; text?: null } & HousePostSocial)
   | ({ id: string; kind: 'poll'; by: Person | null; question: string; options: { label: string; votes: number }[]; myVote: number | null; closes: string; closed: boolean; time: string; at?: string; mine?: boolean } & HousePostSocial)
   | { id: string; kind: 'system'; text: string; time: string; at?: string };
 /** Someone in a house, for its member list. */

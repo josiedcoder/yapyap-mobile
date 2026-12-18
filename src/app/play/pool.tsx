@@ -32,7 +32,7 @@ import { newSeed } from '@/lib/games/rng';
 import { resultFor, useReportResult } from '@/lib/game-results';
 import { haptics } from '@/lib/haptics';
 import { useSecondsLeft, type OnlineTable } from '@/lib/match';
-import { playLoop, playSound } from '@/lib/sound';
+import { playSound } from '@/lib/sound';
 import { AlwaysDark } from '@/lib/theme';
 import { palettes } from '@/theme';
 
@@ -92,11 +92,6 @@ export function Pool({ online }: { online?: OnlineTable<PoolState> }) {
   }
   const view = settled && source && settled.count <= source.count ? settled : source;
 
-  const live = !!view && view.winner === undefined;
-  useEffect(() => {
-    if (!live || embedded) return;
-    return playLoop('pen-crowd', 0.07);
-  }, [live, embedded]);
 
   const landed = () => {
     setAnim(null);
@@ -143,7 +138,7 @@ export function Pool({ online }: { online?: OnlineTable<PoolState> }) {
       <View style={styles.screen}>
         <Room width={width} height={height} />
         <SafeAreaView style={{ flex: 1 }}>
-          <GameTop title="Pool" subtitle="You vs the computer" right={<GoLiveButton game="pool" computers={1} />} />
+          <GameTop title="Pool" subtitle="You vs the computer" confirm={false} right={<GoLiveButton game="pool" computers={1} />} />
           <View style={styles.setup}>
             <GameLogo id="pool" size={120} />
             <Txt size={30} weight="display" color={palette.white} style={{ textAlign: 'center', marginTop: 14 }}>

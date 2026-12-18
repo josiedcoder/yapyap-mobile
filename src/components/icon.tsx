@@ -248,6 +248,7 @@ const icons = {
   /** Reply: an arrow curving back. */
   reply: <Path d="M9 15 4 10l5-5M4 10h10a6 6 0 0 1 6 6v3" />,
   play: <Path d="M7 4.5v15l12-7.5z" />,
+  pause: <Path d="M7 5h3v14H7zM14 5h3v14h-3z" />,
   /** A live signal: a dot with waves on both sides. */
   live: (
     <>

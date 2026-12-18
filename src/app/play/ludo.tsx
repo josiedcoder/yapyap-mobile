@@ -144,7 +144,7 @@ export function Ludo({ online }: { online?: OnlineTable<LudoState> }) {
       <View style={styles.screen}>
         <TableBackdrop base="#0C0E16" glow="#3A4A8A" />
         <SafeAreaView style={{ flex: 1 }}>
-          <GameTop title="Ludo" subtitle="You vs the computer" right={<GoLiveButton game="ludo" computers={opponentOptions.indexOf(opponents) + 1} />} />
+          <GameTop title="Ludo" subtitle="You vs the computer" confirm={false} right={<GoLiveButton game="ludo" computers={opponentOptions.indexOf(opponents) + 1} />} />
           <View style={styles.setup}>
             <MiniBoard />
             <Txt size={30} weight="display" color={palette.white}>

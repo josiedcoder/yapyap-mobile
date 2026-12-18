@@ -12,6 +12,7 @@ import { ChatSkeleton, DetailSkeleton } from '@/components/skeleton';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { pickAndUpload } from '@/lib/pick';
+import { uploadVoice, useVoiceRecorder, VoiceBubble, VoiceRecordingBar } from '@/components/voice-note';
 import { joinHouse, useSocketEvent } from '@/lib/realtime';
 import { report } from '@/lib/report';
 import { useSession } from '@/lib/session';
@@ -46,6 +47,8 @@ export default function HouseScreen() {
   const postsQuery = useQuery({ queryKey: ['house', id, 'posts'], enabled: canRead, queryFn: () => api<Posts>(`/houses/${id}/posts`) });
   const posts = postsQuery.data?.posts ?? [];
   const [draft, setDraft] = useState('');
+  const voice = useVoiceRecorder();
+  const [voiceBusy, setVoiceBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState(false);
   const [attach, setAttach] = useState(false);
@@ -161,6 +164,27 @@ export default function HouseScreen() {
     haptics.tap();
     setDraft('');
     if (!(await post({ kind: 'text', text }))) setDraft(text);
+  };
+  const recordVoice = async () => {
+    if (!requireAuth('post in houses')) return;
+    try {
+      await voice.start();
+    } catch (e) {
+      Alert.alert('Voice note', errorMessage(e));
+    }
+  };
+  const cancelVoice = () => void voice.stop().catch(() => null);
+  const sendVoice = async () => {
+    if (voiceBusy) return;
+    setVoiceBusy(true);
+    try {
+      const note = await voice.stop();
+      if (note) await post({ kind: 'voice', audio: await uploadVoice(note.uri), seconds: note.seconds });
+    } catch (e) {
+      Alert.alert('Voice note', errorMessage(e));
+    } finally {
+      setVoiceBusy(false);
+    }
   };
   const sendPhoto = async () => {
     setAttach(false);
@@ -488,7 +512,7 @@ export default function HouseScreen() {
                   Replying to {replying.by?.id === me?.id ? 'yourself' : (replying.by?.name ?? 'someone')}
                 </Txt>
                 <Txt size={13} color={colors.muted} numberOfLines={1}>
-                  {replying.kind === 'poll' ? `📊 ${replying.question}` : replying.kind === 'photo' ? `📷 ${replying.text || 'Photo'}` : replying.text}
+                  {replying.kind === 'poll' ? `📊 ${replying.question}` : replying.kind === 'photo' ? `📷 ${replying.text || 'Photo'}` : replying.kind === 'voice' ? '🎤 Voice note' : replying.text}
                 </Txt>
               </View>
               <Pressable accessibilityRole="button" accessibilityLabel="Cancel reply" hitSlop={10} onPress={() => setReplying(null)}>
@@ -496,7 +520,8 @@ export default function HouseScreen() {
               </Pressable>
             </View>
           )}
-          {member && (
+          {member && voice.on && <VoiceRecordingBar seconds={voice.seconds} busy={voiceBusy} onCancel={cancelVoice} onSend={() => void sendVoice()} />}
+          {member && !voice.on && (
           <View style={styles.bar}>
             <Pressable accessibilityRole="button" accessibilityLabel="Add a poll or photo" onPress={() => setAttach(true)} style={styles.round}>
               <Icon name="plus" color={colors.muted} />
@@ -510,9 +535,15 @@ export default function HouseScreen() {
               returnKeyType="send"
               style={styles.input}
             />
-            <Pressable accessibilityRole="button" accessibilityLabel="Send" onPress={send} style={[styles.round, draft.trim() ? { backgroundColor: colors.yellow } : null]}>
-              <Icon name="send" size={20} color={draft.trim() ? colors.onYellow : colors.muted} />
-            </Pressable>
+            {draft.trim() ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Send" onPress={send} style={[styles.round, { backgroundColor: colors.yellow }]}>
+                <Icon name="send" size={20} color={colors.onYellow} />
+              </Pressable>
+            ) : (
+              <Pressable accessibilityRole="button" accessibilityLabel="Record a voice note" onPress={() => void recordVoice()} style={styles.round}>
+                <Icon name="mic" size={20} color={colors.text} />
+              </Pressable>
+            )}
           </View>
           )}
         </KeyboardAvoidingView>
@@ -762,6 +793,7 @@ function Post({ p, mine, lit, onVote, onProfile, onLike, onToggleLike, onActions
               {p.text && <Txt size={14}>{p.text}</Txt>}
             </View>
           )}
+          {p.kind === 'voice' && <VoiceBubble id={p.id} uri={p.audio} seconds={p.seconds} mine={right} />}
           {p.kind === 'poll' && <Poll p={p} onVote={onVote} />}
         </Pressable>
         {(likes > 0 || right) && (
@@ -825,7 +857,7 @@ function MessageActions({
     onClose();
     fn(p);
   };
-  const preview = !p ? '' : p.kind === 'poll' ? `📊 ${p.question}` : p.kind === 'photo' ? `📷 ${p.text || 'Photo'}` : p.text;
+  const preview = !p ? '' : p.kind === 'poll' ? `📊 ${p.question}` : p.kind === 'photo' ? `📷 ${p.text || 'Photo'}` : p.kind === 'voice' ? '🎤 Voice note' : p.text;
   return (
     <Sheet open={!!p} onClose={onClose}>
       {p && (

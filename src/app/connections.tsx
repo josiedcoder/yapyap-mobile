@@ -36,7 +36,7 @@ export default function ConnectionsScreen() {
   const query = useQuery({
     queryKey: ['connections', userId, tab],
     enabled: !!userId,
-    queryFn: () => api<{ people: Row[] }>(`/users/${userId}/${tab.toLowerCase()}`),
+    queryFn: () => api<{ people: Row[]; hidden?: boolean }>(`/users/${userId}/${tab.toLowerCase()}`),
   });
   const term = q.trim().toLowerCase();
   const rows = (query.data?.people ?? []).filter((r) => !term || r.person.name.toLowerCase().includes(term) || r.person.handle?.includes(term));
@@ -74,11 +74,15 @@ export default function ConnectionsScreen() {
           keyExtractor={(r) => r.person.id}
           contentContainerStyle={{ paddingBottom: 40 }}
           ListEmptyComponent={
+            query.data?.hidden ? (
+              <Empty icon="lock" title="This list is private" note="Only they can see who follows them and who they follow." />
+            ) : (
             <Empty
               icon="user"
               title={term ? 'No one matches' : tab === 'Followers' ? 'No followers yet' : 'Not following anyone yet'}
               note={mine && !term ? (tab === 'Followers' ? 'Go live and people will start following you.' : 'Follow hosts you like to see their lives first.') : undefined}
             />
+            )
           }
           renderItem={({ item: r }) => {
             const p = r.person;

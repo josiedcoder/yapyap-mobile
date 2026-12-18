@@ -139,7 +139,7 @@ export function ChessGame({ online }: { online?: OnlineTable<ChessMatchState> })
       <View style={styles.screen}>
         <TableBackdrop base="#120E0B" glow="#8A5C36" />
         <SafeAreaView style={{ flex: 1 }}>
-          <GameTop title="Chess" subtitle="You vs the computer" right={<GoLiveButton game="chess" computers={1} />} />
+          <GameTop title="Chess" subtitle="You vs the computer" confirm={false} right={<GoLiveButton game="chess" computers={1} />} />
           <View style={styles.setup}>
             <View style={{ marginBottom: 18 }}>
               <Board size={170} game={new Chess()} flipped={false} />

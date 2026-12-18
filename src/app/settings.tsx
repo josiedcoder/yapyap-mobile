@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -12,7 +12,7 @@ import { ListSkeleton } from '@/components/skeleton';
 import { api, errorMessage } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { placeOf } from '@/lib/place';
-import type { Person } from '@/lib/types';
+import type { Me, Person } from '@/lib/types';
 import { haptics, hapticsEnabled, setHapticsEnabled } from '@/lib/haptics';
 import { openPage } from '@/lib/links';
 import { LANGUAGES, languageChosen, phoneLanguage, setLanguage, t, useLanguage } from '@/lib/i18n';
@@ -27,6 +27,20 @@ export default function SettingsScreen() {
   const styles = useStyles();
   const { me, signedIn, signOut, requireAuth } = useSession();
   const { known, visible, setVisible } = useDiscoverable();
+  const qc = useQueryClient();
+  const saveHideFollows = useMutation({
+    mutationFn: (hideFollows: boolean) => api<Me>('/me', { method: 'PATCH', body: { hideFollows } }),
+    onMutate: (hideFollows) => {
+      const before = qc.getQueryData<Me>(['me'])?.hideFollows;
+      qc.setQueryData<Me>(['me'], (old) => (old ? { ...old, hideFollows } : old));
+      return before;
+    },
+    onError: (e, _v, before) => {
+      qc.setQueryData<Me>(['me'], (old) => (old ? { ...old, hideFollows: before } : old));
+      Alert.alert('Followers and following', errorMessage(e));
+    },
+    onSuccess: (updated) => qc.setQueryData(['me'], updated),
+  });
   const [blockedOpen, setBlockedOpen] = useState(false);
   const blocked = useQuery({ queryKey: ['blocked'], enabled: blockedOpen, queryFn: () => api<{ people: Person[] }>('/me/blocked') });
   const [hapticsOn, setHapticsOn] = useState(hapticsEnabled);
@@ -113,6 +127,14 @@ export default function SettingsScreen() {
                   label="Show me on Discover"
                   sub={visible ? 'People can find you and see your town' : 'You’re hidden. People can still find you by name.'}
                   right={<Toggle value={visible} onChange={setVisible} label="Show me on Discover" />}
+                />
+              )}
+              {me.hideFollows !== undefined && (
+                <ListRow
+                  icon="eyeOff"
+                  label="Hide followers and following"
+                  sub={me.hideFollows ? 'Only you can see who follows you and who you follow' : 'Anyone can open your followers and following lists'}
+                  right={<Toggle value={me.hideFollows} onChange={(on) => saveHideFollows.mutate(on)} label="Hide followers and following" />}
                 />
               )}
               <ListRow icon="pin" label="My town" note={placeOf(me) ?? 'Not set'} onPress={() => router.push('/edit-profile')} />

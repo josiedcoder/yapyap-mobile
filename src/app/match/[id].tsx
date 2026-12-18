@@ -6,13 +6,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { GameLogo } from '@/components/game-logo';
 import { GameTop } from '@/components/game-ui';
 import { MatchTable } from '@/components/match-table';
+import { GameCall } from '@/components/game-call';
 import { Icon } from '@/components/icon';
 import { Button, PersonAvatar, Sheet, Txt } from '@/components/ui';
 import { errorMessage } from '@/lib/api';
 import type { LudoState } from '@/lib/games/ludo';
 import type { WhotState } from '@/lib/games/whot';
 import { haptics } from '@/lib/haptics';
-import { askToPlay, createMatch, MATCH_NAMES, shareMatch, useLiveTables, useMatch, type Match, type MatchPlayer } from '@/lib/match';
+import { askRematch, askToPlay, MATCH_NAMES, RematchContext, shareMatch, useLiveTables, useMatch, type Match, type MatchPlayer } from '@/lib/match';
 import { AlwaysDark } from '@/lib/theme';
 import { palettes } from '@/theme';
 
@@ -48,14 +49,14 @@ function MatchView() {
     }
   };
   const close = () => (router.canGoBack() ? router.back() : router.replace('/games'));
+  // One tap: asks the same people to play again, or says yes when they already asked. Either way, on to the new game.
   const rematch = () =>
     void run(async () => {
       if (!match) return;
-      const others = match.players.filter((p, i) => i > 0 && !p.bot).map((p) => p.person.id);
-      if (!others.length) return close();
-      const next = await createMatch(match.game, others);
+      const next = await askRematch(match.id);
       router.replace({ pathname: '/match/[id]', params: { id: next.id } });
     });
+  const asker = match?.status === 'done' && match.rematch && !match.rematch.meIn ? (match.rematch.ready[0] ?? null) : null;
 
   if (!match) {
     return (
@@ -89,7 +90,14 @@ function MatchView() {
     };
     return (
       <>
-        <MatchTable game={match.game} online={online} />
+        <View style={{ flex: 1 }}>
+          <RematchContext.Provider value={asker}>
+            <MatchTable game={match.game} online={online} />
+          </RematchContext.Provider>
+          {!match.liveId && match.me === 'joined' && (
+            <GameCall matchId={match.id} done={match.status === 'done'} people={match.players.filter((p) => !p.bot && p.seat !== 0).map((p) => p.person)} />
+          )}
+        </View>
         <Sheet open={leaving} onClose={() => setLeaving(false)} title="Leave this match?">
           <Txt size={14} color={palette.muted} style={{ marginBottom: 12 }}>
             The computer plays your seat for the rest of the game, and it counts as a loss.

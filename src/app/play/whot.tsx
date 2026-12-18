@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 're
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SlideIn, TableBackdrop } from '@/components/game-art';
-import { GoLiveButton, OutcomeMoment, useTurnChime } from '@/components/game-ui';
+import { GoLiveButton, OutcomeMoment, RematchAsk, useTurnChime } from '@/components/game-ui';
 import { Icon } from '@/components/icon';
 import { Avatar, Button, Chips, Coin, PersonAvatar, Sheet, Txt } from '@/components/ui';
 import { CardBack, ShapeMark, WhotCard } from '@/components/whot-card';
@@ -386,6 +386,7 @@ export function WhotTable({ online }: { online?: OnlineTable<WhotState> }) {
           )}
         </View>
         <View style={{ gap: 8 }}>
+          {online && <RematchAsk />}
           <Button label={online ? 'Rematch' : 'Play again'} size="lg" block onPress={online ? online.rematch : start} />
           <Button label="Back to games" variant="ghost" block onPress={() => router.back()} />
         </View>

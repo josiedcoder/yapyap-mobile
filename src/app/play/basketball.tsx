@@ -33,7 +33,7 @@ import { newSeed } from '@/lib/games/rng';
 import { resultFor, useReportResult } from '@/lib/game-results';
 import { haptics } from '@/lib/haptics';
 import { useSecondsLeft, type OnlineTable } from '@/lib/match';
-import { playLoop, playSound } from '@/lib/sound';
+import { playSound } from '@/lib/sound';
 import { AlwaysDark } from '@/lib/theme';
 import { fonts, palettes } from '@/theme';
 
@@ -99,12 +99,6 @@ export function Basketball({ online }: { online?: OnlineTable<BasketballState> }
   }
   const view = settled && source && settled.count <= source.count ? settled : source;
 
-  // The crowd, under the whole game.
-  const live = !!view && view.winner === undefined;
-  useEffect(() => {
-    if (!live || embedded) return;
-    return playLoop('pen-crowd', 0.22);
-  }, [live, embedded]);
 
   /** Called when a flight has finished playing. */
   const landed = () => {
@@ -153,7 +147,7 @@ export function Basketball({ online }: { online?: OnlineTable<BasketballState> }
       <View style={styles.screen}>
         <Arena width={width} height={height} />
         <SafeAreaView style={{ flex: 1 }}>
-          <GameTop title="Basketball Shootout" subtitle="You vs the computer" right={<GoLiveButton game="basketball" computers={1} />} />
+          <GameTop title="Basketball Shootout" subtitle="You vs the computer" confirm={false} right={<GoLiveButton game="basketball" computers={1} />} />
           <View style={styles.setup}>
             <GameLogo id="basketball" size={120} />
             <Txt size={30} weight="display" color={palette.white} style={{ textAlign: 'center', marginTop: 14 }}>

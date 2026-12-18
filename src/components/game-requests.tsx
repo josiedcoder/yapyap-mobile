@@ -227,7 +227,7 @@ function MatchRow({ m }: { m: MatchSummary }) {
  * Play online: get matched with anyone looking for a game, share a link, or pick up to three
  * people (anyone on YapLive; people you follow come first).
  */
-export function NewMatchSheet({ open, onClose, game: initial = 'ludo' }: { open: boolean; onClose: () => void; game?: MatchGame }) {
+export function NewMatchSheet({ open, onClose, game: initial = 'ludo', inviteOnly }: { open: boolean; onClose: () => void; game?: MatchGame; inviteOnly?: boolean }) {
   const colors = useColors();
   const styles = useStyles();
   const { me } = useSession();
@@ -296,7 +296,8 @@ export function NewMatchSheet({ open, onClose, game: initial = 'ludo' }: { open:
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title="Play online">
+    <Sheet open={open} onClose={onClose} title={inviteOnly ? 'Invite people' : 'Play online'}>
+      {!inviteOnly && (
       <ScrollView
         ref={slider}
         horizontal
@@ -328,7 +329,9 @@ export function NewMatchSheet({ open, onClose, game: initial = 'ludo' }: { open:
           );
         })}
       </ScrollView>
+      )}
       <View style={{ gap: 8 }}>
+        {!inviteOnly && (
         <Pressable accessibilityRole="button" disabled={!!busy} onPress={() => void go('quick')} style={({ pressed }) => [styles.way, pressed && { opacity: 0.8 }]}>
           <View style={[styles.wayIcon, { backgroundColor: colors.yellow }]}>
             <Icon name="bolt" size={20} color="#121212" strokeWidth={2.4} />
@@ -341,6 +344,7 @@ export function NewMatchSheet({ open, onClose, game: initial = 'ludo' }: { open:
           </View>
           <Icon name="chevron" size={16} color={colors.muted} />
         </Pressable>
+        )}
         <Pressable accessibilityRole="button" disabled={!!busy} onPress={() => void go('link')} style={({ pressed }) => [styles.way, pressed && { opacity: 0.8 }]}>
           <View style={styles.wayIcon}>
             <Icon name="link" size={20} />

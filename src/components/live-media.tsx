@@ -25,3 +25,7 @@ export function CameraPreview({ fallback }: { front: boolean; fallback: ReactNod
 export function useSpeakingIds(): string[] {
   return [];
 }
+
+export function RemoteSound(_: { muted: boolean }) {
+  return null;
+}

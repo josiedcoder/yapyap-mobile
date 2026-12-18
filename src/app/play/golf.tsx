@@ -32,7 +32,7 @@ import { newSeed } from '@/lib/games/rng';
 import { resultFor, useReportResult } from '@/lib/game-results';
 import { haptics } from '@/lib/haptics';
 import { useSecondsLeft, type OnlineTable } from '@/lib/match';
-import { playLoop, playSound } from '@/lib/sound';
+import { playSound } from '@/lib/sound';
 import { AlwaysDark } from '@/lib/theme';
 import { palettes } from '@/theme';
 
@@ -89,12 +89,6 @@ export function Golf({ online }: { online?: OnlineTable<GolfState> }) {
   }
   const view = settled && source && settled.count <= source.count ? settled : source;
 
-  // Crickets and a breeze under the whole game.
-  const live = !!view && view.winner === undefined;
-  useEffect(() => {
-    if (!live || embedded) return;
-    return playLoop('pen-crowd', 0.08);
-  }, [live, embedded]);
 
   const landed = () => {
     setAnim(null);
@@ -143,7 +137,7 @@ export function Golf({ online }: { online?: OnlineTable<GolfState> }) {
       <View style={styles.screen}>
         <Garden width={width} height={height} />
         <SafeAreaView style={{ flex: 1 }}>
-          <GameTop title="Mini Golf" subtitle="You vs the computer" right={<GoLiveButton game="golf" computers={1} />} />
+          <GameTop title="Mini Golf" subtitle="You vs the computer" confirm={false} right={<GoLiveButton game="golf" computers={1} />} />
           <View style={styles.setup}>
             <GameLogo id="golf" size={120} />
             <Txt size={30} weight="display" color={palette.white} style={{ textAlign: 'center', marginTop: 14 }}>

@@ -15,7 +15,10 @@ import { getSocket, useSocketEvent } from '@/lib/realtime';
 import { report } from '@/lib/report';
 import { useSession } from '@/lib/session';
 import { makeStyles, useColors } from '@/lib/theme';
-import { giftEmoji, GIFTS, type DM, type Gift, type Person } from '@/lib/types';
+import { BIG_GIFTS, giftEmoji, GIFTS, seenText, type DM, type Gift, type Person } from '@/lib/types';
+import { GiftFX, type GiftShow } from '@/components/gift-fx';
+import { GiftPop, type GiftPopShow } from '@/components/gift-pop';
+import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming, ZoomIn } from 'react-native-reanimated';
 import { gutter, radius } from '@/theme';
 import { setViewing } from '@/lib/push';
 import { askPremium } from '@/lib/premium';
@@ -49,6 +52,15 @@ export default function ChatScreen() {
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const patch = (fn: (old: Thread) => Thread) => qc.setQueryData<Thread>(key, (old) => (old ? fn(old) : old));
+  // Gifts play when they arrive or go out: big ones full screen, small ones pop up in the middle.
+  const [bigShows, setBigShows] = useState<GiftShow[]>([]);
+  const [pops, setPops] = useState<GiftPopShow[]>([]);
+  const celebrate = (m: DM) => {
+    if (!m.gift) return;
+    const key = `${m.id}-${Date.now()}`;
+    if (BIG_GIFTS.has(m.gift.id)) setBigShows((q) => [...q, { key, gift: { id: m.gift!.id, name: m.gift!.name }, from: m.mine ? null : (t?.person ?? null), count: 1 }].slice(-6));
+    else setPops((q) => [...q, { key, giftId: m.gift!.id, name: m.gift!.name, label: m.mine ? `You sent a ${m.gift!.name}` : `${t?.person.name ?? 'They'} sent you a ${m.gift!.name}` }].slice(-6));
+  };
   const append = (m: DM) => patch((old) => (old.messages.some((x) => x.id === m.id) ? old : { ...old, messages: [...old.messages, m] }));
 
 
@@ -57,6 +69,7 @@ export default function ChatScreen() {
     setTyping(false);
     setSeen(false);
     append(e.message);
+    celebrate(e.message);
     void api(`/conversations/${id}/read`, { method: 'POST' }).catch(() => {});
   });
   useSocketEvent<{ from: string; conversationId?: string }>('typing', (e) => {
@@ -105,6 +118,7 @@ export default function ChatScreen() {
     try {
       const m = await api<DM>(`/conversations/${id}/messages`, { method: 'POST', body });
       append(m);
+      celebrate(m);
       setSeen(false);
       if (!body.giftId && access?.locked) {
         // That message used a free chat (or Premium); it's open now.
@@ -244,7 +258,7 @@ export default function ChatScreen() {
               {p.premium && <PremiumBadge size={13} />}
             </View>
             <Txt size={12} color={typing || p.online ? colors.success : colors.muted}>
-              {typing ? 'typing…' : p.online ? 'Online now' : `@${p.handle}`}
+              {typing ? 'typing…' : (seenText(p) ?? `@${p.handle}`)}
             </Txt>
           </View>
         </Pressable>
@@ -272,7 +286,7 @@ export default function ChatScreen() {
                   {m.day}
                 </Txt>
               )}
-              <Bubble m={m} lastInRun={t.messages[i + 1]?.mine !== m.mine} seen={seen && m === last && m.mine} />
+              <Bubble m={m} lastInRun={t.messages[i + 1]?.mine !== m.mine} seen={seen && m === last && m.mine} onReplay={celebrate} />
             </View>
           ))}
           {!t.accepted && !t.isRequest && t.messages.some((m) => m.mine) && (
@@ -415,25 +429,43 @@ export default function ChatScreen() {
         </View>
         <Button label="Cancel" variant="ghost" block onPress={() => setMenu(false)} haptic={false} />
       </Sheet>
+      <GiftPop show={pops[0] ?? null} onDone={() => setPops((q) => q.slice(1))} />
+      <GiftFX show={bigShows[0] ?? null} onDone={() => setBigShows((q) => q.slice(1))} />
     </SafeAreaView>
   );
 }
 
-function Bubble({ m, lastInRun, seen }: { m: DM; lastInRun: boolean; seen: boolean }) {
+/** The gift in its card, gently bobbing and tilting so it feels alive. */
+function BobbingGift({ id }: { id: string }) {
+  const t = useSharedValue(0);
+  useEffect(() => {
+    t.value = withRepeat(withSequence(withTiming(1, { duration: 900 }), withTiming(0, { duration: 900 })), -1);
+  }, [t]);
+  const style = useAnimatedStyle(() => ({ transform: [{ translateY: -4 * t.value }, { rotate: `${(t.value - 0.5) * 12}deg` }, { scale: 1 + 0.08 * t.value }] }));
+  return (
+    <Animated.View style={style}>
+      <Txt size={30}>{giftEmoji[id] ?? '🎁'}</Txt>
+    </Animated.View>
+  );
+}
+
+function Bubble({ m, lastInRun, seen, onReplay }: { m: DM; lastInRun: boolean; seen: boolean; onReplay?: (m: DM) => void }) {
   const colors = useColors();
   const styles = useStyles();
   const mine = m.mine;
   if (m.gift) {
     return (
-      <View style={[styles.giftCard, mine ? styles.right : styles.left]}>
-        <Txt size={28}>{giftEmoji[m.gift.id] ?? '🎁'}</Txt>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Play the ${m.gift.name} again`} onPress={() => onReplay?.(m)}>
+      <Animated.View entering={ZoomIn.springify().damping(12)} style={[styles.giftCard, mine ? styles.right : styles.left]}>
+        <BobbingGift id={m.gift.id} />
         <View>
           <Txt weight="bold">{mine ? `You sent a ${m.gift.name}` : `Sent you a ${m.gift.name}`}</Txt>
           <Txt size={12} color={colors.muted}>
             {m.gift.coins} coins · {m.time}
           </Txt>
         </View>
-      </View>
+      </Animated.View>
+      </Pressable>
     );
   }
   return (

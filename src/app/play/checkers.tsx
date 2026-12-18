@@ -153,7 +153,7 @@ export function CheckersGame({ online }: { online?: OnlineTable<CheckersState> }
       <View style={styles.screen}>
         <TableBackdrop base="#0A120D" glow="#2F6B45" />
         <SafeAreaView style={{ flex: 1 }}>
-          <GameTop title="Checkers" subtitle="You vs the computer" right={<GoLiveButton game="checkers" computers={1} />} />
+          <GameTop title="Checkers" subtitle="You vs the computer" confirm={false} right={<GoLiveButton game="checkers" computers={1} />} />
           <View style={styles.setup}>
             <View style={{ marginBottom: 18 }}>
               <Board size={170} board={newCheckers().board} />

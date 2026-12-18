@@ -6,6 +6,7 @@ import { FlatList, Pressable, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { Chips, Coin, Empty, PersonAvatar, PremiumBadge, Star, TextTabs, Txt, VerifiedTick } from '@/components/ui';
 import { ListSkeleton } from '@/components/skeleton';
+import { PlayInviteSheet } from '@/components/play-invite';
 import { PullRefresh } from '@/components/pull-refresh';
 import { games as gameList } from '@/data/sample';
 import { api } from '@/lib/api';
@@ -53,7 +54,13 @@ export function RankingsBoard({ kinds = RANKING_KINDS, bottom = 0 }: { kinds?: r
   const top = rows.slice(0, 3);
   const rest = rows.slice(3);
   const mine = me ? rows.find((r) => r.person.id === me.id) : undefined;
-  const open = (id: string) => router.push({ pathname: '/user/[id]', params: { id } });
+  // Tapping someone opens their quick menu: invite them to play, or see their profile. Yourself: your profile.
+  const [picked, setPicked] = useState<Person | null>(null);
+  const open = (id: string) => {
+    const person = rows.find((r) => r.person.id === id)?.person;
+    if (!person || person.id === me?.id) return void router.push({ pathname: '/user/[id]', params: { id } });
+    setPicked(person);
+  };
   const note = t === 'hosts' ? 'Gold earned from gifts' : t === 'gifters' ? 'Coins spent on gifts' : 'Wins in games on YapLive';
 
   return (
@@ -134,6 +141,7 @@ export function RankingsBoard({ kinds = RANKING_KINDS, bottom = 0 }: { kinds?: r
           )}
         />
       )}
+      <PlayInviteSheet person={picked} onClose={() => setPicked(null)} />
       {mine && (
         <View style={[styles.me, { bottom: bottom + 16 }]}>
           <Txt size={15} weight="display" style={{ width: 28 }}>

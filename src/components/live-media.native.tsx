@@ -141,3 +141,18 @@ export function useSpeakingIds() {
   }, [room]);
   return ids;
 }
+
+/** Turns the live's sound off or on for this viewer: everyone they hear, including people who join later. */
+export function RemoteSound({ muted }: { muted: boolean }) {
+  const room = useContext(RoomContext);
+  useEffect(() => {
+    if (!room) return;
+    const apply = () => room.remoteParticipants.forEach((p) => p.setVolume(muted ? 0 : 1));
+    apply();
+    room.on(RoomEvent.TrackSubscribed, apply);
+    return () => {
+      room.off(RoomEvent.TrackSubscribed, apply);
+    };
+  }, [room, muted]);
+  return null;
+}

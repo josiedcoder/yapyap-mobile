@@ -2,8 +2,9 @@ import { Image, type ImageSource } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { router } from 'expo-router';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
+  Keyboard,
   Modal,
   Platform,
   Pressable,
@@ -753,9 +754,20 @@ export function Field({ label, hint, style, ...input }: TextInputProps & { label
 /** Bottom sheet over a dimmed backdrop. */
 export function Sheet({ open, onClose, children, title }: { open: boolean; onClose: () => void; children: ReactNode; title?: string }) {
   const styles = useStyles();
+  // On close, put the keyboard away first and take the sheet down a moment later: tearing an
+  // iOS modal down while a search field in it still has the keyboard can crash the app.
+  const [shown, setShown] = useState(open);
+  if (open && !shown) setShown(true);
+  useEffect(() => {
+    if (open || !shown) return;
+    const typing = Keyboard.isVisible();
+    Keyboard.dismiss();
+    const timer = setTimeout(() => setShown(false), typing ? 250 : 0);
+    return () => clearTimeout(timer);
+  }, [open, shown]);
   return (
     // Translucent bars let the keyboard library see the keyboard inside the modal on Android.
-    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+    <Modal visible={shown} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
       <KeyboardAvoidingView behavior="padding">
       <SafeAreaView edges={['bottom']} style={styles.sheet}>

@@ -125,7 +125,7 @@ function DrawGuess() {
       <View style={styles.screen}>
         <LinearGradient colors={['#123236', '#0D0D0F']} style={StyleSheet.absoluteFill} />
         <SafeAreaView style={{ flex: 1 }}>
-          <GameTop title="Draw & Guess" subtitle="You vs the computer" />
+          <GameTop title="Draw & Guess" subtitle="You vs the computer" confirm={false} />
           <View style={styles.setup}>
             <View style={[styles.canvas, { width: 170, height: 170 }]}>
               <Svg width={170} height={170} viewBox="0 0 100 100">

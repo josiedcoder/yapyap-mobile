@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Animated, BackHandler, Easing, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { Icon } from '@/components/icon';
@@ -10,7 +10,7 @@ import type { Person } from '@/data/sample';
 import { api } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { useSession } from '@/lib/session';
-import type { MatchGame } from '@/lib/match';
+import { useRematchAsker, type MatchGame } from '@/lib/match';
 import { playSound } from '@/lib/sound';
 import { palettes } from '@/theme';
 
@@ -18,10 +18,31 @@ import { palettes } from '@/theme';
 const palette = palettes.dark;
 
 /** Close button, title and a line under it. Same on every game. */
-export function GameTop({ title, subtitle, right, onClose }: { title: string; subtitle?: string; right?: ReactNode; onClose?: () => void }) {
+export function GameTop({ title, subtitle, right, onClose, confirm = true }: { title: string; subtitle?: string; right?: ReactNode; onClose?: () => void; confirm?: boolean }) {
+  // Games close only from the ×, and only after you say so (the swipe is off for game screens).
+  const close = () => {
+    if (onClose) return onClose();
+    if (!confirm) return router.back();
+    Alert.alert('Leave this game?', 'Your game so far won’t be saved.', [
+      { text: 'Keep playing', style: 'cancel' },
+      { text: 'Leave', style: 'destructive', onPress: () => router.back() },
+    ]);
+  };
+  const closeRef = useRef(close);
+  useEffect(() => {
+    closeRef.current = close;
+  });
+  // Android's back button asks the same way.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      closeRef.current();
+      return true;
+    });
+    return () => sub.remove();
+  }, []);
   return (
     <View style={styles.top}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Leave game" onPress={onClose ?? (() => router.back())} hitSlop={8} style={styles.round}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Leave game" onPress={close} hitSlop={8} style={styles.round}>
         <Icon name="x" color={palette.white} />
       </Pressable>
       <View style={{ flex: 1, alignItems: 'center' }}>
@@ -99,6 +120,21 @@ export function PlayerChip({ person, you, cpu, active, children }: { person: Per
   );
 }
 
+/** On the result sheet when the other player already asked to play again: one tap and it starts. */
+export function RematchAsk() {
+  const asker = useRematchAsker();
+  if (!asker) return null;
+  return (
+    <View style={styles.rematch}>
+      <PersonAvatar person={asker} size={30} ring="transparent" />
+      <Txt weight="bold" color={palette.white} style={{ flex: 1 }} numberOfLines={2}>
+        {`${asker.name} wants a rematch`}
+      </Txt>
+      <Icon name="swords" size={18} color={palette.yellow} />
+    </View>
+  );
+}
+
 /** End of game: who won, any coins, play again or leave. */
 export function ResultSheet({
   open,
@@ -158,6 +194,7 @@ export function ResultSheet({
         </View>
       )}
       <View style={{ gap: 8 }}>
+        <RematchAsk />
         <Button label={againLabel} size="lg" block onPress={onAgain} />
         <Button label="Back to games" variant="ghost" block onPress={() => router.back()} />
       </View>
@@ -324,6 +361,7 @@ export function Die({ value, color, glow, tumbling }: { value: number; color: st
 }
 
 const styles = StyleSheet.create({
+  rematch: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1.5, borderColor: palette.yellow, backgroundColor: 'rgba(255,210,31,0.08)' },
   top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingTop: 4, height: 52 },
   round: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.25)' },
   side: { minWidth: 40, alignItems: 'flex-end' },

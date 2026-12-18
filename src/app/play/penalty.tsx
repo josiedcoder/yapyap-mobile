@@ -11,7 +11,7 @@ import { resultFor, useReportResult } from '@/lib/game-results';
 import type { PenaltyKick, PenaltyState } from '@/lib/games/penalty';
 import { haptics } from '@/lib/haptics';
 import { useSecondsLeft, type OnlineTable } from '@/lib/match';
-import { playLoop, playSound, preloadSounds } from '@/lib/sound';
+import { playSound, preloadSounds } from '@/lib/sound';
 import { AlwaysDark } from '@/lib/theme';
 import { fonts, palettes } from '@/theme';
 
@@ -148,7 +148,6 @@ export function Shootout({ online }: { online?: OnlineTable<PenaltyState> }) {
   const dive = useRef<Point | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const strides = useRef<ReturnType<typeof setInterval> | null>(null);
-  const stopCrowd = useRef<(() => void) | null>(null);
 
   const winner = st ? (st.winner === undefined ? null : st.winner) : kicks ? decided(kicks) : null;
   const over = winner !== null && (online ? phase === 'await' && !replay : phase !== 'result' && phase !== 'flight' && phase !== 'runup');
@@ -183,19 +182,8 @@ export function Shootout({ online }: { online?: OnlineTable<PenaltyState> }) {
     return () => {
       pending.forEach(clearTimeout);
       if (strides.current) clearInterval(strides.current);
-      stopCrowd.current?.();
     };
   }, []);
-
-  // The crowd hums while a shootout's on.
-  useEffect(() => {
-    if (!kicks || over || embedded) {
-      stopCrowd.current?.();
-      stopCrowd.current = null;
-      return;
-    }
-    if (!stopCrowd.current) stopCrowd.current = playLoop('pen-crowd', 0.45);
-  }, [kicks, over, embedded]);
 
   // The keeper shifts his weight while he waits.
   useEffect(() => {
@@ -519,7 +507,7 @@ export function Shootout({ online }: { online?: OnlineTable<PenaltyState> }) {
     return (
       <View style={styles.screen}>
         <SafeAreaView style={{ flex: 1 }}>
-          <GameTop title="Penalty Shootout" subtitle="You vs the computer" right={<GoLiveButton game="penalty" computers={1} />} />
+          <GameTop title="Penalty Shootout" subtitle="You vs the computer" confirm={false} right={<GoLiveButton game="penalty" computers={1} />} />
           <View style={styles.setup}>
             <View style={styles.preview}>
               <Image source={stands} style={StyleSheet.absoluteFill} resizeMode="cover" />

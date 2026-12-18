@@ -86,9 +86,10 @@ export default function GameScreen() {
   const [invited, setInvited] = useState<Set<string>>(new Set());
   const [searching, setSearching] = useState(false);
   const [online, setOnline] = useState(false);
-  const { requireAuth } = useSession();
+  const { requireAuth, me } = useSession();
   const board = [...leaderboard].sort((a) => (a.gameId === game.id ? -1 : 1));
   const rooms = gameRooms.filter((r) => r.gameId === game.id);
+  const realPeople = mode === 'anyone' || mode === 'online';
 
   const play = () => {
     const route = practice[game.id];
@@ -111,7 +112,7 @@ export default function GameScreen() {
   return (
     <SafeAreaView style={styles.screen}>
       <Header>
-        <CoinBalance amount="1,250" />
+        <CoinBalance amount={(me?.coins ?? 0).toLocaleString()} />
       </Header>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
         <View style={styles.hero}>
@@ -224,8 +225,9 @@ export default function GameScreen() {
           </>
         )}
 
-        {!game.comingSoon && <SectionHeader title="Leaderboard" action="This week" />}
-        {!game.comingSoon && (
+        {/* Playing real people: the choice and its button are all that matter here. */}
+        {!game.comingSoon && !realPeople && <SectionHeader title="Leaderboard" action="This week" />}
+        {!game.comingSoon && !realPeople && (
         <View style={styles.board}>
           {board.map((l, i) => (
             <Pressable key={l.person.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/user/[id]', params: { id: l.person.id } })} style={[styles.boardRow, i < board.length - 1 && styles.line]}>
@@ -248,7 +250,7 @@ export default function GameScreen() {
 
       {!game.comingSoon && (
         <View style={styles.footer}>
-          <Button label={mode === 'cpu' ? 'Play' : mode === 'quick' ? 'Find a match' : mode === 'live' ? 'Go live with it' : mode === 'join' ? 'Watch and play' : 'Invite friends'} size="lg" block haptic="press" onPress={play} />
+          <Button label={mode === 'cpu' ? 'Play' : mode === 'quick' ? 'Find a match' : mode === 'anyone' ? 'Find a player' : mode === 'online' ? 'Invite people' : mode === 'live' ? 'Go live with it' : mode === 'join' ? 'Watch and play' : 'Invite friends'} size="lg" block haptic="press" onPress={play} />
         </View>
       )}
 
@@ -298,7 +300,7 @@ export default function GameScreen() {
         </View>
         <Button label="Cancel" variant="ghost" block onPress={() => setSearching(false)} />
       </Sheet>
-      {isMatchGame(game.id) && <NewMatchSheet open={online} onClose={() => setOnline(false)} game={game.id} />}
+      {isMatchGame(game.id) && <NewMatchSheet open={online} onClose={() => setOnline(false)} game={game.id} inviteOnly />}
     </SafeAreaView>
   );
 }

@@ -163,7 +163,7 @@ export function SnakesAndLadders({ online }: { online?: OnlineTable<SnakesState>
       <View style={styles.screen}>
         <TableBackdrop base="#0C1410" glow="#3F7A4E" />
         <SafeAreaView style={{ flex: 1 }}>
-          <GameTop title="Snakes & Ladders" subtitle="You vs the computer" right={<GoLiveButton game="snakes" computers={opponentOptions.indexOf(opponents) + 1} />} />
+          <GameTop title="Snakes & Ladders" subtitle="You vs the computer" confirm={false} right={<GoLiveButton game="snakes" computers={opponentOptions.indexOf(opponents) + 1} />} />
           <View style={styles.setup}>
             <View style={{ marginBottom: 18 }}>
               <Board size={170} positions={[]} />

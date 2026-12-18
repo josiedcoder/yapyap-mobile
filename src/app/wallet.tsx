@@ -213,7 +213,7 @@ export default function WalletScreen() {
               <Button label="Cash out" size="md" style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={() => router.push('/cash-out')} />
             </View>
             <Txt size={12} color={colors.muted} style={{ paddingHorizontal: gutter, marginTop: 10, lineHeight: 17 }}>
-              Every coin someone spends on you earns you 1 Gold. You keep {Math.round((w.creatorShare ?? 0.6) * 100)}% of what gifts are worth, about ₦{w.starValue.toFixed(2)} per Gold.
+              Every coin someone spends on you earns you 1 Gold. You keep {Math.round((w.creatorShare ?? 0.7) * 100)}% of what gifts are worth, about ₦{w.starValue.toFixed(2)} per Gold.
             </Txt>
 
             <SectionHeader title="What you’ve earned" />

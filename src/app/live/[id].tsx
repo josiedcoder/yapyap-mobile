@@ -10,7 +10,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Entrance } from '@/components/entrance';
 import { GiftFX, type GiftShow } from '@/components/gift-fx';
 import { Icon, type IconName } from '@/components/icon';
-import { LiveMedia, ParticipantVideo } from '@/components/live-media';
+import { LiveMedia, ParticipantVideo, RemoteSound, useLocalControls } from '@/components/live-media';
 import { DICE_ROW, GAME_STRIP, LiveGameStage, useLiveGame } from '@/components/live-game';
 import { PkStage, usePk } from '@/components/pk';
 import { AvatarStack, Button, Coin, CoinBalance, Media, PersonAvatar, Star, StarCount, Txt, GOLD, PremiumBadge } from '@/components/ui';
@@ -72,6 +72,10 @@ function LiveRoomScreenBody() {
   const [draft, setDraft] = useState('');
   const [following, setFollowing] = useState(false);
   const [giftsOpen, setGiftsOpen] = useState(false);
+  // Viewer choices from More, kept while the app is open: a clear screen, gift effects, the live's sound.
+  const [clean, setClean] = useState(false);
+  const [effects, setEffects] = useState(viewerPrefs.effects);
+  const [muted, setMuted] = useState(viewerPrefs.muted);
   const [rankOpen, setRankOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [stars, setStars] = useState(0);
@@ -162,6 +166,7 @@ function LiveRoomScreenBody() {
     const key = `${Date.now()}-${Math.random()}`;
     addMessage({ id: key, kind: 'gift', text: `sent ${g.count > 1 ? `${g.count} ` : 'a '}${g.gift.name}${g.count > 1 ? 's' : ''}`, user: g.from });
     // Big gifts get the full-screen show instead of the small bubble.
+    if (!viewerPrefs.effects) return void qc.invalidateQueries({ queryKey: ['live', id] });
     if (!BIG_GIFTS.has(g.gift.id)) {
       setBanners((b) => [...b.slice(-2), { ...g, key }]);
       setTimeout(() => setBanners((b) => b.filter((x) => x.key !== key)), 3800);
@@ -354,7 +359,7 @@ function LiveRoomScreenBody() {
             </View>
           </View>
 
-          <View style={[styles.meta, gameOn && { display: 'none' }]}>
+          <View style={[styles.meta, (gameOn || clean) && { display: 'none' }]}>
             <MetaPill icon="music" label={live.house ? liveTitle(live) : (live.title ?? live.category)} />
             {top[0] && <MetaPill icon="trophy" label={`Top gifter: ${top[0].person.name}`} onPress={() => setRankOpen(true)} />}
           </View>
@@ -379,12 +384,12 @@ function LiveRoomScreenBody() {
           ) : null}
 
           <View style={[{ flex: 1 }, full && { justifyContent: 'flex-end' }]}>
-            <ScrollView showsVerticalScrollIndicator={false} ref={scroll} style={full ? styles.chatOnVideo : { flex: 1 }} contentContainerStyle={styles.chat} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
+            <ScrollView showsVerticalScrollIndicator={false} ref={scroll} style={[full ? styles.chatOnVideo : { flex: 1 }, clean && { opacity: 0 }]} pointerEvents={clean ? 'none' : 'auto'} contentContainerStyle={styles.chat} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
               {chat.map((m) => (
                 <Message key={m.id} m={m} />
               ))}
             </ScrollView>
-            <View pointerEvents="none" style={styles.banners}>
+            <View pointerEvents="none" style={[styles.banners, clean && { display: 'none' }]}>
               {banners.map((b) => (
                 <Animated.View key={b.key} entering={FadeInLeft.springify().damping(14)} exiting={FadeOutUp} style={styles.banner}>
                   {b.from && <PersonAvatar person={b.from} size={30} ring="transparent" />}
@@ -408,6 +413,16 @@ function LiveRoomScreenBody() {
             </View>
           </View>
 
+          {myStage === 'on' && !d.isHost && (
+            <StageControls
+              onLeave={() =>
+                Alert.alert('Leave the stage?', 'You’ll keep watching the live.', [
+                  { text: 'Stay', style: 'cancel' },
+                  { text: 'Leave', style: 'destructive', onPress: () => void askStage() },
+                ])
+              }
+            />
+          )}
           <View style={styles.bar}>
             <TextInput
               value={draft}
@@ -419,10 +434,11 @@ function LiveRoomScreenBody() {
               returnKeyType="send"
               style={styles.say}
             />
-            {isGroup && !d.isHost && (
+            {clean && <RoundButton icon="eye" label="Show chat and gifts" active onPress={() => setClean(false)} />}
+            {isGroup && !d.isHost && myStage !== 'on' && (
               <RoundButton
-                icon={myStage === 'on' ? 'mic-off' : 'mic'}
-                label={myStage === 'on' ? 'Leave the stage' : myStage === 'requested' ? 'Asked to join' : 'Ask to join the stage'}
+                icon="mic"
+                label={myStage === 'requested' ? 'Asked to join' : 'Ask to join the stage'}
                 active={myStage === 'requested'}
                 onPress={askStage}
               />
@@ -443,7 +459,8 @@ function LiveRoomScreenBody() {
         </KeyboardAvoidingView>
 
         <Entrance liveId={id} onEnter={(u) => addMessage({ id: `enter-${u.id}-${Date.now()}`, kind: 'join', text: '', user: u })} />
-        <GiftFX show={shows[0] ?? null} onDone={() => setShows((q) => q.slice(1))} />
+        <GiftFX show={effects ? (shows[0] ?? null) : null} onDone={() => setShows((q) => q.slice(1))} />
+        <RemoteSound muted={muted} />
 
         {ended && <EndedOverlay live={live} following={following} onFollow={toggleFollow} isHost={d.isHost} gameId={liveGame.game?.status === 'playing' ? liveGame.game.id : undefined} />}
 
@@ -458,7 +475,25 @@ function LiveRoomScreenBody() {
           onSend={sendGift}
         />
         <RankSheet open={rankOpen} onClose={() => setRankOpen(false)} gifters={top} stars={stars} />
-        <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} live={live} requireAuth={requireAuth} />
+        <MoreSheet
+          open={moreOpen}
+          onClose={() => setMoreOpen(false)}
+          live={live}
+          requireAuth={requireAuth}
+          clean={clean}
+          onClean={() => setClean((c) => !c)}
+          effects={effects}
+          onEffects={() => {
+            viewerPrefs.effects = !effects;
+            setEffects(!effects);
+            if (effects) setShows([]);
+          }}
+          muted={muted}
+          onMute={() => {
+            viewerPrefs.muted = !muted;
+            setMuted(!muted);
+          }}
+        />
         <StageAskSheet
           open={!!stageAsk && myStage !== 'on'}
           host={live.host}
@@ -685,32 +720,83 @@ function RankSheet({ open, onClose, gifters, stars }: { open: boolean; onClose: 
   );
 }
 
-function MoreSheet({ open, onClose, live, requireAuth }: { open: boolean; onClose: () => void; live: Live; requireAuth: (r?: string) => boolean }) {
+type MoreProps = {
+  open: boolean;
+  onClose: () => void;
+  live: Live;
+  requireAuth: (r?: string) => boolean;
+  clean: boolean;
+  onClean: () => void;
+  effects: boolean;
+  onEffects: () => void;
+  muted: boolean;
+  onMute: () => void;
+};
+
+function MoreSheet({ open, onClose, live, requireAuth, clean, onClean, effects, onEffects, muted, onMute }: MoreProps) {
   const styles = useStyles();
   const reportLive = () => {
     onClose();
     if (!requireAuth('report a live')) return;
     report('live', live.id, 'Report this live');
   };
+  const pick = (fn: () => void) => () => {
+    haptics.select();
+    fn();
+    onClose();
+  };
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} />
       <SafeAreaView edges={['bottom']} style={styles.sheet}>
-        <Button
-          label="Share this live"
-          icon="share"
-          variant="ghost"
-          block
-          onPress={() => {
-            onClose();
-            void Share.share({ message: `${live.host.name} is live on YapLive: ${live.title ?? ''}`.trim() });
-          }}
-        />
-        <Button label="Report" icon="flag" variant="ghost" block onPress={reportLive} />
+        <View style={styles.moreGrid}>
+          <MoreTool
+            icon="share"
+            label="Share"
+            onPress={pick(() => void Share.share({ message: `${live.host.name} is live on YapLive: ${live.title ?? ''}`.trim() }))}
+          />
+          <MoreTool icon={clean ? 'eye' : 'eyeOff'} label={clean ? 'Show chat' : 'Clear screen'} on={clean} onPress={pick(onClean)} />
+          <MoreTool icon="sparkle" label={effects ? 'Gift effects on' : 'Gift effects off'} on={!effects} onPress={pick(onEffects)} />
+          <MoreTool icon={muted ? 'volume-off' : 'volume'} label={muted ? 'Sound off' : 'Sound on'} on={muted} onPress={pick(onMute)} />
+          <MoreTool icon="flag" label="Report" onPress={reportLive} />
+        </View>
       </SafeAreaView>
     </Modal>
   );
 }
+
+function MoreTool({ icon, label, on, onPress }: { icon: IconName; label: string; on?: boolean; onPress: () => void }) {
+  const colors = useColors();
+  const styles = useStyles();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.moreTool}>
+      <View style={[styles.moreIcon, on && { backgroundColor: colors.yellow }]}>
+        <Icon name={icon} color={on ? colors.onYellow : colors.text} />
+      </View>
+      <Txt size={11} weight="semibold" numberOfLines={2} style={{ textAlign: 'center' }}>
+        {label}
+      </Txt>
+    </Pressable>
+  );
+}
+
+/** A guest's own controls while on stage: mic, camera, flip, leave. */
+function StageControls({ onLeave }: { onLeave: () => void }) {
+  const c = useLocalControls();
+  return (
+    <View style={stageRow}>
+      <MoreTool icon={c.micOn ? 'mic' : 'mic-off'} label={c.micOn ? 'Mute' : 'Unmute'} on={!c.micOn} onPress={() => (haptics.select(), c.toggleMic())} />
+      <MoreTool icon="video" label={c.camOn ? 'Camera on' : 'Camera off'} on={!c.camOn} onPress={() => (haptics.select(), c.toggleCamera())} />
+      {c.camOn && <MoreTool icon="flip" label="Flip" onPress={() => (haptics.select(), void c.flip())} />}
+      <MoreTool icon="logout" label="Leave stage" onPress={onLeave} />
+    </View>
+  );
+}
+
+const stageRow = { flexDirection: 'row', justifyContent: 'center', gap: 18, paddingTop: 8 } as const;
+
+/** What a viewer chose in More, kept for the rest of the session. */
+const viewerPrefs = { effects: true, muted: false };
 
 function MetaPill({ icon, label, onPress }: { icon: IconName; label: string; onPress?: () => void }) {
   const styles = useStyles();
@@ -881,6 +967,9 @@ const useStyles = makeStyles((colors) => ({
   banner: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 4, paddingRight: 12, height: 42, borderRadius: 21, backgroundColor: 'rgba(255,159,28,0.92)', maxWidth: 300 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 8 },
   say: { outlineWidth: 0, flex: 1, minWidth: 0, height: 44, borderRadius: radius.pill, backgroundColor: GLASS, color: colors.text, paddingHorizontal: 16, fontSize: 14 },
+  moreGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 16, paddingVertical: 8 },
+  moreTool: { width: 64, alignItems: 'center', gap: 6 },
+  moreIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
   round: { width: 44, height: 44, borderRadius: 22, backgroundColor: GLASS, alignItems: 'center', justifyContent: 'center' },
   shadeTop: { position: 'absolute', top: 0, left: 0, right: 0, height: 200 },
   shadeBottom: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 380 },
