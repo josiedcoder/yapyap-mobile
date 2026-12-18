@@ -1,10 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setGamePlayer } from '@/data/sample';
 import { focusManager, QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 import { api, loadTokens, onTokens, setTokens, type Tokens } from './api';
+import { liveScreen, miniLive } from './mini-live';
 import { useSocketEvent } from './realtime';
 import type { Me, Person } from './types';
 import { unregisterPush } from './push';
@@ -139,7 +140,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const requireAuth = useCallback(
     (reason?: string) => {
       if (signedIn) return true;
-      router.push({ pathname: '/sign-up', params: reason ? { reason } : {} });
+      openSignUp(reason ? { reason } : {});
       return false;
     },
     [signedIn],
@@ -167,6 +168,44 @@ export function useSession() {
   const s = useContext(Ctx);
   if (!s) throw new Error('useSession outside SessionProvider');
   return s;
+}
+
+/**
+ * Opens sign-up as a screen of its own: a live that's open is closed first (no floating
+ * window, no sound behind the form), then sign-up opens once it's gone, since on iOS a modal
+ * opened while another is closing gets lost.
+ */
+/**
+ * Sign-up and sign-in screens never ask someone who's already in: if one comes back into view
+ * after signing up, it moves on to profile setup (or home) instead. The pause lets the screen's
+ * own move after signing in happen first.
+ */
+export function useLeaveAuthWhenSignedIn() {
+  const { signedIn, me } = useSession();
+  const focused = useIsFocused();
+  const setupDone = me?.profileDone !== false;
+  useEffect(() => {
+    if (!signedIn || !focused) return;
+    const timer = setTimeout(() => {
+      if (!setupDone) router.replace('/profile-setup');
+      else if (router.canDismiss()) router.dismissAll();
+      else router.replace('/');
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [signedIn, focused, setupDone]);
+}
+
+let signUpOpenedAt = 0;
+export function openSignUp(params: Record<string, string> = {}) {
+  // Once at a time: closing the live changes the screen, which can ask again straight away.
+  if (Date.now() - signUpOpenedAt < 1500) return;
+  signUpOpenedAt = Date.now();
+  miniLive.close();
+  if (!liveScreen.isOpen()) return void router.push({ pathname: '/sign-up', params });
+  liveScreen.dropFloating();
+  if (router.canGoBack()) router.back();
+  else router.replace('/');
+  setTimeout(() => router.push({ pathname: '/sign-up', params }), 450);
 }
 
 /** The person playing games and the like: the signed-in user, or "You" for a guest. */

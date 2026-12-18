@@ -119,7 +119,7 @@ export default function UserScreen() {
   const setTick = () => {
     setMenu(false);
     const give = !person.verified;
-    Alert.alert(give ? `Give ${person.name} a blue tick?` : `Remove ${person.name}'s blue tick?`, give ? 'They get a notification, and they can host events in person.' : 'They can verify again with selfies.', [
+    Alert.alert(give ? `Give ${person.name} a blue tick?` : `Remove ${person.name}'s blue tick?`, give ? 'They get a notification, and they can host events in person.' : 'They can ask for it again from Get verified.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: give ? 'Give tick' : 'Remove tick',

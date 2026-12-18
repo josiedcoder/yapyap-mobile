@@ -174,7 +174,7 @@ export default function CreateEventScreen() {
               <View style={{ flex: 1, gap: 2 }}>
                 <Txt weight="bold">Get verified to host in person</Txt>
                 <Txt size={12} color={colors.muted} style={{ lineHeight: 17 }}>
-                  People meet you face to face, so in-person hosts need the blue tick. It takes two selfies.
+                  People meet you face to face, so in-person hosts need the blue tick. Send a short face video and your ID.
                 </Txt>
               </View>
               <Button label="Verify" variant="light" size="sm" onPress={() => router.push('/verify')} />

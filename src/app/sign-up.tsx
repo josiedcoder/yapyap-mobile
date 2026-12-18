@@ -12,7 +12,7 @@ import { clips, photos, scenes } from '@/data/sample';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { openPage } from '@/lib/links';
-import { useSession } from '@/lib/session';
+import { useLeaveAuthWhenSignedIn, useSession } from '@/lib/session';
 import { AlwaysDark, makeStyles, useColors } from '@/lib/theme';
 import type { Me } from '@/lib/types';
 import type { Tokens } from '@/lib/api';
@@ -22,6 +22,7 @@ type AuthResult = { user: Me; tokens: Tokens; isNew: boolean };
 
 /** Sign up or sign in. Opens on a gated action (with why), or after the guest time is up. */
 export default function SignUpScreen() {
+  useLeaveAuthWhenSignedIn();
   return (
     <AlwaysDark>
       <SignUpBody />

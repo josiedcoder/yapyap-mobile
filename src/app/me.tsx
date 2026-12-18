@@ -70,6 +70,8 @@ function MyProfile() {
   const wallet = useQuery({ queryKey: ['wallet'], queryFn: () => api<Wallet>('/wallet') });
   const visitors = useQuery({ queryKey: ['visitors'], queryFn: () => api<{ locked?: boolean; counts?: { all: number }; visitors: { person: Person }[] }>('/me/visitors') });
   const tickets = useQuery({ queryKey: ['tickets'], queryFn: () => api<{ tickets: unknown[] }>('/tickets') });
+  const admin = useQuery({ queryKey: ['admin-summary'], enabled: !!me?.isAdmin, queryFn: () => api<{ pendingVerifications: number }>('/admin/summary') });
+  const waiting = admin.data?.pendingVerifications ?? 0;
   if (!me) return null;
   const p = profile.data;
   const w = wallet.data;
@@ -259,6 +261,28 @@ function MyProfile() {
           </View>
         </View>
 
+        {me.isAdmin && (
+          <Pressable accessibilityRole="button" accessibilityLabel="Admin tools" onPress={() => router.push('/admin')} style={({ pressed }) => [styles.admin, pressed && { backgroundColor: colors.surface2 }]}>
+            <View style={styles.adminIcon}>
+              <Icon name="shield" size={18} color={colors.text} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Txt weight="bold">Admin</Txt>
+              <Txt size={12} color={colors.muted} numberOfLines={1}>
+                {waiting ? `${waiting} blue tick ${waiting === 1 ? 'request' : 'requests'} waiting` : 'Blue tick requests and other tools'}
+              </Txt>
+            </View>
+            {waiting > 0 && (
+              <View style={styles.adminBadge}>
+                <Txt size={12} weight="bold" color="#fff">
+                  {waiting}
+                </Txt>
+              </View>
+            )}
+            <Icon name="chevron" size={16} color={colors.muted} />
+          </Pressable>
+        )}
+
         <View style={styles.tiles}>
           <Tile icon="eye" label="Profile views" value={seenCount ? compact(seenCount) : undefined} note={visitors.data?.locked && seenCount ? 'See who with Premium' : undefined} to="/visitors" />
           <Tile icon="ticket" label="Tickets" value={upcoming ? String(upcoming) : undefined} note={upcoming ? 'Upcoming' : undefined} to="/tickets" />
@@ -425,6 +449,9 @@ const useStyles = makeStyles((colors) => ({
   wallet: { gap: 14, marginHorizontal: gutter, padding: 16, borderRadius: radius.lg, borderWidth: 1, borderColor: `${GOLD}33`, overflow: 'hidden', backgroundColor: colors.surface },
   walletFoot: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: gutter, paddingTop: 10 },
+  admin: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: gutter, marginTop: 10, padding: 14, borderRadius: radius.md, backgroundColor: colors.surface },
+  adminIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
+  adminBadge: { minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, backgroundColor: colors.live, alignItems: 'center', justifyContent: 'center' },
   tile: { width: '48.8%', gap: 14, padding: 14, borderRadius: radius.md, backgroundColor: colors.surface },
   moments: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, paddingHorizontal: gutter },
   addMoment: { borderRadius: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line, alignItems: 'center', justifyContent: 'center', gap: 6 },

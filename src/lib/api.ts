@@ -122,7 +122,7 @@ export async function api<T = unknown>(path: string, { method = 'GET', body }: O
 export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong');
 
 /** Uploads a local file (from the picker or camera) and returns its key for the API. */
-export async function upload(kind: 'avatar' | 'photo' | 'clip' | 'story' | 'event' | 'house' | 'chat' | 'live' | 'verify' | 'voice', uri: string, contentType: string) {
+export async function upload(kind: 'avatar' | 'photo' | 'clip' | 'story' | 'event' | 'house' | 'chat' | 'live' | 'verify' | 'voice' | 'kyc', uri: string, contentType: string) {
   const blob = await (await fetch(uri)).blob();
   const type = contentType || blob.type || 'image/jpeg';
   const start = await api<{ key: string; url: string }>('/uploads', { method: 'POST', body: { kind, contentType: type, size: blob.size } });

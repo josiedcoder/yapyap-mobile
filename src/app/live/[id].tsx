@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, Share, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
@@ -27,7 +27,7 @@ import { AlwaysDark, makeStyles, useColors } from '@/lib/theme';
 import { BIG_GIFTS, clipOf, compact, giftEmoji, GIFTS, liveTitle, type Gift, type Gifter, type Live, type LiveDetail, type LiveMessage, type MediaGrant, type Person } from '@/lib/types';
 import { radius } from '@/theme';
 import { setViewing } from '@/lib/push';
-import { miniLive } from '@/lib/mini-live';
+import { liveScreen, miniLive } from '@/lib/mini-live';
 import { usePictureInPicture } from '@/lib/pip';
 
 const FILL = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
@@ -121,12 +121,20 @@ function LiveRoomScreenBody() {
   }, [ended]);
   useEffect(() => {
     miniLive.close();
+    liveScreen.opened(id);
     return () => {
-      if (!closing.current && lastLive.current) miniLive.show(lastLive.current);
+      liveScreen.closed(id);
+      const drop = liveScreen.takeDrop();
+      if (!closing.current && !drop && lastLive.current) miniLive.show(lastLive.current);
     };
   }, [id]);
-  // Closing the small window (rather than opening the app from it) stops watching, so the sound stops too.
-  const pip = usePictureInPicture(true, close);
+  // Picture in picture only while the live is the screen on top: with sign-up or a photo picker
+  // over it, leaving the app mustn't shrink it, and closing the small window mustn't go back
+  // from whatever screen is open (that threw people out of profile setup).
+  const onTop = useIsFocused();
+  const pip = usePictureInPicture(onTop, () => {
+    if (onTop) close();
+  });
   const win = useWindowDimensions();
   const opponent = pkOn && battle ? battle[mine === 'a' ? 'b' : 'a'] : null;
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);

@@ -8,13 +8,14 @@ import { PasswordField } from '@/components/password-field';
 import { Button, Field, Header, Txt } from '@/components/ui';
 import { api, errorMessage, type Tokens } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
-import { useSession } from '@/lib/session';
+import { useLeaveAuthWhenSignedIn, useSession } from '@/lib/session';
 import { makeStyles, useColors } from '@/lib/theme';
 import type { Me } from '@/lib/types';
 import { gutter } from '@/theme';
 
 /** Email sign-up (name, email, password) or sign-in. */
 export default function EmailAuthScreen() {
+  useLeaveAuthWhenSignedIn();
   const colors = useColors();
   const styles = useStyles();
   const params = useLocalSearchParams<{ mode?: string }>();

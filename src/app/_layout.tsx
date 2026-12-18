@@ -23,7 +23,7 @@ import { MiniLive } from '@/components/mini-live';
 import { PushManager } from '@/components/push-manager';
 import { useAppUpdate, useRecheckOnForeground } from '@/lib/app-version';
 import { locateMe } from '@/lib/place';
-import { queryClient, SessionProvider, useSession } from '@/lib/session';
+import { openSignUp, queryClient, SessionProvider, useSession } from '@/lib/session';
 import { AppThemeProvider, useTheme } from '@/lib/theme';
 import type { Palette, Scheme } from '@/theme';
 
@@ -95,7 +95,7 @@ function Gate() {
     // (The sign-in screens open setup themselves once you're in.)
     else if (setupPending && !['/profile-setup', '/sign-up', '/sign-in', '/forgot-password'].includes(path)) router.push('/profile-setup');
     else if (guestExpired && !signedIn && !['/sign-up', '/sign-in', '/forgot-password', '/profile-setup'].includes(path)) {
-      router.push({ pathname: '/sign-up', params: { forced: '1' } });
+      openSignUp({ forced: '1' });
     }
   }, [ready, updateRequired, onboarded, guestExpired, signedIn, setupPending, path]);
   return <PushManager blocked={!ready || updateRequired || !onboarded} />;

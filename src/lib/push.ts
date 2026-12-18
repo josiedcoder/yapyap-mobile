@@ -38,6 +38,8 @@ const PAGES: Record<string, Href> = {
   me: '/me',
   wallet: '/wallet',
   events: '/events',
+  verify: '/verify',
+  verifications: '/admin/verifications',
 };
 
 export function hrefFor(t: Target | null | undefined, kind?: string): Href | null {

@@ -10,7 +10,7 @@ type Kind = Parameters<typeof upload>[0];
  * sensible size, and uploads it. Returns the key for the API and a local preview,
  * or null if they cancelled.
  */
-export async function pickAndUpload(kind: Kind, opts: { camera?: boolean; video?: boolean; square?: boolean; front?: boolean } = {}) {
+export async function pickAndUpload(kind: Kind, opts: { camera?: boolean; video?: boolean; videoOnly?: boolean; maxSeconds?: number; square?: boolean; front?: boolean } = {}) {
   const ask = opts.camera ? ImagePicker.requestCameraPermissionsAsync : ImagePicker.requestMediaLibraryPermissionsAsync;
   const perm = await ask();
   if (!perm.granted) {
@@ -19,11 +19,13 @@ export async function pickAndUpload(kind: Kind, opts: { camera?: boolean; video?
   }
   const launch = opts.camera ? ImagePicker.launchCameraAsync : ImagePicker.launchImageLibraryAsync;
   const result = await launch({
-    mediaTypes: opts.video ? ['images', 'videos'] : ['images'],
+    mediaTypes: opts.videoOnly ? ['videos'] : opts.video ? ['images', 'videos'] : ['images'],
     allowsEditing: !!opts.square,
     aspect: opts.square ? [1, 1] : undefined,
     quality: 0.85,
-    videoMaxDuration: 30,
+    videoMaxDuration: opts.maxSeconds ?? 30,
+    // A short face video only needs to be clear, not huge.
+    ...(opts.videoOnly && { videoQuality: ImagePicker.UIImagePickerControllerQualityType.Medium }),
     ...(opts.front && { cameraType: ImagePicker.CameraType.front }),
   });
   if (result.canceled || !result.assets[0]) return null;

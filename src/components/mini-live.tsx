@@ -21,7 +21,7 @@ const H = 196;
 const MARGIN = 10;
 
 /** Screens it stays out of the way of: the live itself, going live, games, stories. */
-const HIDDEN = /^\/(live\/|host-live|go-live|play\/|story\/|onboarding|sign-up|update)/;
+const HIDDEN = /^\/(live\/|host-live|go-live|play\/|story\/|onboarding|sign-up|sign-in|forgot-password|profile-setup|update)/;
 
 export function MiniLive() {
   const live = useMiniLive();
