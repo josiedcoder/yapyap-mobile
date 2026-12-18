@@ -54,7 +54,6 @@ export function ProfilePhotos({ photos, height, children, actions }: { photos: S
   const [viewing, setViewing] = useState<number | null>(null);
   const list = useRef<FlatList<Slide>>(null);
   const strip = useRef<ComponentRef<typeof ScrollView>>(null);
-  const many = photos.length > 1;
   // Keep the photo on screen in the middle of the strip (or at its ends).
   useEffect(() => {
     strip.current?.scrollTo({ x: Math.max(0, page - 1) * (THUMB_W + THUMB_GAP), animated: true });
@@ -104,9 +103,10 @@ export function ProfilePhotos({ photos, height, children, actions }: { photos: S
         {/* The name and badges, then small tiles of every slide, over the bottom of the photo. */}
         <View pointerEvents="box-none" style={styles.foot}>
           {children}
-          {(many || actions) && (
+          {(photos.length > 0 || actions) && (
           <View pointerEvents="box-none" style={styles.bottomRow}>
-          {many ? (
+          {/* The tiles show even for a single photo, so the profile always looks the same. */}
+          {photos.length > 0 ? (
             <ScrollView
               ref={strip}
               horizontal

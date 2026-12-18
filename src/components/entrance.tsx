@@ -6,21 +6,33 @@ import Animated, { FadeOutLeft, SlideInLeft } from 'react-native-reanimated';
 import { Icon } from '@/components/icon';
 import { GOLD, PersonAvatar, Txt } from '@/components/ui';
 import { useSocketEvent } from '@/lib/realtime';
+import { playSound } from '@/lib/sound';
 import type { Person } from '@/lib/types';
 
 type Arrival = { key: string; user: Person };
 
+/** When the last arrival chime played, so a rush of people coming in doesn't ring nonstop. */
+let lastChime = 0;
+
 /**
- * A Premium member's gold entrance: a banner slides in across the live for a few seconds,
- * one at a time. `onEnter` lets the screen add a line to its chat too.
+ * Someone came into the live. As on Bigo, everyone gets a line in the chat (`onEnter`); the
+ * host and the people on stage (`chime`) hear a soft doorbell, at most every few seconds;
+ * and a Premium member gets a gold banner sliding across, with a sparkle everyone hears.
+ * `sound` false (the viewer turned the live's sound off) keeps it quiet.
  */
-export function Entrance({ liveId, top = 150, onEnter }: { liveId: string; top?: number; onEnter?: (user: Person) => void }) {
+export function Entrance({ liveId, top = 150, onEnter, chime = false, sound = true }: { liveId: string; top?: number; onEnter?: (user: Person) => void; chime?: boolean; sound?: boolean }) {
   const [queue, setQueue] = useState<Arrival[]>([]);
   const current = queue[0];
 
   useSocketEvent<{ liveId: string; user: Person }>('live:entrance', (e) => {
     if (e.liveId !== liveId) return;
     onEnter?.(e.user);
+    if (sound && e.user.premium) playSound('live-vip', 0.7);
+    else if (sound && chime && Date.now() - lastChime > 3000) {
+      lastChime = Date.now();
+      playSound('live-enter', 0.6);
+    }
+    if (!e.user.premium) return;
     setQueue((q) => (q.some((a) => a.user.id === e.user.id) ? q : [...q, { key: `${e.user.id}-${Date.now()}`, user: e.user }].slice(-5)));
   });
 

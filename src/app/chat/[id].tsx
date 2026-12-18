@@ -18,7 +18,8 @@ import { makeStyles, useColors } from '@/lib/theme';
 import { BIG_GIFTS, giftEmoji, GIFTS, seenText, type DM, type Gift, type Person } from '@/lib/types';
 import { GiftFX, type GiftShow } from '@/components/gift-fx';
 import { GiftPop, type GiftPopShow } from '@/components/gift-pop';
-import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming, ZoomIn } from 'react-native-reanimated';
+import { GiftSticker } from '@/components/gift-sticker';
+import Animated, { ZoomIn } from 'react-native-reanimated';
 import { gutter, radius } from '@/theme';
 import { setViewing } from '@/lib/push';
 import { askPremium } from '@/lib/premium';
@@ -435,36 +436,29 @@ export default function ChatScreen() {
   );
 }
 
-/** The gift in its card, gently bobbing and tilting so it feels alive. */
-function BobbingGift({ id }: { id: string }) {
-  const t = useSharedValue(0);
-  useEffect(() => {
-    t.value = withRepeat(withSequence(withTiming(1, { duration: 900 }), withTiming(0, { duration: 900 })), -1);
-  }, [t]);
-  const style = useAnimatedStyle(() => ({ transform: [{ translateY: -4 * t.value }, { rotate: `${(t.value - 0.5) * 12}deg` }, { scale: 1 + 0.08 * t.value }] }));
-  return (
-    <Animated.View style={style}>
-      <Txt size={30}>{giftEmoji[id] ?? '🎁'}</Txt>
-    </Animated.View>
-  );
-}
-
 function Bubble({ m, lastInRun, seen, onReplay }: { m: DM; lastInRun: boolean; seen: boolean; onReplay?: (m: DM) => void }) {
   const colors = useColors();
   const styles = useStyles();
   const mine = m.mine;
   if (m.gift) {
+    // The gift on its own as a moving sticker, with what it was in a small bubble underneath.
     return (
-      <Pressable accessibilityRole="button" accessibilityLabel={`Play the ${m.gift.name} again`} onPress={() => onReplay?.(m)}>
-      <Animated.View entering={ZoomIn.springify().damping(12)} style={[styles.giftCard, mine ? styles.right : styles.left]}>
-        <BobbingGift id={m.gift.id} />
-        <View>
-          <Txt weight="bold">{mine ? `You sent a ${m.gift.name}` : `Sent you a ${m.gift.name}`}</Txt>
-          <Txt size={12} color={colors.muted}>
-            {m.gift.coins} coins · {m.time}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Play the ${m.gift.name} again`}
+        onPress={() => onReplay?.(m)}
+        style={[styles.giftWrap, mine ? styles.right : styles.left]}>
+        <Animated.View entering={ZoomIn.springify().damping(12)}>
+          <GiftSticker id={m.gift.id} size={60} />
+        </Animated.View>
+        <View style={[styles.giftNote, mine ? { alignSelf: 'flex-end' } : { alignSelf: 'flex-start' }]}>
+          <Txt size={13} weight="bold">
+            {mine ? `You sent a ${m.gift.name}` : `Sent you a ${m.gift.name}`}
+          </Txt>
+          <Txt size={11} color={colors.muted}>
+            {m.gift.coins === 1 ? '1 coin' : `${m.gift.coins} coins`} · {m.time}
           </Txt>
         </View>
-      </Animated.View>
       </Pressable>
     );
   }
@@ -505,7 +499,8 @@ const useStyles = makeStyles((colors) => ({
   right: { alignSelf: 'flex-end' },
   bubble: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 18 },
   photo: { width: 200, height: 260, borderRadius: 18, marginBottom: 4 },
-  giftCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: radius.md, backgroundColor: 'rgba(255,210,31,0.12)', borderWidth: 1, borderColor: 'rgba(255,210,31,0.3)', marginBottom: 8 },
+  giftWrap: { alignItems: 'center', marginBottom: 8 },
+  giftNote: { marginTop: -6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, backgroundColor: colors.surface2 },
   gate: { gap: 10, marginHorizontal: 12, marginTop: 8, padding: 12, borderRadius: radius.md, backgroundColor: colors.surface },
   giftTray: { flexDirection: 'row', gap: 6, paddingHorizontal: 12, paddingTop: 8 },
   giftCrown: { position: 'absolute', top: 3, right: 3 },

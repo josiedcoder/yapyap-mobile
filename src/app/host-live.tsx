@@ -7,6 +7,7 @@ import Animated, { FadeInLeft, FadeOutUp } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Entrance } from '@/components/entrance';
+import { ViewersSheet } from '@/components/live-viewers';
 import { GiftFX, type GiftShow } from '@/components/gift-fx';
 import { Icon, type IconName } from '@/components/icon';
 import { DICE_ROW, GAME_STRIP, LiveGameStage, StartGameSheet, useLiveGame } from '@/components/live-game';
@@ -15,6 +16,7 @@ import { PK_BLUE, PkStage, usePk } from '@/components/pk';
 import { Button, Coin, LiveBadge, Media, PersonAvatar, Sheet, Star, STAR_COLOR, Txt, GOLD } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
+import { playSound } from '@/lib/sound';
 import { miniLive } from '@/lib/mini-live';
 import { joinLive, useSocketEvent } from '@/lib/realtime';
 import { useSession } from '@/lib/session';
@@ -78,6 +80,7 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
   const [stars, setStars] = useState(0);
   const [chat, setChat] = useState<LiveMessage[]>([{ id: 's', kind: 'system', text: 'You are live. Say hi to people as they join.', user: null }]);
   const [requests, setRequests] = useState<Person[]>([]);
+  const [viewersOpen, setViewersOpen] = useState(false);
   const [guests, setGuests] = useState<Person[]>([]);
   /** Group lives have a stage; inviteAll asks everyone who comes in on it. */
   const [group, setGroup] = useState(false);
@@ -133,7 +136,10 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
   useSocketEvent<{ liveId: string; viewers: number }>('live:viewers', (v) => v.liveId === id && setViewers(v.viewers));
   useSocketEvent<{ liveId: string; on: Person[]; requests: Person[] }>('live:stage', (s) => {
     if (s.liveId !== id) return;
-    if (s.requests.length > requests.length) haptics.tap();
+    if (s.requests.length > requests.length) {
+      haptics.tap();
+      playSound('live-request', 0.7);
+    }
     setRequests(s.requests);
     setGuests(s.on);
   });
@@ -251,12 +257,12 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
                 {clock(seconds)}
               </Txt>
             </View>
-            <View style={styles.status}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Viewers" onPress={() => setViewersOpen(true)} style={styles.status}>
               <Icon name="eye" size={14} color={colors.white} strokeWidth={2.2} />
               <Txt size={13} weight="bold" color={colors.white}>
                 {compact(viewers)}
               </Txt>
-            </View>
+            </Pressable>
             <View style={[styles.status, { borderWidth: 1, borderColor: STAR_COLOR }]}>
               <Star size={16} />
               <Txt size={13} weight="bold" color={colors.white}>
@@ -390,6 +396,7 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
               <Tool icon="video" label={controls.camOn ? 'Camera' : 'Camera off'} onPress={controls.toggleCamera} on={!controls.camOn} />
               {!battle && !searching && <Tool icon="swords" label="PK" onPress={() => setPkOpen(true)} />}
               {!battle && !searching && <Tool icon="games" label="Game" onPress={() => setGameOpen(true)} />}
+              {group && <Tool icon="plus" label="Invite" onPress={() => setViewersOpen(true)} />}
               {group && <Tool icon="users" label={inviteAll ? 'Asking all' : 'Ask all up'} onPress={() => void toggleInviteAll()} on={inviteAll} />}
             </View>
           </View>
@@ -467,7 +474,8 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
         </KeyboardAvoidingView>
       </SafeAreaView>
 
-      <Entrance liveId={id} onEnter={(u) => add({ id: `enter-${u.id}-${Date.now()}`, kind: 'join', text: '', user: u })} />
+      <Entrance liveId={id} chime onEnter={(u) => add({ id: `enter-${u.id}-${Date.now()}`, kind: 'join', text: '', user: u })} />
+      <ViewersSheet liveId={id} open={viewersOpen} onClose={() => setViewersOpen(false)} isHost group={group} total={viewers} />
       <GiftFX show={shows[0] ?? null} onDone={() => setShows((q) => q.slice(1))} />
 
       <StartGameSheet open={gameOpen} onClose={() => setGameOpen(false)} liveId={id} guests={guests} />

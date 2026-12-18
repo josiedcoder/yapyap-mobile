@@ -15,6 +15,11 @@ const files = {
   'gift-lion': require('../../assets/sounds/gift-lion.m4a'),
   'gift-jet': require('../../assets/sounds/gift-jet.m4a'),
   'gift-palace': require('../../assets/sounds/gift-palace.m4a'),
+  // The live room (scripts/make_live_sfx.py).
+  'live-enter': require('../../assets/sounds/live-enter.m4a'),
+  'live-vip': require('../../assets/sounds/live-vip.m4a'),
+  'live-request': require('../../assets/sounds/live-request.m4a'),
+  'live-onstage': require('../../assets/sounds/live-onstage.m4a'),
   // Penalty Shootout (scripts/make_penalty_sfx.py).
   'pen-crowd': require('../../assets/sounds/pen-crowd.m4a'),
   'pen-cheer': require('../../assets/sounds/pen-cheer.m4a'),
@@ -70,7 +75,7 @@ const POOL = 3;
 // In a live, LiveKit owns the phone's audio session. Keeping it active stops expo-audio
 // switching it off after a gift or game sound ends, which would cut the stream's sound.
 // Games are played inside lives too, so their sounds get the same care.
-const make = (name: SoundName) => createAudioPlayer(files[name], { keepAudioSessionActive: name.startsWith('gift-') || /^[gbpow]-/.test(name) });
+const make = (name: SoundName) => createAudioPlayer(files[name], { keepAudioSessionActive: name.startsWith('gift-') || name.startsWith('live-') || /^[gbpow]-/.test(name) });
 const MIN_GAP_MS = 55;
 const pools: Partial<Record<SoundName, { players: AudioPlayer[]; next: number; lastAt: number }>> = {};
 

@@ -4,18 +4,20 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, Share, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import Animated, { FadeInLeft, FadeOutUp } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInLeft, FadeOutDown, FadeOutUp } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Entrance } from '@/components/entrance';
 import { GiftFX, type GiftShow } from '@/components/gift-fx';
 import { Icon, type IconName } from '@/components/icon';
 import { LiveMedia, ParticipantVideo, RemoteSound, useLocalControls } from '@/components/live-media';
+import { ViewersSheet } from '@/components/live-viewers';
 import { DICE_ROW, GAME_STRIP, LiveGameStage, useLiveGame } from '@/components/live-game';
 import { PkStage, usePk } from '@/components/pk';
 import { AvatarStack, Button, Coin, CoinBalance, Media, PersonAvatar, Star, StarCount, Txt, GOLD, PremiumBadge } from '@/components/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
+import { playSound } from '@/lib/sound';
 import { report } from '@/lib/report';
 import { askPremium } from '@/lib/premium';
 import { joinLive, useSocketEvent } from '@/lib/realtime';
@@ -184,10 +186,13 @@ function LiveRoomScreenBody() {
   useSocketEvent<{ liveId: string }>('stage:accepted', (e) => {
     if (e.liveId !== id) return;
     haptics.success();
+    if (!viewerPrefs.muted) playSound('live-onstage', 0.7);
     setMyStage('on');
   });
   useSocketEvent<{ liveId: string; host: string }>('stage:invited', (e) => {
     if (e.liveId !== id) return;
+    haptics.tap();
+    if (!viewerPrefs.muted) playSound('live-request', 0.6);
     setMyStage('invited');
     setStageAsk('invite');
   });
@@ -204,6 +209,21 @@ function LiveRoomScreenBody() {
     return () => clearTimeout(t);
   }, [askable, id]);
   useSocketEvent<{ liveId: string }>('stage:removed', (e) => e.liveId === id && setMyStage(null));
+
+  // As on Bigo: after watching a group live for a while, with a seat free, you're nudged to
+  // join the stage (once per live). Hosts asking everyone up already get the full ask instead.
+  const seatFree = stage.filter((p) => p.id !== d?.live.host.id).length < 5;
+  const nudgeable = !!d && !d.isHost && d.live.kind === 'group' && !inviteAll && myStage === null && seatFree && !ended && !pkOn && !stageAsked.has(id);
+  const [nudge, setNudge] = useState(false);
+  useEffect(() => {
+    if (!nudgeable) return;
+    const t = setTimeout(() => {
+      stageAsked.add(id);
+      setNudge(true);
+    }, 40_000);
+    return () => clearTimeout(t);
+  }, [nudgeable, id]);
+  const [viewersOpen, setViewersOpen] = useState(false);
 
   const send = async () => {
     const text = draft.trim();
@@ -239,6 +259,7 @@ function LiveRoomScreenBody() {
     try {
       haptics.press();
       const res = await api<{ status: 'requested' | 'on' }>(`/lives/${id}/stage/request`, { method: 'POST' });
+      if (res.status === 'on' && !viewerPrefs.muted) playSound('live-onstage', 0.7);
       setMyStage(res.status);
     } catch (e) {
       Alert.alert('Stage', errorMessage(e));
@@ -347,12 +368,12 @@ function LiveRoomScreenBody() {
               <Pressable accessibilityRole="button" accessibilityLabel="Top gifters" onPress={() => setRankOpen(true)}>
                 <AvatarStack people={top.slice(0, 3).map((t) => t.person)} size={26} ring="#050506" />
               </Pressable>
-              <View style={styles.countPill}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Viewers" onPress={() => requireAuth('see who’s watching') && setViewersOpen(true)} style={styles.countPill}>
                 <Icon name="eye" size={13} strokeWidth={2.2} />
                 <Txt size={12} weight="bold">
                   {viewers === null ? live.viewers : compact(viewers)}
                 </Txt>
-              </View>
+              </Pressable>
               <Pressable accessibilityRole="button" accessibilityLabel="Leave live" onPress={close} hitSlop={8} style={styles.close}>
                 <Icon name="x" color={colors.muted} />
               </Pressable>
@@ -423,6 +444,25 @@ function LiveRoomScreenBody() {
               }
             />
           )}
+          {nudge && myStage === null && !clean && (
+            <Animated.View entering={FadeInDown.springify().damping(15)} exiting={FadeOutDown} style={styles.nudge}>
+              <PersonAvatar person={live.host} size={30} ring="transparent" />
+              <Txt size={13} weight="semibold" style={{ flex: 1 }} numberOfLines={2}>
+                Join the stage and chat with {live.host.name}
+              </Txt>
+              <Button
+                size="sm"
+                label="Ask to join"
+                onPress={() => {
+                  setNudge(false);
+                  void askStage();
+                }}
+              />
+              <Pressable accessibilityRole="button" accessibilityLabel="Not now" hitSlop={8} onPress={() => setNudge(false)}>
+                <Icon name="x" size={16} color={colors.muted} />
+              </Pressable>
+            </Animated.View>
+          )}
           <View style={styles.bar}>
             <TextInput
               value={draft}
@@ -458,7 +498,8 @@ function LiveRoomScreenBody() {
           </View>
         </KeyboardAvoidingView>
 
-        <Entrance liveId={id} onEnter={(u) => addMessage({ id: `enter-${u.id}-${Date.now()}`, kind: 'join', text: '', user: u })} />
+        <Entrance liveId={id} chime={myStage === 'on'} sound={!muted} onEnter={(u) => addMessage({ id: `enter-${u.id}-${Date.now()}`, kind: 'join', text: '', user: u })} />
+        <ViewersSheet liveId={id} open={viewersOpen} onClose={() => setViewersOpen(false)} isHost={false} group={isGroup} total={viewers ?? live.viewers} />
         <GiftFX show={effects ? (shows[0] ?? null) : null} onDone={() => setShows((q) => q.slice(1))} />
         <RemoteSound muted={muted} />
 
@@ -964,6 +1005,7 @@ const useStyles = makeStyles((colors) => ({
   chat: { flexGrow: 1, justifyContent: 'flex-end', gap: 6, paddingHorizontal: 12, paddingTop: 12 },
   msg: { alignSelf: 'flex-start', maxWidth: '88%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 4, paddingRight: 10, paddingVertical: 4, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.08)' },
   banners: { position: 'absolute', left: 8, top: 8, gap: 6 },
+  nudge: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 12, marginTop: 6, padding: 8, paddingLeft: 6, borderRadius: radius.md, backgroundColor: 'rgba(13,13,15,0.88)' },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 4, paddingRight: 12, height: 42, borderRadius: 21, backgroundColor: 'rgba(255,159,28,0.92)', maxWidth: 300 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 8 },
   say: { outlineWidth: 0, flex: 1, minWidth: 0, height: 44, borderRadius: radius.pill, backgroundColor: GLASS, color: colors.text, paddingHorizontal: 16, fontSize: 14 },

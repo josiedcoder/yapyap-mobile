@@ -3,7 +3,8 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 
-import { Icon } from '@/components/icon';
+import { GameLogo } from '@/components/game-logo';
+import { Icon, type IconName } from '@/components/icon';
 import { Chips, Coin, Empty, PersonAvatar, PremiumBadge, Star, TextTabs, Txt, VerifiedTick } from '@/components/ui';
 import { ListSkeleton } from '@/components/skeleton';
 import { PlayInviteSheet } from '@/components/play-invite';
@@ -28,6 +29,7 @@ const gameNames = [ALL_GAMES, ...RANKED.map((id) => gameList.find((g) => g.id ==
 const gameIdOf = (name: string) => RANKED[gameNames.indexOf(name) - 1];
 
 const MEDAL = ['#FFD21F', '#C9CED6', '#D99155'];
+const KIND_ICON: Record<RankingKind, IconName> = { 'Top hosts': 'live', 'Top gifters': 'gift', 'Top gamers': 'games' };
 const apiType: Record<RankingKind, string> = { 'Top hosts': 'hosts', 'Top gifters': 'gifters', 'Top gamers': 'games' };
 
 /**
@@ -65,9 +67,29 @@ export function RankingsBoard({ kinds = RANKING_KINDS, bottom = 0 }: { kinds?: r
 
   return (
     <View style={{ flex: 1 }}>
-      {kinds.length > 1 && <TextTabs options={kinds} value={kind} onChange={setKind} />}
+      {kinds.length > 1 && (
+        <TextTabs
+          options={kinds}
+          value={kind}
+          onChange={setKind}
+          icon={(k, on) => <Icon name={KIND_ICON[k]} size={18} color={on ? colors.text : colors.muted} />}
+        />
+      )}
+      {t === 'games' && (
+        <TextTabs
+          options={gameNames}
+          value={game}
+          onChange={setGame}
+          icon={(name, on) =>
+            name === ALL_GAMES ? (
+              <Icon name="games" size={20} color={on ? colors.text : colors.muted} />
+            ) : (
+              <GameLogo id={gameIdOf(name)!} size={22} />
+            )
+          }
+        />
+      )}
       <Chips small options={periods} value={period} onChange={setPeriod} />
-      {t === 'games' && <Chips small options={gameNames} value={game} onChange={setGame} height={36} style={{ paddingBottom: 4 }} />}
       {query.isPending ? (
         <ListSkeleton rows={9} />
       ) : (
@@ -133,7 +155,7 @@ export function RankingsBoard({ kinds = RANKING_KINDS, bottom = 0 }: { kinds?: r
                   {r.person.premium && <PremiumBadge size={13} />}
                 </View>
                 <Txt size={12} color={colors.muted}>
-                  {t === 'games' && r.played ? `${r.played} games played` : r.person.level ? `Lv ${r.person.level}` : ''}
+                  {t === 'games' && r.played ? (r.played === 1 ? '1 game played' : `${r.played} games played`) : r.person.level ? `Lv ${r.person.level}` : ''}
                 </Txt>
               </View>
               <Score n={r.score} type={t} />

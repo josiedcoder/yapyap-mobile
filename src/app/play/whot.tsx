@@ -101,7 +101,7 @@ export function WhotTable({ online }: { online?: OnlineTable<WhotState> }) {
     if (watching) return;
     if (fresh.some((e) => e.kind === 'reshuffle')) playSound('g-shuffle', 0.6);
     if (fresh.some((e) => e.kind === 'market' && e.seat === 0 && (e.reason === 'pick2' || e.reason === 'pick3'))) playSound('g-wrong', 0.6);
-    else if (fresh.some((e) => e.kind === 'play' && (e.card.n === 2 || e.card.n === 5 || e.card.n === 8 || e.card.shape === 'whot'))) playSound('g-take', 0.6);
+    else if (fresh.some((e) => e.kind === 'play' && (e.card.n === 2 || e.card.n === 8 || e.card.shape === 'whot'))) playSound('g-take', 0.6);
     else if (fresh.some((e) => e.kind === 'play')) playSound('g-card', 0.7);
     else if (fresh.some((e) => e.kind === 'market')) playSound('g-draw', 0.6);
     if (game.winner !== undefined && fresh.length) {

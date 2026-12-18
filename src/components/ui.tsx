@@ -603,11 +603,26 @@ export function PillTabs<T extends string>({ options, value, onChange, trailing 
 }
 
 /** Quiet tabs one level down: plain text, the chosen one bright with a small dot under it. */
-export function TextTabs<T extends string>({ options, value, onChange, style, trailing }: { options: readonly T[]; value: T; onChange: (v: T) => void; style?: StyleProp<ViewStyle>; trailing?: ReactNode }) {
+export function TextTabs<T extends string>({
+  options,
+  value,
+  onChange,
+  style,
+  trailing,
+  icon,
+}: {
+  options: readonly T[];
+  value: T;
+  onChange: (v: T) => void;
+  style?: StyleProp<ViewStyle>;
+  trailing?: ReactNode;
+  /** A small picture before each tab's name (a game's logo, say). */
+  icon?: (option: T, on: boolean) => ReactNode;
+}) {
   const styles = useStyles();
   const colors = useColors();
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.textTabsScroll} contentContainerStyle={[styles.textTabs, style]}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.textTabsScroll, icon && { height: 46 }]} contentContainerStyle={[styles.textTabs, style]}>
       {options.map((t) => {
         const on = t === value;
         return (
@@ -621,9 +636,12 @@ export function TextTabs<T extends string>({ options, value, onChange, style, tr
             accessibilityState={{ selected: on }}
             hitSlop={{ top: 6, bottom: 6, left: 8, right: 8 }}
             style={styles.textTab}>
-            <Txt size={14} weight={on ? 'bold' : 'semibold'} color={on ? colors.text : colors.muted}>
-              {t}
-            </Txt>
+            <View style={icon && styles.textTabIconed}>
+              {icon?.(t, on)}
+              <Txt size={14} weight={on ? 'bold' : 'semibold'} color={on ? colors.text : colors.muted}>
+                {t}
+              </Txt>
+            </View>
             <View style={[styles.textTabDot, on && { backgroundColor: colors.yellow }]} />
           </Pressable>
         );
@@ -826,6 +844,7 @@ const useStyles = makeStyles((colors) => ({
   textTabsScroll: { flexGrow: 0, flexShrink: 0, height: 40 },
   textTabs: { gap: 22, paddingHorizontal: gutter, alignItems: 'center' },
   textTab: { alignItems: 'center', gap: 4, paddingTop: 4 },
+  textTabIconed: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   textTabDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: 'transparent' },
   chip: { height: 34, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.surface2, justifyContent: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 10 },
