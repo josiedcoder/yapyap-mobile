@@ -25,7 +25,8 @@
   "submit": {
     "production": {
       "ios": {
-        "appleTeamId": "PX4HF7G854"
+        "appleTeamId": "PX4HF7G854",
+        "ascAppId": "6847519630"
       }
     }
   }
