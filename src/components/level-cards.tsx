@@ -77,6 +77,48 @@ export function LevelCards({ coinsSpent, goldEarned }: { coinsSpent: number; gol
   );
 }
 
+/** Both levels on one slim line, for your own profile. Tap for the wallet. */
+export function LevelLine({ coinsSpent, goldEarned }: { coinsSpent: number; goldEarned: number }) {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <View style={styles.line}>
+      {(
+        [
+          ['gifting', coinsSpent],
+          ['gold', goldEarned],
+        ] as const
+      ).map(([kind, score]) => {
+        const look = LOOK[kind];
+        const lv = levelOf(score);
+        const left = Math.max(0, startOf(lv + 1) - score);
+        return (
+          <Pressable
+            key={kind}
+            accessibilityRole="button"
+            accessibilityLabel={`${look.title} ${lv}`}
+            onPress={() => router.push(kind === 'gold' ? { pathname: '/wallet', params: { tab: 'Earnings' } } : '/wallet')}
+            style={({ pressed }) => [styles.pill, pressed && { opacity: 0.75 }]}>
+            <LinearGradient colors={look.colors} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={styles.mini}>
+              <Txt size={11} weight="display" color="#2A1A00">
+                {lv}
+              </Txt>
+            </LinearGradient>
+            <View style={{ flex: 1 }}>
+              <Txt size={12} weight="semibold" numberOfLines={1}>
+                {look.title}
+              </Txt>
+              <Txt size={10} color={colors.muted} numberOfLines={1}>
+                {lv >= 99 ? 'Top level' : `${left.toLocaleString()} to Lv ${lv + 1}`}
+              </Txt>
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 const useStyles = makeStyles((colors) =>
   StyleSheet.create({
     row: { flexDirection: 'row', gap: 10, alignSelf: 'stretch', marginTop: 4 },
@@ -86,5 +128,8 @@ const useStyles = makeStyles((colors) =>
     amount: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     track: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.08)', overflow: 'hidden' },
     fill: { height: 6, borderRadius: 3 },
+    line: { flexDirection: 'row', gap: 8, alignSelf: 'stretch' },
+    pill: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 12, backgroundColor: colors.surface },
+    mini: { width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   }),
 );
