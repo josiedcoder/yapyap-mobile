@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
 import { PhotoViewer, VideoMark, type Slide } from '@/components/photos';
+import { RankBadges } from '@/components/rank-badges';
 import { Button, Coin, IconButton, Media, PremiumBadge, Star, STAR_COLOR, Txt, VerifiedTick } from '@/components/ui';
 import { PullRefresh } from '@/components/pull-refresh';
 import { api } from '@/lib/api';
@@ -122,6 +123,7 @@ function MyProfile() {
             <LevelChip label={`Lv ${me.level ?? 1}`} note="Gifting" color={colors.yellow} />
             <LevelChip label={`Charm ${me.charm ?? 1}`} note="Gold" color={STAR_COLOR} />
           </View>
+          <RankBadges userId={me.id} />
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
             <Button label="Edit profile" variant="ghost" size="sm" onPress={() => router.push('/edit-profile')} />
             <Button label="Go live" variant="ghost" size="sm" icon="video" onPress={() => router.push('/go-live')} />

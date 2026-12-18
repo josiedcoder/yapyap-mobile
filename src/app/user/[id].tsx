@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
 import { ProfilePhotos } from '@/components/photos';
+import { RankBadges } from '@/components/rank-badges';
 import { Button, Empty, Header, ListRow, LiveBadge, Media, PremiumBadge, Sheet, Star, Tag, Txt, UnderlineTabs, VerifiedTick } from '@/components/ui';
 import { DetailSkeleton } from '@/components/skeleton';
 import { api, errorMessage } from '@/lib/api';
@@ -162,6 +163,7 @@ export default function UserScreen() {
         </ProfilePhotos>
 
         <View style={styles.body}>
+          <RankBadges userId={person.id} align="start" />
           <View style={styles.facts}>
             {!!person.job && <Fact icon="sparkle" text={person.job} />}
             {!!person.nationality && <Fact icon="globe" flag={nationalityCode(person.nationality)} text={person.nationality} />}
