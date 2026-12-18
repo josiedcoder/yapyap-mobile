@@ -21,7 +21,7 @@ const ZONE_COUNTRY: Record<string, string> = {
   'America/Jamaica': 'JM',
 };
 
-function deviceCountry() {
+export function deviceCountry() {
   try {
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     return ZONE_COUNTRY[zone] ?? null;

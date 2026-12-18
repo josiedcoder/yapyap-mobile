@@ -7,7 +7,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '@/components/icon';
 import { AvatarStack, Button, Chips, Coin, DarkPill, IconButton, Media, PersonAvatar, ScreenTitle, SectionHeader, Txt } from '@/components/ui';
 import { CardSkeleton } from '@/components/skeleton';
+import { EventPlaceButton, EventPlaceSheet } from '@/components/event-place-sheet';
 import { api } from '@/lib/api';
+import { placesIn } from '@/data/regions';
+import { useEventPlace } from '@/lib/event-place';
 import { useSession } from '@/lib/session';
 import type { YapEvent } from '@/lib/types';
 import { gutter, radius } from '@/theme';
@@ -15,7 +18,7 @@ import { useTabBarSpace } from '@/components/tab-bar-space';
 import { PullRefresh } from '@/components/pull-refresh';
 import { makeStyles, useColors } from '@/lib/theme';
 
-const eventFilters = ['All', 'Online', 'Offline', 'Free', 'Paid', 'This week'] as const;
+const eventFilters = ['All', 'Near me', 'Online', 'Offline', 'Free', 'Paid', 'This week'] as const;
 type EventFilter = (typeof eventFilters)[number];
 
 function openEvent(id: string) {
@@ -28,10 +31,14 @@ export default function EventsScreen() {
   const styles = useStyles();
   const { requireAuth } = useSession();
   const [filter, setFilter] = useState<EventFilter>('All');
+  const { place, ready } = useEventPlace();
+  const [picking, setPicking] = useState(false);
+  const where = `&country=${place.country ?? ''}&region=${encodeURIComponent(place.region ?? '')}&places=${encodeURIComponent(placesIn(place.country, place.region).join(','))}${filter === 'Near me' ? '&near=1' : ''}`;
   const query = useQuery({
-    queryKey: ['events', filter],
+    enabled: ready,
+    queryKey: ['events', filter, place.country, place.region],
     placeholderData: (prev) => prev,
-    queryFn: () => api<{ featured: YapEvent | null; events: YapEvent[] }>(`/events?filter=${encodeURIComponent(filter)}`),
+    queryFn: () => api<{ featured: YapEvent | null; events: YapEvent[] }>(`/events?filter=${encodeURIComponent(filter === 'Near me' ? 'All' : filter)}${where}`),
   });
   const fe = filter === 'All' ? query.data?.featured : null;
   const list = (query.data?.events ?? []).filter((e) => e.id !== fe?.id);
@@ -43,7 +50,11 @@ export default function EventsScreen() {
         <IconButton name="search" label="Search events" onPress={() => router.push('/search')} />
         <IconButton name="plus" label="Create an event" onPress={() => requireAuth('host an event') && router.push('/create-event')} />
       </ScreenTitle>
+      <View style={styles.where}>
+        <EventPlaceButton onPress={() => setPicking(true)} />
+      </View>
       <Chips options={eventFilters} value={filter} onChange={setFilter} />
+      <EventPlaceSheet open={picking} onClose={() => setPicking(false)} />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 + space }} refreshControl={<PullRefresh onRefresh={() => query.refetch()} />}>
         {query.isPending && <CardSkeleton style={{ paddingTop: 8 }} />}
@@ -186,6 +197,7 @@ function EventRow({ e }: { e: YapEvent }) {
 
 const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
+  where: { paddingHorizontal: gutter, paddingBottom: 8 },
   hero: { marginHorizontal: gutter, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.surface },
   heroBody: { padding: 16, paddingTop: 14, gap: 10 },
   meta: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 6 },

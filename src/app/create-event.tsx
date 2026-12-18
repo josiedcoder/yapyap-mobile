@@ -7,8 +7,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
 import { Button, Coin, Field, Group, Header, ListRow, Media, Toggle, Txt, VerifiedTick } from '@/components/ui';
+import { countryName } from '@/data/countries';
+import { regionOf, regions } from '@/data/regions';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
+import { deviceCountry } from '@/lib/live-countries';
 import { pickAndUpload } from '@/lib/pick';
 import { useSession } from '@/lib/session';
 import { makeStyles, useColors } from '@/lib/theme';
@@ -49,6 +52,10 @@ export default function CreateEventScreen() {
   const [title, setTitle] = useState('');
   const [about, setAbout] = useState('');
   const [place, setPlace] = useState('');
+  // In-person events: the host's country, and the state it's in (guessed from their city).
+  const country = me?.country ?? deviceCountry();
+  const states = country ? regions[country] : undefined;
+  const [region, setRegion] = useState<string | null>(() => regionOf(country, me?.city));
   const [day, setDay] = useState(days[1]!);
   const [time, setTime] = useState(19 * 60);
   const [paid, setPaid] = useState(false);
@@ -87,6 +94,8 @@ export default function CreateEventScreen() {
           startsAt: startsAt.toISOString(),
           online: kind === 'online',
           place: kind === 'online' ? 'Online' : place.trim(),
+          country: country ?? null,
+          region: kind === 'offline' ? region?.trim() || null : null,
           coins: paid && kind === 'online' ? coins : null,
           price: paid && kind === 'offline' ? price.trim() : null,
           cover: cover?.key ?? null,
@@ -172,6 +181,28 @@ export default function CreateEventScreen() {
             </View>
           )}
           {kind === 'offline' && <Field label="Venue" value={place} onChangeText={setPlace} placeholder="e.g. Hard Rock Cafe, Victoria Island" maxLength={120} />}
+          {kind === 'offline' &&
+            (states ? (
+              <View style={{ gap: 8 }}>
+                <Txt size={12} weight="semibold" color={colors.muted}>
+                  State{country ? ` · ${countryName(country)}` : ''}
+                </Txt>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                  {states.map((r) => {
+                    const on = region === r;
+                    return (
+                      <Pressable key={r} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => setRegion(on ? null : r)} style={[styles.stateChip, on && { backgroundColor: colors.yellow }]}>
+                        <Txt size={13} weight="semibold" color={on ? '#121212' : colors.text}>
+                          {r}
+                        </Txt>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            ) : (
+              <Field label="State or region" value={region ?? ''} onChangeText={(t) => setRegion(t || null)} placeholder="So people nearby find it" maxLength={60} />
+            ))}
 
           <View style={{ gap: 8 }}>
             <Txt size={12} weight="semibold" color={colors.muted}>
@@ -256,6 +287,7 @@ export default function CreateEventScreen() {
 const useStyles = makeStyles((colors) => ({
   verifyNote: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.md, backgroundColor: colors.surface },
   screen: { flex: 1, backgroundColor: colors.bg },
+  stateChip: { height: 34, paddingHorizontal: 14, borderRadius: 17, justifyContent: 'center', backgroundColor: colors.surface },
   body: { padding: gutter, gap: 16, paddingBottom: 32 },
   cover: { height: 170, borderRadius: radius.lg },
   coverEmpty: { backgroundColor: colors.surface, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line, alignItems: 'center', justifyContent: 'center', gap: 8 },

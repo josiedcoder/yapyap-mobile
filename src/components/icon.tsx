@@ -154,6 +154,7 @@ const icons = {
   ),
   swords: <Path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 6.5 14 2h3v3l-4.5 4.5M5 14l-2 2 3 3 2-2" />,
   chevron: <Path d="m9 6 6 6-6 6" />,
+  chevronDown: <Path d="m6 9 6 6 6-6" />,
   back: <Path d="m15 6-6 6 6 6" />,
   lock: (
     <>
