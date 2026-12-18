@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { Button, Coin, Header, SectionHeader, Sheet, Star, STAR_COLOR, Txt, UnderlineTabs } from '@/components/ui';
 import { WalletSkeleton } from '@/components/skeleton';
+import { PullRefresh } from '@/components/pull-refresh';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { makeStyles, useColors } from '@/lib/theme';
@@ -76,7 +77,7 @@ export default function WalletScreen() {
     <SafeAreaView style={styles.screen}>
       <Header title="Wallet" />
       <UnderlineTabs options={tabs} value={tab} onChange={setTab} />
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 }} refreshControl={<PullRefresh onRefresh={() => query.refetch()} />}>
         {tab === 'Coins' ? (
           <>
             <View style={styles.balance}>

@@ -2,12 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Image } from 'expo-image';
 import { router, type Href } from 'expo-router';
-import { Pressable, RefreshControl, ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
 import { PhotoViewer, VideoMark, type Slide } from '@/components/photos';
 import { Button, Coin, IconButton, Media, PremiumBadge, Star, STAR_COLOR, Txt, VerifiedTick } from '@/components/ui';
+import { PullRefresh } from '@/components/pull-refresh';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { postStory } from '@/lib/stories';
@@ -86,14 +87,11 @@ function MyProfile() {
       <ScrollView showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 32 }}
         refreshControl={
-          <RefreshControl
-            refreshing={profile.isRefetching}
+          <PullRefresh
             onRefresh={() => {
               refreshMe();
-              void profile.refetch();
-              void wallet.refetch();
+              return Promise.all([profile.refetch(), wallet.refetch()]);
             }}
-            tintColor={colors.muted}
           />
         }>
         <View style={styles.profile}>

@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icon';
 import { Button, Empty, IconButton, PersonAvatar, PremiumBadge, SectionHeader, Txt, VerifiedTick } from '@/components/ui';
 import { ListSkeleton } from '@/components/skeleton';
+import { PullRefresh } from '@/components/pull-refresh';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { makeStyles, useColors } from '@/lib/theme';
@@ -55,8 +56,7 @@ export default function MessagesScreen() {
           data={list}
           keyExtractor={(c) => c.id}
           contentContainerStyle={{ paddingBottom: 32 }}
-          onRefresh={() => void query.refetch()}
-          refreshing={query.isRefetching}
+          refreshControl={<PullRefresh onRefresh={() => query.refetch()} />}
           ListHeaderComponent={
             <>
               {online.length > 0 && (

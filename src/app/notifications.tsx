@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
 import { Button, Chips, Empty, Header, IconButton, Media, PersonAvatar, Txt } from '@/components/ui';
 import { ListSkeleton } from '@/components/skeleton';
+import { PullRefresh } from '@/components/pull-refresh';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import type { Notice } from '@/lib/types';
@@ -70,7 +71,7 @@ export default function NotificationsScreen() {
         <IconButton name="settings" label="Notification settings" onPress={() => router.push('/notification-settings')} />
       </Header>
       <Chips options={filters} value={filter} onChange={setFilter} />
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }} refreshControl={<PullRefresh onRefresh={() => query.refetch()} />}>
         {!signedIn && (
           <View style={{ padding: gutter, gap: 12, marginTop: 40 }}>
             <Empty icon="bell" title="Never miss a live" note="Sign up to hear when people you follow go live, follow you or send gifts." />

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Logo } from '@/components/logo';
@@ -12,6 +12,7 @@ import { GridSkeleton } from '@/components/skeleton';
 import { GRID_GAP, GRID_PAD, LiveGrid, useTileWidth } from '@/components/live-grid';
 import { RankingsBoard } from '@/components/rankings';
 import { useTabBarSpace } from '@/components/tab-bar-space';
+import { PullRefresh } from '@/components/pull-refresh';
 import { api } from '@/lib/api';
 import { useBadges } from '@/lib/badges';
 import { useSession } from '@/lib/session';
@@ -66,7 +67,7 @@ export default function HomeScreen() {
       {live && (
       <ScrollView showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.grid, { paddingBottom: 110 + space }]}
-        refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
+        refreshControl={<PullRefresh onRefresh={() => query.refetch()} />}>
         {!query.isLoading && <LiveGrid lives={items} tileWidth={tileWidth} />}
         {query.isLoading && <GridSkeleton ragged count={6} aspect={1.45} style={{ width: '100%', paddingHorizontal: 0 }} />}
         {!query.isLoading && items.length === 0 && (
@@ -120,7 +121,7 @@ function HomeHouses({ tileWidth, bottom }: { tileWidth: number; bottom: number }
     <ScrollView
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingBottom: 40 + bottom, maxWidth: 600, width: '100%', alignSelf: 'center' }}
-      refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
+      refreshControl={<PullRefresh onRefresh={() => query.refetch()} />}>
       {query.isPending ? (
         <GridSkeleton count={4} aspect={1.45} style={{ paddingTop: 12 }} />
       ) : query.isError ? (

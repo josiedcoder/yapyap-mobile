@@ -6,6 +6,7 @@ import { FlatList, Pressable, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { Chips, Coin, Empty, PersonAvatar, PremiumBadge, Star, TextTabs, Txt, VerifiedTick } from '@/components/ui';
 import { ListSkeleton } from '@/components/skeleton';
+import { PullRefresh } from '@/components/pull-refresh';
 import { games as gameList } from '@/data/sample';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -68,8 +69,7 @@ export function RankingsBoard({ kinds = RANKING_KINDS, bottom = 0 }: { kinds?: r
           data={rest}
           keyExtractor={(r) => r.person.id}
           contentContainerStyle={{ paddingBottom: bottom + (mine ? 100 : 40) }}
-          onRefresh={() => void query.refetch()}
-          refreshing={query.isRefetching}
+          refreshControl={<PullRefresh onRefresh={() => query.refetch()} />}
           ListHeaderComponent={
             <>
               <Txt size={12} color={colors.muted} style={{ paddingHorizontal: gutter }}>

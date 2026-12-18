@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { AvatarStack, Button, Chips, Coin, DarkPill, Empty, Field, IconButton, LiveBadge, Media, PersonAvatar, ScreenTitle, SectionHeader, Sheet, Toggle, Txt } from '@/components/ui';
 import { ListSkeleton } from '@/components/skeleton';
+import { PullRefresh } from '@/components/pull-refresh';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { pickAndUpload } from '@/lib/pick';
@@ -104,7 +105,7 @@ export function HousesBrowser({ bottom = 0, title = false }: { bottom?: number; 
       )}
       <Chips options={filters} value={filter} onChange={setFilter} />
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 + bottom }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 + bottom }} refreshControl={<PullRefresh onRefresh={() => query.refetch()} />}>
         {query.isPending ? (
           <ListSkeleton rows={6} square style={{ paddingTop: 12 }} />
         ) : (

@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Empty, GOLD, Header, PersonAvatar, PremiumBadge, Txt, VerifiedTick } from '@/components/ui';
 import { ListSkeleton } from '@/components/skeleton';
 import { Icon } from '@/components/icon';
+import { PullRefresh } from '@/components/pull-refresh';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { makeStyles, useColors } from '@/lib/theme';
@@ -88,8 +89,7 @@ export default function VisitorsScreen() {
           data={visits}
           keyExtractor={(v) => v.person.id}
           contentContainerStyle={{ paddingBottom: 40 }}
-          onRefresh={() => void query.refetch()}
-          refreshing={query.isRefetching}
+          refreshControl={<PullRefresh onRefresh={() => query.refetch()} />}
           ListHeaderComponent={
             <View style={styles.summary}>
               <Stat value={String(week)} label="This week" />

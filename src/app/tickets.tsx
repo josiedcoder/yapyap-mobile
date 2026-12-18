@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { Button, DarkPill, Empty, Header, Media, SectionHeader, Txt } from '@/components/ui';
 import { ListSkeleton } from '@/components/skeleton';
+import { PullRefresh } from '@/components/pull-refresh';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import type { YapEvent } from '@/lib/types';
@@ -47,7 +48,7 @@ export default function TicketsScreen() {
       <Header title="My events and tickets" />
       <ScrollView showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 40 }}
-        refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => (void query.refetch(), void hostingQuery.refetch())} tintColor={colors.muted} />}>
+        refreshControl={<PullRefresh onRefresh={() => Promise.all([query.refetch(), hostingQuery.refetch()])} />}>
         {hosting.length > 0 && (
           <>
             <SectionHeader title="You’re hosting" />

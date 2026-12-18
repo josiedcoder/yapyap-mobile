@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GameLogo } from '@/components/game-logo';
@@ -12,6 +12,7 @@ import { RankingsBoard } from '@/components/rankings';
 import { GridSkeleton } from '@/components/skeleton';
 import { useTabBarSpace } from '@/components/tab-bar-space';
 import { AvatarStack, Button, CoinBalance, Empty, LiveBadge, PillTabs, ScreenTitle, SectionHeader, Tag, Txt } from '@/components/ui';
+import { PullRefresh } from '@/components/pull-refresh';
 import { categoryInfo, games, leaderboard, type Game, type GameCategory } from '@/data/sample';
 import { api } from '@/lib/api';
 import { useGameRequests } from '@/lib/match';
@@ -130,7 +131,6 @@ export default function GamesScreen() {
 
 /** Lives where the host is playing a game: the Live view. */
 function GameLives({ bottom = 0 }: { bottom?: number }) {
-  const colors = useColors();
   const styles = useStyles();
   const tileWidth = useTileWidth();
   const { requireAuth } = useSession();
@@ -150,7 +150,7 @@ function GameLives({ bottom = 0 }: { bottom?: number }) {
     <ScrollView
       showsVerticalScrollIndicator={false}
       contentContainerStyle={[styles.liveGrid, { paddingTop: 4, paddingBottom: 40 + bottom }]}
-      refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
+      refreshControl={<PullRefresh onRefresh={() => query.refetch()} />}>
       {body}
     </ScrollView>
   );

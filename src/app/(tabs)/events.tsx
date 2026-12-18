@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
@@ -12,6 +12,7 @@ import { useSession } from '@/lib/session';
 import type { YapEvent } from '@/lib/types';
 import { gutter, radius } from '@/theme';
 import { useTabBarSpace } from '@/components/tab-bar-space';
+import { PullRefresh } from '@/components/pull-refresh';
 import { makeStyles, useColors } from '@/lib/theme';
 
 const eventFilters = ['All', 'Online', 'Offline', 'Free', 'Paid', 'This week'] as const;
@@ -44,7 +45,7 @@ export default function EventsScreen() {
       </ScreenTitle>
       <Chips options={eventFilters} value={filter} onChange={setFilter} />
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 + space }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 + space }} refreshControl={<PullRefresh onRefresh={() => query.refetch()} />}>
         {query.isPending && <CardSkeleton style={{ paddingTop: 8 }} />}
         {fe && (
           <Pressable accessible={false} accessibilityLabel={fe.title} onPress={() => openEvent(fe.id)} style={styles.hero}>

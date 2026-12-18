@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, View } from 'react-native';
 
 import { GameLogo } from '@/components/game-logo';
 import { Icon } from '@/components/icon';
 import { ListSkeleton } from '@/components/skeleton';
 import { AvatarStack, Button, Empty, Field, PersonAvatar, SectionHeader, Sheet, Txt } from '@/components/ui';
+import { PullRefresh } from '@/components/pull-refresh';
 import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { createMatch, MATCH_GAMES, MATCH_NAMES, maxOpponents, quickMatch, shareMatch, useGameRequests, type MatchGame, type MatchSummary } from '@/lib/match';
@@ -94,7 +95,7 @@ export function GameRequests({ bottom = 0 }: { bottom?: number }) {
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 40 + bottom }}
-        refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={colors.muted} />}>
+        refreshControl={<PullRefresh onRefresh={() => query.refetch()} />}>
         {newMatch}
         {!signedIn ? (
           <Empty icon="games" title="Play with real people" note="Sign up to send and get game requests." />
