@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AppleSignIn, useAppleAvailable } from '@/components/apple-sign-in';
 import { PasswordField } from '@/components/password-field';
 import { Button, Field, Header, Txt } from '@/components/ui';
 import { api, errorMessage, type Tokens } from '@/lib/api';
@@ -21,6 +22,7 @@ export default function EmailAuthScreen() {
   const params = useLocalSearchParams<{ mode?: string }>();
   const [mode, setMode] = useState<'signup' | 'signin'>(params.mode === 'signin' ? 'signin' : 'signup');
   const { completeSignIn } = useSession();
+  const apple = useAppleAvailable();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -55,8 +57,20 @@ export default function EmailAuthScreen() {
             {signup ? 'Create your account' : 'Welcome back'}
           </Txt>
           <Txt color={colors.muted} style={{ lineHeight: 20 }}>
-            {signup ? 'Then we’ll set up your profile.' : 'Sign in with your email and password.'}
+            {signup ? 'Then we’ll set up your profile.' : apple ? 'Sign in the way you signed up.' : 'Sign in with your email and password.'}
           </Txt>
+          {!signup && apple && (
+            <View style={{ gap: 14 }}>
+              <AppleSignIn type="signin" />
+              <View style={styles.or}>
+                <View style={styles.orLine} />
+                <Txt size={13} color={colors.muted}>
+                  or with email
+                </Txt>
+                <View style={styles.orLine} />
+              </View>
+            </View>
+          )}
           {signup && <Field label="Your name" value={name} onChangeText={setName} placeholder="e.g. Nkechi Obi" autoComplete="name" textContentType="name" maxLength={60} />}
           <Field
             label="Email"
@@ -116,5 +130,7 @@ export default function EmailAuthScreen() {
 const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   body: { padding: gutter, gap: 14 },
+  or: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  orLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.line },
   footer: { paddingHorizontal: gutter, paddingVertical: 10, gap: 4 },
 }));

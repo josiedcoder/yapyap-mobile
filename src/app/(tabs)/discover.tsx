@@ -17,7 +17,7 @@ import { useFollows } from '@/lib/follow';
 import { placeOf } from '@/lib/place';
 import { useSession } from '@/lib/session';
 import { postStory } from '@/lib/stories';
-import type { Person, StoryRailItem } from '@/lib/types';
+import { seenBadge, type Person, type StoryRailItem } from '@/lib/types';
 import { gutter } from '@/theme';
 import { makeStyles, useColors } from '@/lib/theme';
 
@@ -106,6 +106,7 @@ export default function DiscoverScreen() {
         renderItem={({ item: { person: p, isFollowing } }) => {
           const place = placeOf(p);
           const on = follows.on(p.id, isFollowing);
+          const seen = seenBadge(p);
           return (
             <Pressable accessible={false} accessibilityLabel={p.name} onPress={() => router.push({ pathname: '/user/[id]', params: { id: p.id } })} style={styles.person}>
               <Media source={p.photo ?? p.avatar} style={styles.photo}>
@@ -114,11 +115,15 @@ export default function DiscoverScreen() {
                     <DarkPill icon="pin">{p.town ?? p.city}</DarkPill>
                   </View>
                 )}
-                {p.online && (
+                {!!seen && (
                   <View style={styles.online}>
-                    <View style={styles.onlineDot} />
-                    <Txt size={11} weight="bold" color="#fff">
-                      Online
+                    {seen.tone === 'online' || seen.tone === 'away' ? (
+                      <View style={[styles.onlineDot, seen.tone === 'away' && styles.awayDot]} />
+                    ) : (
+                      <Icon name={seen.tone === 'gone' ? 'moon' : 'clock'} size={11} color="rgba(255,255,255,0.8)" />
+                    )}
+                    <Txt size={11} weight="bold" color={seen.tone === 'online' || seen.tone === 'away' ? '#fff' : 'rgba(255,255,255,0.85)'}>
+                      {seen.text}
                     </Txt>
                   </View>
                 )}
@@ -246,6 +251,8 @@ const useStyles = makeStyles((colors) => ({
   place: { position: 'absolute', left: 8, top: 8, right: 8, flexDirection: 'row' },
   online: { position: 'absolute', left: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 5, height: 22, paddingHorizontal: 8, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.55)' },
   onlineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.success },
+  // Away: seen within the hour.
+  awayDot: { backgroundColor: '#FFB020' },
   body: { padding: 10, paddingBottom: 12, gap: 2 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 }));

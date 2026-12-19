@@ -135,6 +135,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (t) void api('/auth/logout', { method: 'POST', body: { refreshToken: t.refreshToken } }).catch(() => {});
     await setTokens(null);
     qc.clear();
+    // Back to the sign-in options (Apple, Google, email), over the home screen.
+    openSignUp();
   }, [qc]);
 
   const requireAuth = useCallback(

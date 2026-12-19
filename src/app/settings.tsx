@@ -41,6 +41,19 @@ export default function SettingsScreen() {
     },
     onSuccess: (updated) => qc.setQueryData(['me'], updated),
   });
+  const saveHideLastSeen = useMutation({
+    mutationFn: (hideLastSeen: boolean) => api<Me>('/me', { method: 'PATCH', body: { hideLastSeen } }),
+    onMutate: (hideLastSeen) => {
+      const before = qc.getQueryData<Me>(['me'])?.hideLastSeen;
+      qc.setQueryData<Me>(['me'], (old) => (old ? { ...old, hideLastSeen } : old));
+      return before;
+    },
+    onError: (e, _v, before) => {
+      qc.setQueryData<Me>(['me'], (old) => (old ? { ...old, hideLastSeen: before } : old));
+      Alert.alert('Last seen', errorMessage(e));
+    },
+    onSuccess: (updated) => qc.setQueryData(['me'], updated),
+  });
   const [blockedOpen, setBlockedOpen] = useState(false);
   const blocked = useQuery({ queryKey: ['blocked'], enabled: blockedOpen, queryFn: () => api<{ people: Person[] }>('/me/blocked') });
   const [hapticsOn, setHapticsOn] = useState(hapticsEnabled);
@@ -135,6 +148,14 @@ export default function SettingsScreen() {
                   label="Hide followers and following"
                   sub={me.hideFollows ? 'Only you can see who follows you and who you follow' : 'Anyone can open your followers and following lists'}
                   right={<Toggle value={me.hideFollows} onChange={(on) => saveHideFollows.mutate(on)} label="Hide followers and following" />}
+                />
+              )}
+              {me.hideLastSeen !== undefined && (
+                <ListRow
+                  icon="clock"
+                  label="Hide last seen"
+                  sub={me.hideLastSeen ? 'People can’t see when you were last here' : 'People can see when you were last here'}
+                  right={<Toggle value={me.hideLastSeen} onChange={(on) => saveHideLastSeen.mutate(on)} label="Hide last seen" />}
                 />
               )}
               <ListRow icon="pin" label="My town" note={placeOf(me) ?? 'Not set'} onPress={() => router.push('/edit-profile')} />

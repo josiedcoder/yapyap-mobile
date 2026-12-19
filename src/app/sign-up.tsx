@@ -1,24 +1,18 @@
-import * as AppleAuthentication from 'expo-apple-authentication';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Alert, BackHandler, Platform, Pressable, View } from 'react-native';
+import { useEffect } from 'react';
+import { BackHandler, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AppleSignIn, useAppleAvailable } from '@/components/apple-sign-in';
 import { Logo } from '@/components/logo';
 import { Icon } from '@/components/icon';
 import { Button, LiveBadge, Media, Txt } from '@/components/ui';
 import { clips, photos, scenes } from '@/data/sample';
-import { api, errorMessage } from '@/lib/api';
-import { haptics } from '@/lib/haptics';
 import { openPage } from '@/lib/links';
-import { useLeaveAuthWhenSignedIn, useSession } from '@/lib/session';
+import { useLeaveAuthWhenSignedIn } from '@/lib/session';
 import { AlwaysDark, makeStyles, useColors } from '@/lib/theme';
-import type { Me } from '@/lib/types';
-import type { Tokens } from '@/lib/api';
 import { gutter } from '@/theme';
-
-type AuthResult = { user: Me; tokens: Tokens; isNew: boolean };
 
 /** Sign up or sign in. Opens on a gated action (with why), or after the guest time is up. */
 export default function SignUpScreen() {
@@ -34,37 +28,15 @@ function SignUpBody() {
   const colors = useColors();
   const styles = useStyles();
   const { reason, forced } = useLocalSearchParams<{ reason?: string; forced?: string }>();
-  const { completeSignIn } = useSession();
-  const [busy, setBusy] = useState(false);
-  const [apple, setApple] = useState(false);
+  const apple = useAppleAvailable();
   const isForced = forced === '1';
 
-  useEffect(() => {
-    if (Platform.OS === 'ios') void AppleAuthentication.isAvailableAsync().then(setApple);
-  }, []);
   // When time's up, Android's back button can't skip it.
   useEffect(() => {
     if (!isForced) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
     return () => sub.remove();
   }, [isForced]);
-
-  const signInWithApple = async () => {
-    try {
-      setBusy(true);
-      const cred = await AppleAuthentication.signInAsync({
-        requestedScopes: [AppleAuthentication.AppleAuthenticationScope.FULL_NAME, AppleAuthentication.AppleAuthenticationScope.EMAIL],
-      });
-      const name = [cred.fullName?.givenName, cred.fullName?.familyName].filter(Boolean).join(' ');
-      const result = await api<AuthResult>('/auth/apple', { method: 'POST', body: { identityToken: cred.identityToken, name: name || null } });
-      haptics.success();
-      await completeSignIn(result);
-    } catch (e) {
-      if ((e as { code?: string }).code !== 'ERR_REQUEST_CANCELED') Alert.alert('Sign in with Apple', errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
 
   return (
     <View style={styles.screen}>
@@ -110,15 +82,7 @@ function SignUpBody() {
               : 'Go live, play games and meet people near you.'}
         </Txt>
         <View style={{ gap: 10, marginTop: 14 }}>
-          {apple && (
-            <AppleAuthentication.AppleAuthenticationButton
-              buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-              buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
-              cornerRadius={26}
-              style={{ height: 52, opacity: busy ? 0.6 : 1 }}
-              onPress={busy ? () => {} : signInWithApple}
-            />
-          )}
+          <AppleSignIn />
           <Button label="Sign up with email" size="lg" block variant={apple ? 'ghost' : 'primary'} icon="mail" onPress={() => router.push({ pathname: '/sign-in', params: { mode: 'signup' } })} />
           <Button label="I already have an account" variant="ghost" size="lg" block onPress={() => router.push({ pathname: '/sign-in', params: { mode: 'signin' } })} />
         </View>

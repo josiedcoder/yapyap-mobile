@@ -56,6 +56,21 @@ export function seenText(p: { online?: boolean; lastSeen?: string | null }, now 
   return 'Last seen a while ago';
 }
 
+/** A short status for photo badges: online, away (within the hour), seen recently, or away a while. */
+export function seenBadge(p: { online?: boolean; lastSeen?: string | null }, now = Date.now()): { tone: 'online' | 'away' | 'recent' | 'gone'; text: string } | null {
+  if (p.online) return { tone: 'online', text: 'Online' };
+  if (!p.lastSeen) return null;
+  const mins = Math.max(0, Math.floor((now - new Date(p.lastSeen).getTime()) / 60000));
+  if (mins < 1) return { tone: 'away', text: 'Active just now' };
+  if (mins < 60) return { tone: 'away', text: `Active ${mins}m ago` };
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return { tone: 'recent', text: `Active ${hours}h ago` };
+  const days = Math.floor(hours / 24);
+  if (days === 1) return { tone: 'recent', text: 'Active yesterday' };
+  if (days < 7) return { tone: 'recent', text: `Active ${days}d ago` };
+  return { tone: 'gone', text: 'Away a while' };
+}
+
 export type Me = Person & {
   email: string | null;
   bio: string;
@@ -75,6 +90,8 @@ export type Me = Person & {
   discoverable?: boolean;
   /** Others can't open their followers and following lists. */
   hideFollows?: boolean;
+  /** Others don’t see when you were last in the app. */
+  hideLastSeen?: boolean;
   /** Admins get the admin tools (hiding accounts from each other). */
   isAdmin?: boolean;
   /** Null until they choose; Discover shows them the other one. */
