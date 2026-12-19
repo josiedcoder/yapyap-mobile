@@ -10,6 +10,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Entrance } from '@/components/entrance';
 import { GiftFX, type GiftShow } from '@/components/gift-fx';
 import { Icon, type IconName } from '@/components/icon';
+import { BonusCoin, LevelBadge } from '@/components/level-badge';
 import { LiveMedia, ParticipantVideo, RemoteSound, useInMediaRoom, useLocalControls } from '@/components/live-media';
 import { ViewersSheet } from '@/components/live-viewers';
 import { PersonCard } from '@/components/person-card';
@@ -524,6 +525,7 @@ function LiveRoomScreenBody() {
         <GiftSheet
           open={giftsOpen}
           coins={me?.coins ?? 0}
+          bonus={me?.bonusCoins ?? 0}
           host={live.host}
           stage={stage}
           opponent={opponent?.live.host ?? null}
@@ -596,6 +598,7 @@ function EndedOverlay({ live, following, onFollow, isHost, gameId }: { live: Liv
 function GiftSheet({
   open,
   coins,
+  bonus = 0,
   host,
   stage,
   opponent,
@@ -605,6 +608,8 @@ function GiftSheet({
 }: {
   open: boolean;
   coins: number;
+  /** Bonus coins from daily rewards: spent first. */
+  bonus?: number;
   host: Person;
   stage: Person[];
   /** The other host in a PK battle. */
@@ -636,6 +641,14 @@ function GiftSheet({
           <Txt weight="bold" style={{ flex: 1 }}>
             Send a gift
           </Txt>
+          {bonus > 0 && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: 10 }} accessibilityLabel={`${bonus} bonus coins`}>
+              <BonusCoin size={18} />
+              <Txt size={13} weight="semibold">
+                {bonus.toLocaleString()}
+              </Txt>
+            </View>
+          )}
           <CoinBalance amount={coins.toLocaleString()} />
         </View>
         {recipients.length > 1 && (
@@ -1012,11 +1025,11 @@ function Message({ m, onPerson }: { m: LiveMessage; onPerson: (p: Person) => voi
   return (
     <Pressable disabled={!open} onPress={open} accessibilityRole={open ? 'button' : undefined} style={[styles.msg, gift && { backgroundColor: 'rgba(255,159,28,0.2)' }]}>
       {user && <PersonAvatar person={user} size={20} ring="transparent" />}
+      {!!user?.level && <LevelBadge level={user.level} />}
       <Txt size={13} style={{ lineHeight: 18, flexShrink: 1 }}>
         <Txt size={13} weight={premium ? 'bold' : 'semibold'} color={gift ? '#FFB54D' : premium ? GOLD : colors.muted}>
           {premium ? '👑 ' : ''}
           {user?.name ?? 'Someone'}
-          {user?.level ? ` · Lv${user.level}` : ''}
           {'  '}
         </Txt>
         {m.text}

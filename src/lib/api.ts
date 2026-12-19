@@ -87,10 +87,10 @@ async function refresh(): Promise<boolean> {
   return refreshing;
 }
 
-type Options = { method?: string; body?: unknown };
+type Options = { method?: string; body?: unknown; headers?: Record<string, string> };
 
 /** Calls the API. Signs requests when signed in, and refreshes an expired token once. */
-export async function api<T = unknown>(path: string, { method = 'GET', body }: Options = {}): Promise<T> {
+export async function api<T = unknown>(path: string, { method = 'GET', body, headers }: Options = {}): Promise<T> {
   await loadTokens();
   const send = () =>
     fetch(`${API_URL}/v1${path}`, {
@@ -98,6 +98,7 @@ export async function api<T = unknown>(path: string, { method = 'GET', body }: O
       headers: {
         ...(body !== undefined && { 'content-type': 'application/json' }),
         ...(tokens && { authorization: `Bearer ${tokens.accessToken}` }),
+        ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });

@@ -2,7 +2,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Coin, Star, Txt } from '@/components/ui';
+import { Icon } from '@/components/icon';
+import { Star, Txt } from '@/components/ui';
 import { makeStyles, useColors } from '@/lib/theme';
 
 /** The API's level curve (backend lib/format.ts): level L starts at 50 × (L − 1)². */
@@ -11,10 +12,11 @@ export function levelOf(score: number) {
   return Math.min(99, 1 + Math.floor(Math.sqrt(Math.max(0, score) / 50)));
 }
 
-type Kind = 'gifting' | 'gold';
+type Kind = 'level' | 'gold';
 
 const LOOK: Record<Kind, { title: string; unit: string; colors: [string, string, string]; tint: string }> = {
-  gifting: { title: 'Gifting level', unit: 'coins gifted', colors: ['#FFE77A', '#FFD21F', '#E3A60B'], tint: '#FFD21F' },
+  // Coins gifted plus XP from daily rewards: one point a coin.
+  level: { title: 'Level', unit: 'XP', colors: ['#FFE77A', '#FFD21F', '#E3A60B'], tint: '#FFD21F' },
   gold: { title: 'Gold level', unit: 'Gold earned', colors: ['#FFC46B', '#FF9F1C', '#D8650B'], tint: '#FF9F1C' },
 };
 
@@ -49,9 +51,9 @@ function LevelCard({ kind, score, onPress }: { kind: Kind; score: number; onPres
             {look.title}
           </Txt>
           <View style={styles.amount}>
-            {kind === 'gifting' ? <Coin size={13} /> : <Star size={13} />}
+            {kind === 'level' ? <Icon name="bolt" size={13} color={look.tint} /> : <Star size={13} />}
             <Txt size={13} weight="bold" numberOfLines={1}>
-              {score.toLocaleString()}
+              {kind === 'level' ? `${score.toLocaleString()} XP` : score.toLocaleString()}
             </Txt>
           </View>
         </View>
@@ -66,26 +68,26 @@ function LevelCard({ kind, score, onPress }: { kind: Kind; score: number; onPres
   );
 }
 
-/** Your Gifting level (coins you've given) and Gold level (Gold you've earned), with progress to the next. */
-export function LevelCards({ coinsSpent, goldEarned }: { coinsSpent: number; goldEarned: number }) {
+/** Your level (coins you've given plus XP from daily rewards) and Gold level (Gold you've earned), with progress to the next. */
+export function LevelCards({ coinsSpent, xp = 0, goldEarned }: { coinsSpent: number; xp?: number; goldEarned: number }) {
   const styles = useStyles();
   return (
     <View style={styles.row}>
-      <LevelCard kind="gifting" score={coinsSpent} onPress={() => router.push('/wallet')} />
+      <LevelCard kind="level" score={coinsSpent + xp} onPress={() => router.push('/rewards')} />
       <LevelCard kind="gold" score={goldEarned} onPress={() => router.push({ pathname: '/wallet', params: { tab: 'Earnings' } })} />
     </View>
   );
 }
 
-/** Both levels on one slim line, for your own profile. Tap for the wallet. */
-export function LevelLine({ coinsSpent, goldEarned }: { coinsSpent: number; goldEarned: number }) {
+/** Both levels on one slim line, for your own profile. Tap for daily rewards or earnings. */
+export function LevelLine({ coinsSpent, xp = 0, goldEarned }: { coinsSpent: number; xp?: number; goldEarned: number }) {
   const styles = useStyles();
   const colors = useColors();
   return (
     <View style={styles.line}>
       {(
         [
-          ['gifting', coinsSpent],
+          ['level', coinsSpent + xp],
           ['gold', goldEarned],
         ] as const
       ).map(([kind, score]) => {
@@ -97,7 +99,7 @@ export function LevelLine({ coinsSpent, goldEarned }: { coinsSpent: number; gold
             key={kind}
             accessibilityRole="button"
             accessibilityLabel={`${look.title} ${lv}`}
-            onPress={() => router.push(kind === 'gold' ? { pathname: '/wallet', params: { tab: 'Earnings' } } : '/wallet')}
+            onPress={() => router.push(kind === 'gold' ? { pathname: '/wallet', params: { tab: 'Earnings' } } : '/rewards')}
             style={({ pressed }) => [styles.pill, pressed && { opacity: 0.75 }]}>
             <LinearGradient colors={look.colors} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={styles.mini}>
               <Txt size={11} weight="display" color="#2A1A00">

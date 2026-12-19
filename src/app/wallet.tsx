@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Icon } from '@/components/icon';
+import { BonusCoin } from '@/components/level-badge';
 import { Button, Coin, Header, SectionHeader, Star, STAR_COLOR, Txt, UnderlineTabs } from '@/components/ui';
 import { WalletSkeleton } from '@/components/skeleton';
 import { PullRefresh } from '@/components/pull-refresh';
@@ -104,7 +106,7 @@ export default function WalletScreen() {
     );
   }
   const chosen = w.packs[pack] ?? w.packs[0]!;
-  const coinsHistory = w.history.filter((h) => h.currency === 'coins');
+  const coinsHistory = w.history.filter((h) => h.currency === 'coins' || h.currency === 'bonus');
   const starsHistory = w.history.filter((h) => h.currency === 'stars');
   const maxSource = Math.max(1, ...w.earnings.sources.map((s) => s.stars));
 
@@ -128,6 +130,16 @@ export default function WalletScreen() {
               <Txt size={12} color={colors.muted}>
                 Use coins for gifts, tickets, paid houses and messaging creators.
               </Txt>
+              <Pressable accessibilityRole="button" onPress={() => router.push('/rewards')} style={styles.bonusRow}>
+                <BonusCoin size={18} />
+                <Txt size={13} weight="bold">
+                  {`${(w.bonusCoins ?? 0).toLocaleString()} bonus coins`}
+                </Txt>
+                <Txt size={12} color={colors.muted} style={{ flex: 1 }} numberOfLines={1}>
+                  From daily rewards · used first for gifts
+                </Txt>
+                <Icon name="chevron" size={14} color={colors.muted} />
+              </Pressable>
             </View>
 
             <SectionHeader title="Top up" />
@@ -156,7 +168,7 @@ export default function WalletScreen() {
                     </View>
                     {!!p.bonus && (
                       <Txt size={11} weight="semibold" color={colors.success}>
-                        +{p.bonus} bonus
+                        +{p.bonus} extra
                       </Txt>
                     )}
                     <Txt size={13} color={colors.muted}>
@@ -305,7 +317,7 @@ function History({ items, unit }: { items: Wallet['history']; unit: 'coins' | 's
               {t.time}
             </Txt>
           </View>
-          {unit === 'coins' ? <Coin size={15} /> : <Star size={15} />}
+          {t.currency === 'bonus' ? <BonusCoin size={15} /> : unit === 'coins' ? <Coin size={15} /> : <Star size={15} />}
           <Txt weight="bold" color={t.amount > 0 ? colors.success : colors.text}>
             {t.amount > 0 ? '+' : ''}
             {t.amount.toLocaleString()}
@@ -318,6 +330,7 @@ function History({ items, unit }: { items: Wallet['history']; unit: 'coins' | 's
 
 const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
+  bonusRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   balance: { margin: gutter, padding: 18, gap: 6, borderRadius: radius.lg, backgroundColor: colors.surface },
   packs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: gutter },

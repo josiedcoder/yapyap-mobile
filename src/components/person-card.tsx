@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
 import { Flag } from '@/components/flag';
-import { Button, PersonAvatar, PremiumBadge, Sheet, Tag, Txt, VerifiedTick } from '@/components/ui';
+import { LevelBadge } from '@/components/level-badge';
+import { Button, PersonAvatar, PremiumBadge, Sheet, Txt, VerifiedTick } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useFollows } from '@/lib/follow';
 import { makeStyles, useColors } from '@/lib/theme';
@@ -56,7 +57,7 @@ export function PersonCard({ person, onClose, onProfile = openProfile, actions }
               </Txt>
             )}
             {!!p.country && <Flag code={p.country} size={15} />}
-            {!!p.level && <Tag>Lv {p.level}</Tag>}
+            {!!p.level && <LevelBadge level={p.level} size="md" />}
           </View>
           {card ? (
             <>

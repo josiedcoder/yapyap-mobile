@@ -8,6 +8,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { ProfilePhotos } from '@/components/photos';
 import { PlayInviteSheet } from '@/components/play-invite';
 import { RankBadges } from '@/components/rank-badges';
+import { LevelBadge } from '@/components/level-badge';
 import { Button, Empty, Header, ListRow, LiveBadge, Media, PremiumBadge, Sheet, Star, Tag, Txt, UnderlineTabs, VerifiedTick } from '@/components/ui';
 import { DetailSkeleton } from '@/components/skeleton';
 import { api, errorMessage } from '@/lib/api';
@@ -180,7 +181,7 @@ export default function UserScreen() {
               <Txt size={13} color="rgba(255,255,255,0.8)">
                 @{person.handle}
               </Txt>
-              {!!person.level && <Tag>Lv {person.level}</Tag>}
+              {!!person.level && <LevelBadge level={person.level} size="md" />}
               {p.followsYou && <Tag>Follows you</Tag>}
               {!!p.pk?.wins && <Tag>{p.pk.streak > 1 ? `🔥 ${p.pk.streak} PK wins in a row` : `${p.pk.wins} PK win${p.pk.wins === 1 ? '' : 's'}`}</Tag>}
             </View>

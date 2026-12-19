@@ -325,7 +325,7 @@ export default function ChatScreen() {
                   <Button label="Get Premium" icon="crown" onPress={() => router.push('/premium')} style={{ flex: 1 }} />
                 </View>
                 <Txt size={11} color={colors.muted} style={{ textAlign: 'center' }}>
-                  {giftsOpen ? 'Gifts can always be sent' : `You have ${(me?.coins ?? 0).toLocaleString()} coins · Gifts can always be sent`}
+                  {giftsOpen ? 'Gifts can always be sent' : `You have ${((me?.coins ?? 0) + (me?.bonusCoins ?? 0)).toLocaleString()} coins · Gifts can always be sent`}
                 </Txt>
               </View>
             ) : (
@@ -363,7 +363,7 @@ export default function ChatScreen() {
             )}
             {giftsOpen && (
               <Txt size={11} color={colors.muted} style={{ textAlign: 'center', marginTop: 4 }}>
-                You have {(me?.coins ?? 0).toLocaleString()} coins
+                You have {((me?.coins ?? 0) + (me?.bonusCoins ?? 0)).toLocaleString()} coins
               </Txt>
             )}
             <View style={styles.bar}>

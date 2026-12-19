@@ -76,8 +76,12 @@ export type Me = Person & {
   bio: string;
   languages: string | null;
   coins: number;
+  /** Bonus coins from daily rewards: spent on gifts before coins. */
+  bonusCoins?: number;
   stars: number;
   coinsSpent: number;
+  /** XP from daily rewards; the level counts it on top of coins spent. */
+  xp?: number;
   /** Premium: unlimited new chats. */
   premium?: boolean;
   premiumUntil?: string | null;
@@ -285,6 +289,7 @@ export type Profile = {
 
 export type Wallet = {
   coins: number;
+  bonusCoins?: number;
   stars: number;
   starsTotal: number;
   /** Naira per Gold when cashed out. */
@@ -303,7 +308,7 @@ export type Wallet = {
     gifters: number;
     sources: { key: string; label: string; stars: number }[];
   };
-  history: { id: string; label: string; amount: number; currency: 'coins' | 'stars'; time: string }[];
+  history: { id: string; label: string; amount: number; currency: 'coins' | 'stars' | 'bonus'; time: string }[];
   lives: { id: string; title: string | null; startedAt: string; seconds: number; stars: number; peakViewers: number }[];
 };
 
@@ -377,4 +382,22 @@ export type PayoutInfo = {
   goldValue: number;
   method: PayoutMethod | null;
   payouts: { id: string; gold: number; valueNgn: number; label: string; status: 'pending' | 'paid' | 'returned'; time: string }[];
+};
+
+/** A daily task (GET /rewards). Watch and live30 count seconds; viewers20 counts viewers at once. */
+export type RewardTask = { id: 'watch' | 'chat' | 'follow' | 'game' | 'gift' | 'live30' | 'pk' | 'viewers20'; goal: number; progress: number; bonus: number; xp: number; claimed: boolean };
+
+/** Daily rewards: the 7-day check-in, the tasks and the level (GET /rewards). */
+export type Rewards = {
+  day: string;
+  premium: boolean;
+  /** `today` is day 1 to 7 of the week's cycle; `rewards` are the bonus coins for each day. */
+  checkIn: { done: boolean; streak: number; today: number; rewards: number[]; xp: number };
+  viewer: RewardTask[];
+  creator: RewardTask[];
+  spotlightUntil: string | null;
+  spotlightHours: number;
+  bonusCoins: number;
+  level: { level: number; score: number; from: number; to: number; xp: number };
+  ready: number;
 };

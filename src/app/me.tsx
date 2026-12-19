@@ -8,6 +8,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '@/components/icon';
 import { PhotoViewer, VideoMark, type Slide } from '@/components/photos';
 import { LevelLine } from '@/components/level-cards';
+import { BonusCoin } from '@/components/level-badge';
+import { useRewards } from '@/lib/rewards';
 import { Flag } from '@/components/flag';
 import { interestIcon } from '@/data/interests';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -203,7 +205,8 @@ function MyProfile() {
         )}
 
         <View style={{ paddingHorizontal: gutter, paddingTop: 14, gap: 10 }}>
-          <LevelLine coinsSpent={me.coinsSpent ?? 0} goldEarned={me.starsTotal ?? 0} />
+          <RewardsEntry />
+          <LevelLine coinsSpent={me.coinsSpent ?? 0} xp={me.xp ?? 0} goldEarned={me.starsTotal ?? 0} />
           <RankBadges userId={me.id} align="start" />
         </View>
 
@@ -372,6 +375,48 @@ function Stat({ value, label, onPress }: { value: string; label: string; onPress
   );
 }
 
+/** The way into daily rewards: today's check-in or what's waiting to be collected. */
+function RewardsEntry() {
+  const styles = useStyles();
+  const colors = useColors();
+  const rewards = useRewards();
+  const r = rewards.data;
+  const ready = r?.ready ?? 0;
+  const note = !r
+    ? 'Check in, finish tasks, collect bonus coins'
+    : !r.checkIn.done
+      ? `Check in for day ${r.checkIn.today} · +${r.checkIn.rewards[r.checkIn.today - 1]} bonus coins`
+      : ready
+        ? `${ready} ${ready === 1 ? 'reward' : 'rewards'} ready to collect`
+        : r.checkIn.streak > 1
+          ? `🔥 ${r.checkIn.streak}-day streak · more tasks waiting`
+          : 'More tasks waiting today';
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Daily rewards" onPress={() => router.push('/rewards')} style={({ pressed }) => [styles.rewards, pressed && { opacity: 0.85 }]}>
+      <LinearGradient colors={['#3DDC9733', '#FFD21F14']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      <View style={styles.rewardsIcon}>
+        <Icon name="gift" size={20} color={colors.onYellow} />
+        {ready > 0 && <View style={styles.rewardsDot} />}
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Txt weight="bold">Daily rewards</Txt>
+        <Txt size={12} color={colors.muted} numberOfLines={1}>
+          {note}
+        </Txt>
+      </View>
+      {r ? (
+        <View style={styles.row}>
+          <BonusCoin size={16} />
+          <Txt size={14} weight="bold">
+            {r.bonusCoins.toLocaleString()}
+          </Txt>
+        </View>
+      ) : null}
+      <Icon name="chevron" size={15} color={colors.muted} />
+    </Pressable>
+  );
+}
+
 function MenuRow({ icon, label, note, last, to }: { icon: IconName; label: string; note?: string; last?: boolean; to: Href }) {
   const colors = useColors();
   const styles = useStyles();
@@ -450,6 +495,9 @@ const useStyles = makeStyles((colors) => ({
   walletFoot: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: gutter, paddingTop: 10 },
   admin: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: gutter, marginTop: 10, padding: 14, borderRadius: radius.md, backgroundColor: colors.surface },
+  rewards: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.md, borderWidth: 1, borderColor: '#3DDC9744', backgroundColor: colors.surface, overflow: 'hidden' },
+  rewardsIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.yellow },
+  rewardsDot: { position: 'absolute', top: -3, right: -3, width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: colors.surface, backgroundColor: colors.live },
   adminIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
   adminBadge: { minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, backgroundColor: colors.live, alignItems: 'center', justifyContent: 'center' },
   tile: { width: '48.8%', gap: 14, padding: 14, borderRadius: radius.md, backgroundColor: colors.surface },
