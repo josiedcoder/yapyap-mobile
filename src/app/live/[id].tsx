@@ -28,6 +28,7 @@ import { BIG_GIFTS, clipOf, compact, giftEmoji, GIFTS, liveTitle, type Gift, typ
 import { radius } from '@/theme';
 import { setViewing } from '@/lib/push';
 import { liveScreen, miniLive } from '@/lib/mini-live';
+import { goodMoment } from '@/lib/store-review';
 import { usePictureInPicture } from '@/lib/pip';
 
 const FILL = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
@@ -122,8 +123,11 @@ function LiveRoomScreenBody() {
   useEffect(() => {
     miniLive.close();
     liveScreen.opened(id);
+    const openedAt = Date.now();
     return () => {
       liveScreen.closed(id);
+      // A live watched for three minutes or more is a good moment to ask for a rating.
+      if (Date.now() - openedAt >= 180_000) void goodMoment();
       const drop = liveScreen.takeDrop();
       if (!closing.current && !drop && lastLive.current) miniLive.show(lastLive.current);
     };

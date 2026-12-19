@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 
 import { api } from './api';
+import { goodMoment } from './store-review';
 import { useSession } from './session';
 
 export type RankedGame = 'ludo' | 'whot' | 'snakes' | 'draw' | 'truth-dare' | 'chess' | 'checkers' | 'penalty' | 'basketball' | 'bowling' | 'golf' | 'pool';
@@ -28,6 +29,7 @@ export function useReportResult(game: RankedGame, result: GameResult | null) {
     }
     if (sent.current || !signedIn) return;
     sent.current = true;
+    if (result === 'win') void goodMoment(2);
     void api('/games/results', { method: 'POST', body: { game, result } })
       .then(() => qc.invalidateQueries({ queryKey: ['rankings'] }))
       .catch(() => {});
