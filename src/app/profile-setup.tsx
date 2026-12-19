@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from 'react-native-keyboard-controller';
@@ -37,6 +37,11 @@ const STEPS = [
 type StepKey = (typeof STEPS)[number]['key'];
 
 const MAX_EXTRAS = 6;
+
+function leave() {
+  if (router.canDismiss()) router.dismissAll();
+  else router.replace('/');
+}
 
 
 /** After signing up: one question a screen, saved as they go; the photo is required. */
@@ -162,6 +167,13 @@ export default function ProfileSetupScreen() {
     setExtrasChanged(true);
   };
 
+  // Setup is already done (another copy of this screen finished it, say): nothing to do here.
+  const focused = useIsFocused();
+  const alreadyDone = me?.profileDone === true;
+  useEffect(() => {
+    if (focused && alreadyDone && !finishing) leave();
+  }, [focused, alreadyDone, finishing]);
+
   const go = (to: number) => {
     haptics.select();
     setStep(to);
@@ -182,12 +194,12 @@ export default function ProfileSetupScreen() {
                 : key === 'job'
                   ? { job: job.trim() || null }
                   : { interests: [...picked], profileDone: true };
-    if (Object.keys(body).length && !(await save(body))) return;
-    if (step < STEPS.length - 1) return go(step + 1);
+    const last = step === STEPS.length - 1;
+    if (last) setFinishing(true);
+    if (Object.keys(body).length && !(await save(body))) return void setFinishing(false);
+    if (!last) return go(step + 1);
     haptics.success();
-    setFinishing(true);
-    if (router.canDismiss()) router.dismissAll();
-    else router.replace('/');
+    leave();
   };
 
   const ready: Record<StepKey, boolean> = {

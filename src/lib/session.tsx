@@ -117,6 +117,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       qc.setQueryData(['me'], result.user);
       await setTokens(result.tokens);
       void qc.invalidateQueries();
+      authMovedAt = Date.now();
       if (result.isNew || !result.user.profileDone) router.replace('/profile-setup');
       else if (router.canDismiss()) router.dismissAll();
       else router.replace('/');
@@ -189,6 +190,9 @@ export function useLeaveAuthWhenSignedIn() {
   useEffect(() => {
     if (!signedIn || !focused) return;
     const timer = setTimeout(() => {
+      // Signing in has just moved on by itself. After Apple or Google, iOS can hold that move
+      // while their sheet closes, and moving again here opened profile setup twice.
+      if (Date.now() - authMovedAt < 5000) return;
       if (!setupDone) router.replace('/profile-setup');
       else if (router.canDismiss()) router.dismissAll();
       else router.replace('/');
@@ -198,6 +202,8 @@ export function useLeaveAuthWhenSignedIn() {
 }
 
 let signUpOpenedAt = 0;
+/** When completeSignIn last moved on from the sign-in screens. */
+let authMovedAt = 0;
 export function openSignUp(params: Record<string, string> = {}) {
   // Once at a time: closing the live changes the screen, which can ask again straight away.
   if (Date.now() - signUpOpenedAt < 1500) return;
