@@ -14,6 +14,10 @@ export function ParticipantVideo({ fallback }: { identity: string; fallback: Rea
   return <>{fallback}</>;
 }
 
+export function useInMediaRoom() {
+  return false;
+}
+
 export function useLocalControls() {
   return { ready: false, micOn: false, camOn: false, front: true, toggleMic: () => {}, toggleCamera: () => {}, flip: async () => {} };
 }

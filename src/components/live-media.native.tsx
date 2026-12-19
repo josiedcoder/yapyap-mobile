@@ -36,8 +36,11 @@ export function LiveMedia({
     return () => void AudioSession.stopAudioSession();
   }, [grant, publish, nested]);
   if (!grant) return <>{children}</>;
+  // A new token means new rights (a viewer going on stage, or back off it) and a new identity.
+  // A connected room ignores a changed token, so start a fresh room for it.
   return (
     <LiveKitRoom
+      key={grant.token}
       serverUrl={grant.url}
       token={grant.token}
       connect
@@ -79,6 +82,11 @@ function InRoomVideo({ identity, fallback, style, mirror, pip }: VideoProps) {
   if (!ref || !isTrackReference(ref) || ref.publication.isMuted || !ref.publication.track) return <>{fallback}</>;
   // Android shrinks the whole app instead (see usePictureInPicture).
   return <VideoTrack trackRef={ref} style={style ?? FILL} objectFit="cover" mirror={mirror} iosPIP={pip && Platform.OS === 'ios' ? { ...PIP, fallbackView: fallback } : undefined} />;
+}
+
+/** Inside a connected media room (useLocalControls needs one). */
+export function useInMediaRoom() {
+  return !!useContext(RoomContext);
 }
 
 /** The host's or a guest's own controls: mic, camera, flip. */

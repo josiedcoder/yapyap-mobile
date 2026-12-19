@@ -10,7 +10,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Entrance } from '@/components/entrance';
 import { GiftFX, type GiftShow } from '@/components/gift-fx';
 import { Icon, type IconName } from '@/components/icon';
-import { LiveMedia, ParticipantVideo, RemoteSound, useLocalControls } from '@/components/live-media';
+import { LiveMedia, ParticipantVideo, RemoteSound, useInMediaRoom, useLocalControls } from '@/components/live-media';
 import { ViewersSheet } from '@/components/live-viewers';
 import { PersonCard } from '@/components/person-card';
 import { DICE_ROW, GAME_STRIP, LiveGameStage, useLiveGame } from '@/components/live-game';
@@ -214,7 +214,7 @@ function LiveRoomScreenBody() {
   useSocketEvent<{ liveId: string; inviteToStage: boolean }>('live:settings', (e) => e.liveId === id && setInviteAll(e.inviteToStage));
 
   // When the host asks everyone up, people who come in (and are signed in) get asked once, after a moment.
-  const askable = !!d && !d.isHost && !!me && inviteAll && d.live.kind === 'group' && myStage === null && !ended && !pkOn && !stageAsked.has(id);
+  const askable = !!d && !d.isHost && !d.live.demo && !!me && inviteAll && d.live.kind === 'group' && myStage === null && !ended && !pkOn && !stageAsked.has(id);
   useEffect(() => {
     if (!askable) return;
     const t = setTimeout(() => {
@@ -228,7 +228,7 @@ function LiveRoomScreenBody() {
   // As on Bigo: after watching a group live for a while, with a seat free, you're nudged to
   // join the stage (once per live). Hosts asking everyone up already get the full ask instead.
   const seatFree = stage.filter((p) => p.id !== d?.live.host.id).length < 5;
-  const nudgeable = !!d && !d.isHost && d.live.kind === 'group' && !inviteAll && myStage === null && seatFree && !ended && !pkOn && !stageAsked.has(id);
+  const nudgeable = !!d && !d.isHost && !d.live.demo && d.live.kind === 'group' && !inviteAll && myStage === null && seatFree && !ended && !pkOn && !stageAsked.has(id);
   const [nudge, setNudge] = useState(false);
   useEffect(() => {
     if (!nudgeable) return;
@@ -490,7 +490,7 @@ function LiveRoomScreenBody() {
               style={styles.say}
             />
             {clean && <RoundButton icon="eye" label="Show chat and gifts" active onPress={() => setClean(false)} />}
-            {isGroup && !d.isHost && myStage !== 'on' && (
+            {isGroup && !d.isHost && !live.demo && myStage !== 'on' && (
               <RoundButton
                 icon="mic"
                 label={myStage === 'requested' ? 'Asked to join' : 'Ask to join the stage'}
@@ -837,8 +837,19 @@ function MoreTool({ icon, label, on, onPress }: { icon: IconName; label: string;
   );
 }
 
-/** A guest's own controls while on stage: mic, camera, flip, leave. */
+/** A guest's own controls while on stage: mic, camera, flip, leave. Mic and camera wait for the media room. */
 function StageControls({ onLeave }: { onLeave: () => void }) {
+  if (!useInMediaRoom()) {
+    return (
+      <View style={stageRow}>
+        <MoreTool icon="logout" label="Leave stage" onPress={onLeave} />
+      </View>
+    );
+  }
+  return <StageMediaControls onLeave={onLeave} />;
+}
+
+function StageMediaControls({ onLeave }: { onLeave: () => void }) {
   const c = useLocalControls();
   return (
     <View style={stageRow}>
@@ -934,7 +945,7 @@ function Seats({ live, stage, meId, myStage, onJoin, stars, onPerson }: { live: 
             <SeatLabel name={g.id === meId ? 'You' : g.name} />
           </GuestVideo>
         ))}
-        {below.length < 3 && myStage !== 'on' && (
+        {below.length < 3 && myStage !== 'on' && !live.demo && (
           <Pressable accessibilityRole="button" onPress={onJoin} style={[styles.seat, styles.emptySeat, { height: SEAT_H }]}>
             <View style={styles.plus}>
               <Icon name={myStage === 'requested' ? 'clock' : 'plus'} size={16} />
