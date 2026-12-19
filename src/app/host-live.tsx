@@ -13,6 +13,7 @@ import { GiftFX, type GiftShow } from '@/components/gift-fx';
 import { Icon, type IconName } from '@/components/icon';
 import { DICE_ROW, GAME_STRIP, LiveGameStage, StartGameSheet, useLiveGame } from '@/components/live-game';
 import { LiveMedia, ParticipantVideo, useLocalControls } from '@/components/live-media';
+import { StageGrid, stageHeight } from '@/components/stage-grid';
 import { PK_BLUE, PkStage, usePk } from '@/components/pk';
 import { Button, Coin, LiveBadge, Media, PersonAvatar, Sheet, Star, STAR_COLOR, Txt, GOLD } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
@@ -249,7 +250,8 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
 
   return (
     <View style={styles.screen}>
-      {!pkOn && !gameOn && <View style={StyleSheet.absoluteFill}>{me && <ParticipantVideo identity={me.id} mirror={controls.front} fallback={fallback} />}</View>}
+      {/* Alone, your camera fills the screen; with guests on stage it's the first tile of the grid. */}
+      {!pkOn && !gameOn && guests.length === 0 && <View style={StyleSheet.absoluteFill}>{me && <ParticipantVideo identity={me.id} mirror={controls.front} fallback={fallback} />}</View>}
 
       <SafeAreaView style={{ flex: 1 }}>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
@@ -284,6 +286,47 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
               </Txt>
             </Pressable>
           </View>
+
+          {!pkOn && !gameOn && guests.length > 0 && me && (
+            <View style={{ marginTop: 10 }}>
+              <StageGrid
+                width={win.width - 12}
+                height={stageHeight(win.height, guests.length + 1)}
+                tiles={[
+                  {
+                    key: me.id,
+                    node: (
+                      <>
+                        <ParticipantVideo identity={me.id} mirror={controls.front} fallback={<Media source={me.photo ?? me.avatar} style={StyleSheet.absoluteFill} iconSize={48} />} />
+                        <Txt size={12} weight="semibold" color={colors.white} style={styles.guestName}>
+                          You · Host
+                        </Txt>
+                      </>
+                    ),
+                  },
+                  ...guests.slice(0, 5).map((g) => ({
+                    key: g.id,
+                    node: (
+                      <Pressable
+                        onPress={() => setCard(g)}
+                        onLongPress={() =>
+                          Alert.alert(`Remove ${g.name}?`, 'They go back to watching.', [
+                            { text: 'Cancel', style: 'cancel' },
+                            { text: 'Remove', style: 'destructive', onPress: () => void remove(g) },
+                          ])
+                        }
+                        style={StyleSheet.absoluteFill}>
+                        <ParticipantVideo identity={g.id} fallback={<Media source={g.photo ?? g.avatar} style={StyleSheet.absoluteFill} iconSize={32} />} />
+                        <Txt size={12} weight="semibold" color={colors.white} style={styles.guestName}>
+                          {g.name}
+                        </Txt>
+                      </Pressable>
+                    ),
+                  })),
+                ]}
+              />
+            </View>
+          )}
 
           {pkOn && battle && (
             <View style={{ marginTop: 10 }}>
@@ -358,7 +401,7 @@ function HostRoom({ id, onEnded }: { id: string; onEnded: (s: LiveSummary) => vo
 
           <View style={[styles.middle, gameOn && styles.middleGame]}>
             <View style={{ flex: 1 }}>
-              {guests.length > 0 && !gameOn && (
+              {guests.length > 0 && !gameOn && pkOn && (
                 <View style={styles.guests}>
                   {guests.map((g) => (
                     <Pressable

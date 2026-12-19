@@ -56,16 +56,12 @@ export default function WalletScreen() {
     const amount = chosen.coins + (chosen.bonus ?? 0);
     setBuying(true);
     try {
-      const res = await storeBuy(product, (r) => r.coins >= before + amount);
+      const res = await storeBuy(product);
       if (!res.ok) {
         if (!res.cancelled) Alert.alert('Top up', res.message ?? 'The purchase didn’t go through.');
         return;
       }
-      haptics.success();
-      qc.setQueryData<Me>(['me'], (old) => (old ? { ...old, coins: res.coins } : old));
-      void query.refetch();
-      if (res.coins >= before + amount) Alert.alert('Coins added', `You now have ${res.coins.toLocaleString()} coins.`);
-      else Alert.alert('Thanks for your purchase', 'Your coins will show up in a minute.');
+      router.push({ pathname: '/purchase-success', params: { kind: 'coins', coins: String(amount), before: String(before) } });
     } catch (e) {
       Alert.alert('Top up', errorMessage(e));
     } finally {

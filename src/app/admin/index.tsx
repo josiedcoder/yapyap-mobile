@@ -9,7 +9,7 @@ import { useSession } from '@/lib/session';
 import { makeStyles, useColors } from '@/lib/theme';
 import { gutter } from '@/theme';
 
-type AdminSummary = { pendingVerifications: number };
+type AdminSummary = { pendingVerifications: number; openSupport?: number };
 
 /** Every admin tool in one place. Tools for one person are also in the ⋯ menu on their profile. */
 export default function AdminScreen() {
@@ -18,6 +18,7 @@ export default function AdminScreen() {
   const { me } = useSession();
   const summary = useQuery({ queryKey: ['admin-summary'], enabled: !!me?.isAdmin, queryFn: () => api<AdminSummary>('/admin/summary') });
   const pending = summary.data?.pendingVerifications ?? 0;
+  const support = summary.data?.openSupport ?? 0;
 
   if (!me?.isAdmin) {
     return (
@@ -32,6 +33,17 @@ export default function AdminScreen() {
     <SafeAreaView style={styles.screen}>
       <Header title="Admin" subtitle="Tools for the YapLive team" />
       <ScrollView contentContainerStyle={{ padding: gutter, gap: 18, paddingBottom: 40 }}>
+        <Group title="Support">
+          <ListRow
+            icon="chat"
+            label="Support inbox"
+            sub="Complaints, suggestions and questions. Reply as YapLive Support."
+            note={support ? `${support} open` : undefined}
+            onPress={() => router.push('/admin/support')}
+          />
+          <ListRow icon="link" label="Contact and social links" sub="The email and pages shown at the end of everyone’s profile" onPress={() => router.push('/admin/contact')} last />
+        </Group>
+
         <Group title="Verification">
           <ListRow
             icon="verified"

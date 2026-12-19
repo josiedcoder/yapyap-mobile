@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { defaultShow, GenderPrompt, HiddenNotice, type Show } from '@/components/discovery';
 import { Icon } from '@/components/icon';
 import { PlaceFilter, type Extras, type PlaceQuery } from '@/components/place-filter';
-import { Button, DarkPill, Empty, GOLD, IconButton, Media, PersonAvatar, PremiumBadge, ScreenTitle, Txt, VerifiedTick } from '@/components/ui';
+import { Button, DarkPill, Empty, GOLD, IconButton, Media, PersonAvatar, PremiumBadge, SampleTag, ScreenTitle, Txt, VerifiedTick } from '@/components/ui';
 import { GridSkeleton } from '@/components/skeleton';
 import { useTabBarSpace } from '@/components/tab-bar-space';
 import { api, errorMessage } from '@/lib/api';
@@ -134,6 +134,7 @@ export default function DiscoverScreen() {
                     {p.name}
                   </Txt>
                   {p.verified && <VerifiedTick size={13} />}
+                  {p.demo && <SampleTag size={10} />}
                   {p.premium && <PremiumBadge size={13} />}
                 </View>
                 <Txt size={12} color={colors.muted} numberOfLines={1}>

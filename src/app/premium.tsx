@@ -64,12 +64,12 @@ export default function PremiumScreen() {
     if (!product.data) return Alert.alert('Premium', 'Premium isn’t available right now. Try again in a moment.');
     setBusy(true);
     try {
-      const res = await buy(product.data, (r) => r.premium);
+      const res = await buy(product.data);
       if (!res.ok) {
         if (!res.cancelled) Alert.alert('Premium', res.message ?? 'The purchase didn’t go through.');
         return;
       }
-      afterPremium(res.premium);
+      router.replace({ pathname: '/purchase-success', params: { kind: 'premium' } });
     } catch (e) {
       Alert.alert('Premium', errorMessage(e));
     } finally {

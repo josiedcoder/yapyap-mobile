@@ -181,7 +181,25 @@ export function Avatar({ initial, source, size = 28, ring: ringProp, style }: Av
 
 /** Shorthand for a person's avatar. */
 export function PersonAvatar({ person, size = 28, ring, style }: { person: Person; size?: number; ring?: string; style?: StyleProp<ViewStyle> }) {
+  if (person.support) return <SupportAvatar size={size} ring={ring} style={style} />;
   return <Avatar initial={person.initial} source={person.avatar} size={size} ring={ring} style={style} />;
+}
+
+/** YapLive Support's picture: the app's smile on yellow (the same mark as the icon, see logo.tsx). */
+export function SupportAvatar({ size = 28, ring, style }: { size?: number; ring?: string; style?: StyleProp<ViewStyle> }) {
+  const border = ring ? 2 : 0;
+  return (
+    <View
+      style={[
+        { width: size, height: size, borderRadius: size / 2, backgroundColor: '#FFD21F', borderWidth: border, borderColor: ring, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+        style,
+      ]}>
+      <Svg width={size * 0.78} height={size * 0.78} viewBox="0 0 100 100">
+        <Circle cx={50} cy={30} r={11} fill="#FF3B4E" />
+        <Path d="M22 50 Q50 86 78 50" fill="none" stroke="#121212" strokeWidth={13} strokeLinecap="round" />
+      </Svg>
+    </View>
+  );
 }
 
 export function AvatarStack({ people, size = 28, ring: ringProp, extra }: { people: Person[]; size?: number; ring?: string; extra?: number }) {
@@ -305,6 +323,17 @@ export function CoinBalance({ amount }: { amount: string }) {
 export function VerifiedTick({ size = 14 }: { size?: number }) {
   const colors = useColors();
   return <Icon name="verified" size={size} color={colors.verified} strokeWidth={2} />;
+}
+
+/** By the name of a seeded sample person or live: they show how YapLive works; coins can't be spent on them. */
+export function SampleTag({ size = 11 }: { size?: number }) {
+  return (
+    <View accessible accessibilityLabel="Sample account" style={{ paddingHorizontal: size * 0.55, height: size + 7, borderRadius: (size + 7) / 2, backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)', alignItems: 'center', justifyContent: 'center' }}>
+      <Txt size={size - 1} weight="bold" color="#FFFFFF">
+        Sample
+      </Txt>
+    </View>
+  );
 }
 
 /** The Premium crown, shown by a member's name. */

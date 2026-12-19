@@ -11,12 +11,13 @@ import { Entrance } from '@/components/entrance';
 import { GiftFX, type GiftShow } from '@/components/gift-fx';
 import { Icon, type IconName } from '@/components/icon';
 import { BonusCoin, LevelBadge } from '@/components/level-badge';
+import { StageGrid, stageHeight } from '@/components/stage-grid';
 import { LiveMedia, ParticipantVideo, RemoteSound, useInMediaRoom, useLocalControls } from '@/components/live-media';
 import { ViewersSheet } from '@/components/live-viewers';
 import { PersonCard } from '@/components/person-card';
 import { DICE_ROW, GAME_STRIP, LiveGameStage, useLiveGame } from '@/components/live-game';
 import { PkStage, usePk } from '@/components/pk';
-import { AvatarStack, Button, Coin, CoinBalance, Media, PersonAvatar, Star, StarCount, Txt, GOLD, PremiumBadge } from '@/components/ui';
+import { AvatarStack, Button, Coin, CoinBalance, Media, PersonAvatar, Star, StarCount, Txt, GOLD, PremiumBadge, SampleTag } from '@/components/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { playSound } from '@/lib/sound';
@@ -265,6 +266,12 @@ function LiveRoomScreenBody() {
     }
   };
 
+  /** Sample lives show how YapLive works: nothing can be spent in them. */
+  function sampleGifts() {
+    haptics.warning();
+    Alert.alert('This is a sample live', 'Sample lives show how YapLive works. Gifts go to real hosts only, so nothing can be sent here.');
+  }
+
   async function askStage() {
     if (!requireAuth('join the stage')) return;
     if (myStage === 'on') {
@@ -325,8 +332,10 @@ function LiveRoomScreenBody() {
   const isGroup = live.kind === 'group';
   const top = d.topGifters;
   const publish = myStage === 'on';
-  // A solo live fills the screen; PK battles, games and group lives keep their split layouts.
-  const full = !isGroup && !pkOn && !gameOn;
+  // Alone, the host fills the screen. Guests on stage split it (StageGrid); PK battles and
+  // games have their own layouts.
+  const guests = stage.filter((p) => p.id !== live.host.id);
+  const full = !pkOn && !gameOn && guests.length === 0;
   // The board gets what's left after the top bar, the player tiles, a few lines of chat and the message bar.
   const boardH = Math.max(240, Math.min(win.width - 24 + DICE_ROW, win.height - insets.top - insets.bottom - 64 - GAME_STRIP - 96 - 64));
 
@@ -369,6 +378,7 @@ function LiveRoomScreenBody() {
                     {live.host.name}
                   </Txt>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                    {live.demo && <SampleTag size={9} />}
                     <Star size={11} />
                     <Txt size={11} weight="semibold" color={colors.muted}>
                       {compact(stars)}
@@ -409,6 +419,7 @@ function LiveRoomScreenBody() {
               own={<HostVideo live={live} style={StyleSheet.absoluteFill} iconSize={48} pip />}
               onTapSide={(_, host) => {
                 if (!requireAuth('send gifts')) return;
+                if (live.demo || host.demo) return sampleGifts();
                 haptics.tap();
                 setGiftTo(host.id);
                 setGiftsOpen(true);
@@ -416,8 +427,10 @@ function LiveRoomScreenBody() {
             />
           ) : gameOn && liveGame.game ? (
             <LiveGameStage liveId={id} game={liveGame.game} meId={me?.id} isHost={d.isHost} width={win.width - 24} height={boardH} onClose={liveGame.close} />
-          ) : isGroup ? (
-            <Seats live={live} stage={stage} meId={me?.id} myStage={myStage} onJoin={askStage} stars={stars} onPerson={setCard} />
+          ) : guests.length > 0 ? (
+            <View style={{ marginTop: 8 }}>
+              <Seats live={live} stage={stage} meId={me?.id} stars={stars} onPerson={setCard} width={win.width - 12} height={stageHeight(win.height, guests.length + 1)} />
+            </View>
           ) : null}
 
           <View style={[{ flex: 1 }, full && { justifyContent: 'flex-end' }]}>
@@ -506,6 +519,7 @@ function LiveRoomScreenBody() {
               primary
               onPress={() => {
                 if (!requireAuth('send gifts')) return;
+                if (live.demo) return sampleGifts();
                 haptics.tap();
                 setGiftTo(undefined);
                 setGiftsOpen(true);
@@ -905,8 +919,6 @@ function RoundButton({ icon, label, primary, active, onPress }: { icon: IconName
   );
 }
 
-const SEAT_H = 118;
-
 /** The host's face: their camera, or the sample clip/photo. */
 function HostVideo({ live, style, iconSize, pip, children }: { live: Live; style: object; iconSize: number; pip?: boolean; children?: React.ReactNode }) {
   const fallback = <Media source={live.video ? undefined : (live.host.photo ?? live.image)} clip={clipOf(live.video, live.poster)} pip={pip} style={StyleSheet.absoluteFill} iconSize={iconSize} />;
@@ -927,50 +939,35 @@ function GuestVideo({ person, style, mirror, children }: { person: Person; style
   );
 }
 
-function Seats({ live, stage, meId, myStage, onJoin, stars, onPerson }: { live: Live; stage: Person[]; meId?: string; myStage: LiveDetail['myStage']; onJoin: () => void; stars: number; onPerson: (p: Person) => void }) {
-  const colors = useColors();
-  const styles = useStyles();
-  // Host takes a 2×2 block; up to 4 guests fill the rest, then an open seat.
-  const seated = stage.filter((p) => p.id !== live.host.id).slice(0, 5);
-  const right = seated.slice(0, 2);
-  const below = seated.slice(2);
-  return (
-    <View style={styles.seats}>
-      <View style={styles.seatRow}>
-        <HostVideo live={live} style={[styles.seat, { flex: 2, height: SEAT_H * 2 + 4 }]} iconSize={56}>
+/**
+ * A live with guests on stage: everyone's camera in a grid that adjusts as people join
+ * (see StageGrid). Viewers join from the bar at the bottom.
+ */
+function Seats({ live, stage, meId, stars, onPerson, width, height }: { live: Live; stage: Person[]; meId?: string; stars: number; onPerson: (p: Person) => void; width: number; height: number }) {
+  const guests = stage.filter((p) => p.id !== live.host.id).slice(0, 5);
+  const small = guests.length > 2;
+  const tiles = [
+    {
+      key: live.host.id,
+      node: (
+        <HostVideo live={live} style={StyleSheet.absoluteFill} iconSize={small ? 40 : 56}>
           <SeatTap person={live.host} onPerson={onPerson} />
           <SeatLabel name={`${live.host.name} · Host`} mic />
           <StarTally amount={compact(stars)} />
         </HostVideo>
-        <View style={{ flex: 1, gap: 4 }}>
-          {right.map((g) => (
-            <GuestVideo key={g.id} person={g} mirror={g.id === meId} style={[styles.seat, { height: SEAT_H }]}>
-              {g.id !== meId && <SeatTap person={g} onPerson={onPerson} />}
-              <SeatLabel name={g.id === meId ? 'You' : g.name} />
-            </GuestVideo>
-          ))}
-        </View>
-      </View>
-      <View style={styles.seatRow}>
-        {below.map((g) => (
-          <GuestVideo key={g.id} person={g} mirror={g.id === meId} style={[styles.seat, { flex: 1, height: SEAT_H }]}>
-            {g.id !== meId && <SeatTap person={g} onPerson={onPerson} />}
-            <SeatLabel name={g.id === meId ? 'You' : g.name} />
-          </GuestVideo>
-        ))}
-        {below.length < 3 && myStage !== 'on' && !live.demo && (
-          <Pressable accessibilityRole="button" onPress={onJoin} style={[styles.seat, styles.emptySeat, { height: SEAT_H }]}>
-            <View style={styles.plus}>
-              <Icon name={myStage === 'requested' ? 'clock' : 'plus'} size={16} />
-            </View>
-            <Txt size={12} weight="semibold" color={colors.muted}>
-              {myStage === 'requested' ? 'Asked to join' : 'Join stage'}
-            </Txt>
-          </Pressable>
-        )}
-      </View>
-    </View>
-  );
+      ),
+    },
+    ...guests.map((g) => ({
+      key: g.id,
+      node: (
+        <GuestVideo person={g} mirror={g.id === meId} style={StyleSheet.absoluteFill}>
+          {g.id !== meId && <SeatTap person={g} onPerson={onPerson} />}
+          <SeatLabel name={g.id === meId ? 'You' : g.name} />
+        </GuestVideo>
+      ),
+    })),
+  ];
+  return <StageGrid tiles={tiles} width={width} height={height} />;
 }
 
 /** Stars the host has earned in this live: the Bigo-style tally on their seat. */
@@ -1046,14 +1043,9 @@ const useStyles = makeStyles((colors) => ({
   countPill: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 28, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: GLASS },
   close: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   meta: { flexDirection: 'row', gap: 6, paddingHorizontal: 12, paddingBottom: 10 },
-  seats: { paddingHorizontal: 4, gap: 4 },
-  seatRow: { flexDirection: 'row', gap: 4 },
-  seat: { flex: 1, borderRadius: 10 },
   seatLabel: { position: 'absolute', left: 8, bottom: 7, flexDirection: 'row', alignItems: 'center', gap: 4 },
   shadowText: { textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
   seatGifts: { position: 'absolute', top: 6, right: 6, flexDirection: 'row', alignItems: 'center', gap: 5, height: 22, paddingHorizontal: 6, borderRadius: 6, backgroundColor: colors.overlay },
-  emptySeat: { alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: colors.surface, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line },
-  plus: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
   chat: { flexGrow: 1, justifyContent: 'flex-end', gap: 6, paddingHorizontal: 12, paddingTop: 12 },
   msg: { alignSelf: 'flex-start', maxWidth: '88%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 4, paddingRight: 10, paddingVertical: 4, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.08)' },
   banners: { position: 'absolute', left: 8, top: 8, gap: 6 },

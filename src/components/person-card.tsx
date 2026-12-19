@@ -5,7 +5,7 @@ import { ActivityIndicator, View } from 'react-native';
 
 import { Flag } from '@/components/flag';
 import { LevelBadge } from '@/components/level-badge';
-import { Button, PersonAvatar, PremiumBadge, Sheet, Txt, VerifiedTick } from '@/components/ui';
+import { Button, PersonAvatar, PremiumBadge, SampleTag, Sheet, Txt, VerifiedTick } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useFollows } from '@/lib/follow';
 import { makeStyles, useColors } from '@/lib/theme';
@@ -48,6 +48,7 @@ export function PersonCard({ person, onClose, onProfile = openProfile, actions }
               {p.name}
             </Txt>
             {p.verified && <VerifiedTick size={16} />}
+            {p.demo && <SampleTag />}
             {p.premium && <PremiumBadge size={16} />}
           </View>
           <View style={styles.tags}>

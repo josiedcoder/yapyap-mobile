@@ -9,7 +9,7 @@ import { ProfilePhotos } from '@/components/photos';
 import { PlayInviteSheet } from '@/components/play-invite';
 import { RankBadges } from '@/components/rank-badges';
 import { LevelBadge } from '@/components/level-badge';
-import { Button, Empty, Header, ListRow, LiveBadge, Media, PremiumBadge, Sheet, Star, Tag, Txt, UnderlineTabs, VerifiedTick } from '@/components/ui';
+import { Button, Empty, Header, ListRow, LiveBadge, Media, PremiumBadge, SampleTag, Sheet, Star, Tag, Txt, UnderlineTabs, VerifiedTick } from '@/components/ui';
 import { DetailSkeleton } from '@/components/skeleton';
 import { api, errorMessage } from '@/lib/api';
 import { openChat } from '@/lib/chat';
@@ -176,6 +176,7 @@ export default function UserScreen() {
               </Txt>
               {person.verified && <VerifiedTick size={20} />}
               {person.premium && <PremiumBadge size={20} />}
+              {person.demo && <SampleTag size={13} />}
             </View>
             <View style={styles.tagRow}>
               <Txt size={13} color="rgba(255,255,255,0.8)">
@@ -301,7 +302,7 @@ export default function UserScreen() {
           <Icon name="back" color={colors.white} />
         </Pressable>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          {!p.isMe && !p.blocked && (
+          {!p.isMe && !p.blocked && !person.demo && (
             <Pressable accessibilityRole="button" accessibilityLabel="Send a gift" onPress={() => message(true)} style={styles.round}>
               <Icon name="gift" color={colors.white} />
             </Pressable>

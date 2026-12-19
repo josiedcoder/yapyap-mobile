@@ -110,6 +110,8 @@ export default function ChatScreen() {
     );
   }
   const p = t.person;
+  // Sample accounts and YapLive Support take no gifts.
+  const noGifts = !!(p.demo || p.support);
   const access = t.access;
   // Out of free chats: unlock with coins or Premium. Gifts still go through.
   const paywall = !!access?.locked && !access.premium && access.freeLeft === 0;
@@ -248,7 +250,7 @@ export default function ChatScreen() {
         <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} hitSlop={8} style={styles.back}>
           <Icon name="back" />
         </Pressable>
-        <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/user/[id]', params: { id: p.id } })} style={styles.who}>
+        <Pressable accessibilityRole="button" disabled={p.support} onPress={() => router.push({ pathname: '/user/[id]', params: { id: p.id } })} style={styles.who}>
           <PersonAvatar person={p} size={38} ring="transparent" />
           <View style={{ flex: 1, minWidth: 0 }}>
             <View style={styles.nameRow}>
@@ -259,11 +261,11 @@ export default function ChatScreen() {
               {p.premium && <PremiumBadge size={13} />}
             </View>
             <Txt size={12} color={typing || p.online ? colors.success : colors.muted}>
-              {typing ? 'typing…' : (seenText(p) ?? `@${p.handle}`)}
+              {p.support ? 'Our team replies here, usually within a day' : typing ? 'typing…' : (seenText(p) ?? `@${p.handle}`)}
             </Txt>
           </View>
         </Pressable>
-        <IconButton name="more" label="Chat options" onPress={() => setMenu(true)} />
+        {!p.support && <IconButton name="more" label="Chat options" onPress={() => setMenu(true)} />}
       </View>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
@@ -273,12 +275,20 @@ export default function ChatScreen() {
             <Txt size={18} weight="display">
               {p.name}
             </Txt>
-            <Txt size={12} color={colors.muted}>
-              {[p.job, p.followers && `${p.followers} followers`].filter(Boolean).join(' · ')}
-            </Txt>
-            <Txt size={12} color={colors.muted} style={{ textAlign: 'center', maxWidth: 260 }}>
-              {t.messages.length ? 'Be kind, and never share passwords or codes.' : `Say hi to ${p.name}. Be kind, and never share passwords or codes.`}
-            </Txt>
+            {p.support ? (
+              <Txt size={12} color={colors.muted} style={{ textAlign: 'center', maxWidth: 270 }}>
+                Tell us what’s going on. Our team reads every message and replies right here. We’ll never ask for your password or codes.
+              </Txt>
+            ) : (
+              <>
+                <Txt size={12} color={colors.muted}>
+                  {[p.job, p.followers && `${p.followers} followers`].filter(Boolean).join(' · ')}
+                </Txt>
+                <Txt size={12} color={colors.muted} style={{ textAlign: 'center', maxWidth: 260 }}>
+                  {t.messages.length ? 'Be kind, and never share passwords or codes.' : `Say hi to ${p.name}. Be kind, and never share passwords or codes.`}
+                </Txt>
+              </>
+            )}
           </View>
           {t.messages.map((m, i) => (
             <View key={m.id}>
@@ -336,7 +346,7 @@ export default function ChatScreen() {
                 </Txt>
               )
             )}
-            {giftsOpen && (
+            {giftsOpen && !noGifts && (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.giftTray} style={{ flexGrow: 0 }}>
                 {GIFTS.map((g) => (
                   <Pressable
@@ -361,7 +371,7 @@ export default function ChatScreen() {
                 ))}
               </ScrollView>
             )}
-            {giftsOpen && (
+            {giftsOpen && !noGifts && (
               <Txt size={11} color={colors.muted} style={{ textAlign: 'center', marginTop: 4 }}>
                 You have {((me?.coins ?? 0) + (me?.bonusCoins ?? 0)).toLocaleString()} coins
               </Txt>
@@ -384,7 +394,7 @@ export default function ChatScreen() {
                 <Pressable accessibilityRole="button" accessibilityLabel="Send" onPress={send} style={[styles.round, { backgroundColor: colors.yellow }]}>
                   {sending ? <ActivityIndicator color={colors.onYellow} /> : <Icon name="send" color={colors.onYellow} size={20} />}
                 </Pressable>
-              ) : (
+              ) : noGifts ? null : (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Gifts"

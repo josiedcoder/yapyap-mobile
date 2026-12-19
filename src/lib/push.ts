@@ -38,6 +38,7 @@ const PAGES: Record<string, Href> = {
   me: '/me',
   wallet: '/wallet',
   rewards: '/rewards',
+  support: '/admin/support',
   events: '/events',
   verify: '/verify',
   verifications: '/admin/verifications',

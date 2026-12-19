@@ -39,6 +39,10 @@ export type Person = {
   online?: boolean;
   /** When they were last in the app; null while online. */
   lastSeen?: string | null;
+  /** A seeded sample person: labelled, and coins can't be spent on them. */
+  demo?: boolean;
+  /** The YapLive Support account. */
+  support?: boolean;
 };
 
 /** "Online now" or "Last seen 5m ago", from someone's online state. Null when it isn't known. */

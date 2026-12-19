@@ -59,7 +59,8 @@ export async function storeProducts(ids: string[], kind: 'coins' | 'subscription
   return out;
 }
 
-export type BuyResult = { ok: true; coins: number; premium: boolean } | { ok: false; cancelled: boolean; message?: string };
+/** ok: the store took the payment. The purchase-success screen then waits for the API to credit it. */
+export type BuyResult = { ok: true } | { ok: false; cancelled: boolean; message?: string };
 
 /** Asks the API to credit what was just bought, waiting a little for RevenueCat's webhook if needed. */
 async function settle(check: (r: { coins: number; premium: boolean }) => boolean) {
@@ -72,7 +73,7 @@ async function settle(check: (r: { coins: number; premium: boolean }) => boolean
   return last;
 }
 
-export async function buy(product: PurchasesStoreProduct, check: (r: { coins: number; premium: boolean }) => boolean): Promise<BuyResult> {
+export async function buy(product: PurchasesStoreProduct): Promise<BuyResult> {
   if (!ready()) return { ok: false, cancelled: false, message: 'Buying isn’t available in this version of the app.' };
   try {
     await Purchases.purchaseStoreProduct(product);
@@ -81,8 +82,9 @@ export async function buy(product: PurchasesStoreProduct, check: (r: { coins: nu
     const cancelled = !!err.userCancelled || err.code === PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR;
     return { ok: false, cancelled, message: cancelled ? undefined : err.message };
   }
-  const r = await settle(check);
-  return { ok: true, ...r };
+  // Ask the API to check now; the success screen keeps checking until it's credited.
+  void api('/wallet/purchases/sync', { method: 'POST' }).catch(() => {});
+  return { ok: true };
 }
 
 /** "Restore purchases": brings back a Premium subscription bought on another phone or account. */

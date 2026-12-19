@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View, type NativeScrollEven
 
 import { GameLogo } from '@/components/game-logo';
 import { Icon } from '@/components/icon';
-import { DarkPill, Media, PersonAvatar, PremiumBadge, Star, Txt, VerifiedTick } from '@/components/ui';
+import { DarkPill, Media, PersonAvatar, PremiumBadge, SampleTag, Star, Txt, VerifiedTick } from '@/components/ui';
 import { isMatchGame, MATCH_NAMES } from '@/lib/match';
 import { clipOf, liveTitle, type Live } from '@/lib/types';
 import { makeStyles, useColors } from '@/lib/theme';
@@ -238,6 +238,7 @@ function SoloTile({ live, width, height, play }: { live: Live; width: number; he
           </Txt>
           {!named && live.host.verified && <VerifiedTick size={13} />}
           {!named && live.host.premium && <PremiumBadge size={13} />}
+          {!named && live.demo && <SampleTag size={10} />}
         </View>
         <View style={styles.nameRow}>
           {named && (
@@ -247,6 +248,7 @@ function SoloTile({ live, width, height, play }: { live: Live; width: number; he
               </Txt>
               {live.host.verified && <VerifiedTick size={11} />}
               {live.host.premium && <PremiumBadge size={11} />}
+              {live.demo && <SampleTag size={10} />}
             </>
           )}
           {!!where && (

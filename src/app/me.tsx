@@ -13,6 +13,7 @@ import { useRewards } from '@/lib/rewards';
 import { Flag } from '@/components/flag';
 import { interestIcon } from '@/data/interests';
 import { LinearGradient } from 'expo-linear-gradient';
+import { ContactSection } from '@/components/contact';
 import { RankBadges } from '@/components/rank-badges';
 import { Button, Coin, GOLD, IconButton, Media, PremiumBadge, Star, Txt, VerifiedTick } from '@/components/ui';
 import { PullRefresh } from '@/components/pull-refresh';
@@ -57,6 +58,7 @@ function GuestMe() {
           <MenuRow icon="trophy" label="Rankings" to="/rankings" />
           <MenuRow icon="settings" label="Settings" to="/settings" last />
         </View>
+        <ContactSection inset={false} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -72,8 +74,9 @@ function MyProfile() {
   const wallet = useQuery({ queryKey: ['wallet'], queryFn: () => api<Wallet>('/wallet') });
   const visitors = useQuery({ queryKey: ['visitors'], queryFn: () => api<{ locked?: boolean; counts?: { all: number }; visitors: { person: Person }[] }>('/me/visitors') });
   const tickets = useQuery({ queryKey: ['tickets'], queryFn: () => api<{ tickets: unknown[] }>('/tickets') });
-  const admin = useQuery({ queryKey: ['admin-summary'], enabled: !!me?.isAdmin, queryFn: () => api<{ pendingVerifications: number }>('/admin/summary') });
+  const admin = useQuery({ queryKey: ['admin-summary'], enabled: !!me?.isAdmin, queryFn: () => api<{ pendingVerifications: number; openSupport?: number }>('/admin/summary') });
   const waiting = admin.data?.pendingVerifications ?? 0;
+  const supportOpen = admin.data?.openSupport ?? 0;
   if (!me) return null;
   const p = profile.data;
   const w = wallet.data;
@@ -272,13 +275,13 @@ function MyProfile() {
             <View style={{ flex: 1, gap: 2 }}>
               <Txt weight="bold">Admin</Txt>
               <Txt size={12} color={colors.muted} numberOfLines={1}>
-                {waiting ? `${waiting} blue tick ${waiting === 1 ? 'request' : 'requests'} waiting` : 'Blue tick requests and other tools'}
+                {[waiting && `${waiting} blue tick ${waiting === 1 ? 'request' : 'requests'}`, supportOpen && `${supportOpen} support ${supportOpen === 1 ? 'chat' : 'chats'} open`].filter(Boolean).join(' · ') || 'Support, blue ticks and other tools'}
               </Txt>
             </View>
-            {waiting > 0 && (
+            {waiting + supportOpen > 0 && (
               <View style={styles.adminBadge}>
                 <Txt size={12} weight="bold" color="#fff">
-                  {waiting}
+                  {waiting + supportOpen}
                 </Txt>
               </View>
             )}
@@ -307,6 +310,8 @@ function MyProfile() {
             </Pressable>
           ))}
         </View>
+
+        <ContactSection />
       </ScrollView>
     </SafeAreaView>
   );
