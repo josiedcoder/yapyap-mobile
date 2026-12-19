@@ -5,6 +5,7 @@ import { BackHandler, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppleSignIn, useAppleAvailable } from '@/components/apple-sign-in';
+import { googleAvailable, GoogleSignIn } from '@/components/google-sign-in';
 import { Logo } from '@/components/logo';
 import { Icon } from '@/components/icon';
 import { Button, LiveBadge, Media, Txt } from '@/components/ui';
@@ -83,7 +84,8 @@ function SignUpBody() {
         </Txt>
         <View style={{ gap: 10, marginTop: 14 }}>
           <AppleSignIn />
-          <Button label="Sign up with email" size="lg" block variant={apple ? 'ghost' : 'primary'} icon="mail" onPress={() => router.push({ pathname: '/sign-in', params: { mode: 'signup' } })} />
+          <GoogleSignIn />
+          <Button label="Sign up with email" size="lg" block variant={apple || googleAvailable ? 'ghost' : 'primary'} icon="mail" onPress={() => router.push({ pathname: '/sign-in', params: { mode: 'signup' } })} />
           <Button label="I already have an account" variant="ghost" size="lg" block onPress={() => router.push({ pathname: '/sign-in', params: { mode: 'signin' } })} />
         </View>
         <Txt size={11} color={colors.muted} style={{ textAlign: 'center', marginTop: 10, lineHeight: 16 }}>

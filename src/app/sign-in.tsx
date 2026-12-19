@@ -5,6 +5,7 @@ import { KeyboardAvoidingView, KeyboardAwareScrollView } from 'react-native-keyb
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppleSignIn, useAppleAvailable } from '@/components/apple-sign-in';
+import { googleAvailable, GoogleSignIn } from '@/components/google-sign-in';
 import { PasswordField } from '@/components/password-field';
 import { Button, Field, Header, Txt } from '@/components/ui';
 import { api, errorMessage, type Tokens } from '@/lib/api';
@@ -23,6 +24,7 @@ export default function EmailAuthScreen() {
   const [mode, setMode] = useState<'signup' | 'signin'>(params.mode === 'signin' ? 'signin' : 'signup');
   const { completeSignIn } = useSession();
   const apple = useAppleAvailable();
+  const social = apple || googleAvailable;
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -57,11 +59,12 @@ export default function EmailAuthScreen() {
             {signup ? 'Create your account' : 'Welcome back'}
           </Txt>
           <Txt color={colors.muted} style={{ lineHeight: 20 }}>
-            {signup ? 'Then we’ll set up your profile.' : apple ? 'Sign in the way you signed up.' : 'Sign in with your email and password.'}
+            {signup ? 'Then we’ll set up your profile.' : social ? 'Sign in the way you signed up.' : 'Sign in with your email and password.'}
           </Txt>
-          {!signup && apple && (
+          {!signup && social && (
             <View style={{ gap: 14 }}>
               <AppleSignIn type="signin" />
+              <GoogleSignIn type="signin" />
               <View style={styles.or}>
                 <View style={styles.orLine} />
                 <Txt size={13} color={colors.muted}>

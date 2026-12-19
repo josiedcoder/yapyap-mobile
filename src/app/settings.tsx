@@ -19,6 +19,7 @@ import { LANGUAGES, languageChosen, phoneLanguage, setLanguage, t, useLanguage }
 import { setSoundEnabled, soundEnabled } from '@/lib/sound';
 import { gutter } from '@/theme';
 import { makeStyles, themePreferences, useColors, useTheme, type ThemePreference } from '@/lib/theme';
+import { googleSignOut } from '@/components/google-sign-in';
 
 const appearanceIcons: Record<ThemePreference, IconName> = { system: 'phone', light: 'sun', dark: 'moon' };
 
@@ -80,6 +81,7 @@ export default function SettingsScreen() {
         style: 'destructive',
         onPress: async () => {
           haptics.warning();
+          await googleSignOut();
           await signOut();
         },
       },
@@ -96,6 +98,7 @@ export default function SettingsScreen() {
           onPress: async () => {
             try {
               await api('/me', { method: 'DELETE' });
+              await googleSignOut();
               await signOut();
               Alert.alert('Account deleted', 'Sorry to see you go.');
             } catch (e) {
