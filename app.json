@@ -125,7 +125,13 @@
           "sounds": []
         }
       ],
-      "@bacons/apple-targets"
+      "@bacons/apple-targets",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.1098405493719-ckbajpeiffna8bffmjp6v3f6s9s30gro"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
@@ -141,7 +147,9 @@
       },
       "eas": {
         "projectId": "e2b39420-1ba7-4353-ab13-1661e532b346"
-      }
+      },
+      "googleWebClientId": "1098405493719-q7infs2d35bgb929r3047nqeq67kki1s.apps.googleusercontent.com",
+      "googleIosClientId": "1098405493719-ckbajpeiffna8bffmjp6v3f6s9s30gro.apps.googleusercontent.com"
     },
     "owner": "josieboy2026",
     "runtimeVersion": {
