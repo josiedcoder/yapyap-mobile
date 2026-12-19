@@ -5,9 +5,9 @@ import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { Platform, type ViewStyle } from 'react-native';
 import type { MediaGrant } from '@/lib/types';
 
-// The media side of a live: one LiveKit room. Hosts and guests on stage publish their
-// camera and mic; viewers only receive. Seats render ParticipantVideo by identity and
-// fall back to a photo while there's no video yet.
+// The media side of a live: one LiveKit room. Hosts publish their camera and mic. Guests on
+// stage may too, but start with both off and turn them on themselves. Viewers only receive.
+// Seats render ParticipantVideo by identity and fall back to a photo while there's no video yet.
 
 const FILL = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
 
@@ -18,10 +18,13 @@ export function LiveMedia({
   publish,
   onDisconnected,
   nested,
+  startOff,
   children,
 }: {
   grant: MediaGrant | null;
   publish: boolean;
+  /** May publish, but mic and camera start off until the person turns them on (guests on stage). */
+  startOff?: boolean;
   onDisconnected?: () => void;
   /** A second room inside a live (the PK opponent): the outer room owns the audio session. */
   nested?: boolean;
@@ -44,14 +47,16 @@ export function LiveMedia({
       serverUrl={grant.url}
       token={grant.token}
       connect
-      audio={publish}
-      video={publish ? { facingMode: 'user', resolution: { width: 720, height: 1280, frameRate: 24 } } : false}
-      options={{ adaptiveStream: true, dynacast: true }}
+      audio={publish && !startOff}
+      video={publish && !startOff ? CAMERA : false}
+      options={{ adaptiveStream: true, dynacast: true, videoCaptureDefaults: CAMERA }}
       onDisconnected={onDisconnected}>
       {children}
     </LiveKitRoom>
   );
 }
+
+const CAMERA = { facingMode: 'user', resolution: { width: 720, height: 1280, frameRate: 24 } } as const;
 
 const AndroidAudioPresets = {
   communication: { manageAudioFocus: true, audioMode: 'inCommunication', audioFocusMode: 'gain', audioStreamType: 'voiceCall', audioAttributesUsageType: 'voiceCommunication', audioAttributesContentType: 'speech' },

@@ -341,7 +341,7 @@ function LiveRoomScreenBody() {
 
   if (pip) {
     return (
-      <LiveMedia grant={grant} publish={publish}>
+      <LiveMedia grant={grant} publish={publish} startOff>
         <View style={[styles.screen, { justifyContent: 'center' }]}>
           {pkOn && battle ? (
             <PkStage battle={battle} mine={mine} height={win.height} own={<HostVideo live={live} style={StyleSheet.absoluteFill} iconSize={32} />} />
@@ -354,7 +354,7 @@ function LiveRoomScreenBody() {
   }
 
   return (
-    <LiveMedia grant={grant} publish={publish}>
+    <LiveMedia grant={grant} publish={publish} startOff>
       <View style={styles.screen}>
       {full && (
         <View style={StyleSheet.absoluteFill}>
