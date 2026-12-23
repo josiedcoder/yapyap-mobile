@@ -30,11 +30,8 @@ type LiveSort = (typeof liveSorts)[number];
 
 
 /** Each Home tab's icon: Live's is the red live dot. */
-const tabIcons: Record<HomeTab, (color: string) => React.ReactNode> = {
+const tabIcons: Partial<Record<HomeTab, (color: string) => React.ReactNode>> = {
   Live: () => <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#FF3B4E' }} />,
-  Houses: (color) => <Icon name="house" size={16} color={color} />,
-  Rankings: (color) => <Icon name="trophy" size={16} color={color} />,
-  Explore: (color) => <Icon name="plane" size={16} color={color} />,
 };
 
 export default function HomeScreen() {
