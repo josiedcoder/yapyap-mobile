@@ -12,7 +12,13 @@ const icons = {
     </>
   ),
   trash: <Path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />,
-  home: <Path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
+  /** A soft, rounded house with an arched door (Home tab). */
+  home: (
+    <>
+      <Path d="M3.5 10.4c0-.7.3-1.3.9-1.8l6.2-5a2.3 2.3 0 0 1 2.8 0l6.2 5c.6.5.9 1.1.9 1.8v8.3a2.8 2.8 0 0 1-2.8 2.8H6.3a2.8 2.8 0 0 1-2.8-2.8z" />
+      <Path d="M9.6 21.5v-4.1a2.4 2.4 0 0 1 4.8 0v4.1" />
+    </>
+  ),
   games: (
     <>
       <Path d="M6 10h4M8 8v4M15 10.5h.01M18 12.5h.01" />
