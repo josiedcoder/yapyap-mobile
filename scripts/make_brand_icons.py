@@ -60,8 +60,9 @@ def render(size, *, tile=None, radius=0.0, scale=1.0, ink=INK, red=RED, face=Tru
 
 out = 'assets/images/'
 render(1024, tile=YELLOW).convert('RGB').save(out + 'icon.png')
-# The launch screen shows the empty tile; the app then draws the face onto it (src/components/launch-intro.tsx).
-render(228, tile=YELLOW, radius=230 / 1024, face=False).save(out + 'splash-icon.png')
+# The launch screen shows the whole logo, so the wait while the app loads isn't an empty tile;
+# the app then takes over in the same spot and animates it (src/components/launch-intro.tsx).
+render(228, tile=YELLOW, radius=230 / 1024).save(out + 'splash-icon.png')
 render(48, tile=YELLOW, radius=230 / 1024).save(out + 'favicon.png')
 render(512, scale=0.8).save(out + 'android-icon-foreground.png')
 Image.new('RGB', (512, 512), YELLOW).save(out + 'android-icon-background.png')
