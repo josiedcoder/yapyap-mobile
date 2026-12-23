@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Polygon } from 'react-native-svg';
 
@@ -45,7 +45,8 @@ export function Ludo({ online }: { online?: OnlineTable<LudoState> }) {
   useReportResult('ludo', online ? null : resultFor(game?.winner));
   const [rollingFace, setRollingFace] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
-  const seen = useRef(0);
+  /** Events already seen; null until an online table first arrives, so opening a game part-way doesn't replay its history. */
+  const seen = useRef<number | null>(online ? null : 0);
   const players = online ? online.seats.map((s) => ({ id: s.person.id, name: s.person.name, initial: s.person.initial, avatar: s.person.avatar ?? undefined })) : [me, ...bots];
   const isBot = (seat: number) => (online ? !!online.seats[seat]?.bot : seat > 0);
   const secondsLeft = useSecondsLeft(online?.deadline ?? null);
@@ -109,7 +110,8 @@ export function Ludo({ online }: { online?: OnlineTable<LudoState> }) {
     if (!game || watching || game.winner !== undefined || rollingFace !== null || sending) return;
     if (game.turn !== 0) {
       if (online) return;
-      const t = setTimeout(() => act(game.turn, ludoBot(game, game.turn)), BOT_DELAY);
+      // Let the last token finish its walk before the computer goes again.
+      const t = setTimeout(() => act(game.turn, ludoBot(game, game.turn)), Math.max(BOT_DELAY, lastMoveSteps(game.events) * STEP_MS + 350));
       return () => clearTimeout(t);
     }
     const options = movableTokens(game, 0);
@@ -121,6 +123,11 @@ export function Ludo({ online }: { online?: OnlineTable<LudoState> }) {
 
   useEffect(() => {
     if (!game) return;
+    // First sight of an online table, or a new game (a rematch) with a shorter history: nothing is new.
+    if (seen.current === null || game.events.length < seen.current) {
+      seen.current = game.events.length;
+      return;
+    }
     const fresh = game.events.slice(seen.current);
     seen.current = game.events.length;
     if (watching) return;
@@ -206,12 +213,16 @@ export function Ludo({ online }: { online?: OnlineTable<LudoState> }) {
             const canMove = seat === 0 && mine.includes(k);
             const d = cell * (p === HOME ? 0.5 : 0.78);
             return (
-              <Glide
+              <TokenGlide
                 key={`${c}-${k}`}
+                color={c}
+                token={k}
+                progress={p}
+                cell={cell}
+                size={d}
                 x={(col + 0.5) * cell - d / 2 + shift}
                 y={(row + 0.5) * cell - d / 2 + shift * 0.4}
-                ms={280}
-                hop={0.25}
+                capturedAfter={lastMoveSteps(game.events)}
                 style={{ zIndex: canMove ? 3 : 2 }}>
                 <Pressable
                   accessibilityRole="button"
@@ -225,7 +236,7 @@ export function Ludo({ online }: { online?: OnlineTable<LudoState> }) {
                   style={{ width: d, height: d, transform: [{ scale: canMove ? 1.15 : 1 }] }}>
                   <GlossyToken size={d} colour={tint[c]} ready={canMove} />
                 </Pressable>
-              </Glide>
+              </TokenGlide>
             );
           }),
         )}
@@ -303,6 +314,46 @@ export function Ludo({ online }: { online?: OnlineTable<LudoState> }) {
         againLabel={online ? 'Rematch' : undefined}
       />
     </View>
+  );
+}
+
+/** Time for one square of a token's walk. */
+const STEP_MS = 150;
+
+/** Squares the last move walked, so a token it captured waits for it to land. */
+function lastMoveSteps(events: LudoEvent[]) {
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i];
+    if (e.kind === 'move') return e.from === -1 ? 1 : e.to - e.from;
+    if (e.kind === 'roll') return 0;
+  }
+  return 0;
+}
+
+/**
+ * A token that walks the track one square at a time when it moves forward, like a real
+ * board, instead of sliding across the corners; sent back to base, it waits until the
+ * token that captured it has landed, then slides home.
+ */
+function TokenGlide({ color, token, progress, cell, size, x, y, capturedAfter, style, children }: { color: Color; token: number; progress: number; cell: number; size: number; x: number; y: number; capturedAfter: number; style?: ViewStyle; children: ReactNode }) {
+  const [prev, setPrev] = useState(progress);
+  const [walk, setWalk] = useState<{ via?: { x: number; y: number }[]; delay: number }>({ delay: 0 });
+  if (prev !== progress) {
+    setPrev(progress);
+    if (prev >= 0 && progress > prev) {
+      // The squares in between, each centred like the token will be.
+      const via = Array.from({ length: progress - prev - 1 }, (_, i) => {
+        const [col, row] = tokenCell(color, prev + i + 1, token);
+        return { x: (col + 0.5) * cell - size / 2, y: (row + 0.5) * cell - size / 2 };
+      });
+      setWalk({ via, delay: 0 });
+    } else if (progress === -1 && prev >= 0) setWalk({ delay: capturedAfter * STEP_MS });
+    else setWalk({ delay: 0 });
+  }
+  return (
+    <Glide x={x} y={y} ms={walk.via?.length ? STEP_MS / 0.55 : 280} hop={0.25} via={walk.via} delay={walk.delay} style={style}>
+      {children}
+    </Glide>
   );
 }
 

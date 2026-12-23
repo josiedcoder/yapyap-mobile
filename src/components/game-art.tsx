@@ -181,9 +181,11 @@ export function GlossyToken({ size, colour, ready }: { size: number; colour: str
 
 /**
  * Moves its children to (x, y) smoothly, with a little hop, whenever the target changes.
+ * With `via`, it hops through those points first, one square at a time (a Ludo token walking
+ * the track); `delay` holds it back, e.g. until the piece that captured it has landed.
  * Place it inside a positioned parent; it sits at the parent's top-left.
  */
-export function Glide({ x, y, ms = 220, hop = 0.12, style, children }: { x: number; y: number; ms?: number; hop?: number; style?: ViewStyle; children: ReactNode }) {
+export function Glide({ x, y, ms = 220, hop = 0.12, via, delay = 0, style, children }: { x: number; y: number; ms?: number; hop?: number; via?: { x: number; y: number }[]; delay?: number; style?: ViewStyle; children: ReactNode }) {
   const [pos] = useState(() => new Animated.ValueXY({ x, y }));
   const [lift] = useState(() => new Animated.Value(0));
   const first = useRef(true);
@@ -192,12 +194,20 @@ export function Glide({ x, y, ms = 220, hop = 0.12, style, children }: { x: numb
       first.current = false;
       return;
     }
-    lift.setValue(0);
-    Animated.parallel([
-      Animated.timing(pos, { toValue: { x, y }, duration: ms, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-      Animated.timing(lift, { toValue: 1, duration: ms, easing: Easing.linear, useNativeDriver: true }),
-    ]).start();
-  }, [x, y, ms, pos, lift]);
+    const points = [...(via ?? []), { x, y }];
+    const step = points.length > 1 ? Math.max(110, Math.round(ms * 0.55)) : ms;
+    const hopTo = (pt: { x: number; y: number }) =>
+      Animated.parallel([
+        Animated.timing(pos, { toValue: pt, duration: step, easing: points.length > 1 ? Easing.inOut(Easing.quad) : Easing.out(Easing.cubic), useNativeDriver: true }),
+        Animated.sequence([
+          Animated.timing(lift, { toValue: 0, duration: 0, useNativeDriver: true }),
+          Animated.timing(lift, { toValue: 1, duration: step, easing: Easing.linear, useNativeDriver: true }),
+        ]),
+      ]);
+    const run = Animated.sequence([...(delay ? [Animated.delay(delay)] : []), ...points.map(hopTo)]);
+    run.start();
+    return () => run.stop();
+  }, [x, y, ms, via, delay, pos, lift]);
   return (
     <Animated.View
       style={[

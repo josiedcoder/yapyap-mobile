@@ -50,7 +50,8 @@ export function WhotTable({ online }: { online?: OnlineTable<WhotState> }) {
   const secondsLeft = useSecondsLeft(online?.deadline ?? null);
   const [asking, setAsking] = useState<Card | null>(null);
   const [nope, setNope] = useState(false);
-  const seen = useRef(0);
+  /** Events already seen; null until an online table first arrives, so opening a game part-way doesn't replay its history. */
+  const seen = useRef<number | null>(online ? null : 0);
   const { width } = useWindowDimensions();
   /** Watching a game in a live: seat 0 is the host, and every hand is face down. */
   const watching = !!online?.watching;
@@ -96,6 +97,11 @@ export function WhotTable({ online }: { online?: OnlineTable<WhotState> }) {
   // Feel it when something happens to you.
   useEffect(() => {
     if (!game) return;
+    // First sight of an online table, or a new game (a rematch) with a shorter history: nothing is new.
+    if (seen.current === null || game.events.length < seen.current) {
+      seen.current = game.events.length;
+      return;
+    }
     const fresh = game.events.slice(seen.current);
     seen.current = game.events.length;
     if (watching) return;

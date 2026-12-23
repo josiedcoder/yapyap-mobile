@@ -63,20 +63,27 @@ export type MatchAction = { type: 'roll' } | { type: 'move'; token: number } | {
   | { type: 'kick'; u: number; v: number; p: number }
   | { type: 'dive'; u?: number; v?: number };
 
+/** The more recent of two copies of a match (a new match from a rematch always wins). */
+function newer<S>(m: Match<S>, cur: Match<S> | undefined) {
+  return cur && cur.id === m.id && cur.version > m.version ? cur : m;
+}
+
 /** A match, kept current: the server pings when it changes, with a slow poll in case a ping is missed. */
 export function useMatch<S>(id: string | undefined) {
   const qc = useQueryClient();
   const query = useQuery({
     queryKey: ['match', id],
     enabled: !!id,
-    queryFn: () => api<Match<S>>(`/games/matches/${id}`),
+    // A reload that started before your move landed can come back after it: never let an older
+    // table replace a newer one, or the dice and tokens jump back and your next tap is refused.
+    queryFn: async () => newer(await api<Match<S>>(`/games/matches/${id}`), qc.getQueryData<Match<S>>(['match', id])),
     refetchInterval: (q) => (q.state.data?.status === 'playing' || q.state.data?.status === 'waiting' ? 5_000 : false),
   });
   useSocketEvent<{ id: string; version: number }>('match', (m) => {
     if (m.id !== id) return;
     if ((query.data?.version ?? -1) < m.version) void query.refetch();
   });
-  const set = (m: Match<S>) => qc.setQueryData(['match', id], m);
+  const set = (m: Match<S>) => qc.setQueryData<Match<S>>(['match', id], (cur) => newer(m, cur));
   const post = async (path: string, body?: unknown) => {
     const m = await api<Match<S>>(`/games/matches/${id}${path}`, { method: 'POST', body });
     set(m);
