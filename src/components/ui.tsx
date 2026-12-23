@@ -599,30 +599,47 @@ export function UnderlineTabs<T extends string>({ options, value, onChange, scro
   return <View style={[styles.utabsScroll, styles.utabsInner, { flexDirection: 'row' }]}>{items}</View>;
 }
 
-/** Main sub-tabs: each option sits in a round pill; the chosen one is filled. */
-export function PillTabs<T extends string>({ options, value, onChange, trailing }: { options: readonly T[]; value: T; onChange: (v: T) => void; trailing?: ReactNode }) {
+/** Main sub-tabs: each option sits in a round pill; the chosen one is filled. `icons` go before the names. */
+export function PillTabs<T extends string>({
+  options,
+  value,
+  onChange,
+  trailing,
+  icons,
+}: {
+  options: readonly T[];
+  value: T;
+  onChange: (v: T) => void;
+  trailing?: ReactNode;
+  icons?: Partial<Record<T, (color: string) => ReactNode>>;
+}) {
   const styles = useStyles();
   const colors = useColors();
+  const pills = options.map((t) => {
+    const on = t === value;
+    const icon = icons?.[t];
+    return (
+      <Pressable
+        key={t}
+        onPress={() => {
+          if (!on) haptics.select();
+          onChange(t);
+        }}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: on }}
+        style={[styles.pillTab, !!icon && styles.pillTabIcon, on && { backgroundColor: colors.text }]}>
+        {icon?.(on ? colors.bg : colors.muted)}
+        <Txt size={icons ? 14 : 15} weight="bold" color={on ? colors.bg : colors.muted} numberOfLines={1} adjustsFontSizeToFit={!!icons} minimumFontScale={0.8} style={icons ? { flexShrink: 1 } : undefined}>
+          {t}
+        </Txt>
+      </Pressable>
+    );
+  });
+  // With icons the tabs share the row evenly, so all of them always show.
+  if (icons && !trailing) return <View style={styles.pillTabsFill}>{pills}</View>;
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillTabsScroll} contentContainerStyle={[styles.pillTabs, !!trailing && { flexGrow: 1 }]}>
-      {options.map((t) => {
-        const on = t === value;
-        return (
-          <Pressable
-            key={t}
-            onPress={() => {
-              if (!on) haptics.select();
-              onChange(t);
-            }}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
-            style={[styles.pillTab, on && { backgroundColor: colors.text }]}>
-            <Txt size={15} weight="bold" color={on ? colors.bg : colors.muted}>
-              {t}
-            </Txt>
-          </Pressable>
-        );
-      })}
+      {pills}
       {trailing && (
         <>
           <View style={{ flex: 1 }} />
@@ -872,6 +889,8 @@ const useStyles = makeStyles((colors) => ({
   pillTabsScroll: { flexGrow: 0, flexShrink: 0, height: 52 },
   pillTabs: { gap: 8, paddingHorizontal: gutter, alignItems: 'center' },
   pillTab: { height: 38, paddingHorizontal: 18, borderRadius: radius.pill, backgroundColor: colors.surface2, justifyContent: 'center' },
+  pillTabIcon: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 8 },
+  pillTabsFill: { flexDirection: 'row', gap: 6, height: 52, alignItems: 'center', paddingHorizontal: gutter, maxWidth: 600, width: '100%', alignSelf: 'center' },
   textTabsScroll: { flexGrow: 0, flexShrink: 0, height: 40 },
   textTabs: { gap: 22, paddingHorizontal: gutter, alignItems: 'center' },
   textTab: { alignItems: 'center', gap: 4, paddingTop: 4 },

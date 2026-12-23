@@ -1,10 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-
-import { useSession } from './session';
-
-const KEY = 'yapyap.liveCountries';
-
 /** Time zones of the places most people are in, for guests whose country we don't know yet. */
 const ZONE_COUNTRY: Record<string, string> = {
   'Africa/Lagos': 'NG', 'Africa/Accra': 'GH', 'Africa/Nairobi': 'KE', 'Africa/Johannesburg': 'ZA', 'Africa/Cairo': 'EG', 'Africa/Casablanca': 'MA',
@@ -32,32 +25,3 @@ export function deviceCountry() {
 
 /** Countries suggested even when nobody there is live right now. */
 export const TOP_COUNTRIES = ['NG', 'GH', 'KE', 'ZA', 'US', 'GB', 'IN', 'PH', 'EG', 'BR', 'ID', 'TR', 'AE', 'CA'];
-
-/**
- * Which countries' lives come first on Home. Saved on this phone. Until someone picks, it's
- * their own country (from their profile, else the phone's time zone).
- */
-export function useLiveCountries() {
-  const qc = useQueryClient();
-  const { me } = useSession();
-  const mine = me?.country ?? deviceCountry();
-  const saved = useQuery({
-    queryKey: ['live-countries'],
-    queryFn: async () => {
-      const raw = await AsyncStorage.getItem(KEY).catch(() => null);
-      try {
-        const list = raw ? (JSON.parse(raw) as unknown) : null;
-        return Array.isArray(list) ? list.filter((c): c is string => typeof c === 'string') : null;
-      } catch {
-        return null;
-      }
-    },
-    staleTime: Infinity,
-  });
-  const countries = saved.data ?? (mine ? [mine] : []);
-  const save = (list: string[] | null) => {
-    qc.setQueryData(['live-countries'], list);
-    void (list ? AsyncStorage.setItem(KEY, JSON.stringify(list)) : AsyncStorage.removeItem(KEY)).catch(() => {});
-  };
-  return { countries, mine, ready: !saved.isPending, custom: saved.data != null, save };
-}

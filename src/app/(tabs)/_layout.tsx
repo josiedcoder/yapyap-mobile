@@ -12,7 +12,7 @@ import { haptics } from '@/lib/haptics';
 import { makeStyles, useColors, useTheme } from '@/lib/theme';
 
 const tabs: { name: string; label: string; icon: IconName }[] = [
-  { name: 'index', label: 'Live', icon: 'live' },
+  { name: 'index', label: 'Home', icon: 'home' },
   { name: 'games', label: 'Games', icon: 'games' },
   { name: 'events', label: 'Events', icon: 'calendar' },
   { name: 'discover', label: 'Discover', icon: 'compass' },

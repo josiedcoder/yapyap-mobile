@@ -209,6 +209,7 @@ export default function HouseScreen() {
   const openProfile = (person: Person | null | undefined) => {
     if (person) router.push({ pathname: '/user/[id]', params: { id: person.id } });
   };
+  /** House info: picture, about, host, then the members. */
   const openMembers = () => router.push({ pathname: '/house/[id]/members', params: { id: h.id } });
   const like = async (p: HousePost, liked = !(p.kind !== 'system' && p.liked)) => {
     if (p.kind === 'system' || p.id === 'welcome') return;
@@ -319,7 +320,7 @@ export default function HouseScreen() {
         <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} hitSlop={8} style={styles.back}>
           <Icon name="back" />
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={`${h.name}, see members`} onPress={openMembers} style={styles.headTap}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`${h.name}, house info`} onPress={openMembers} style={styles.headTap}>
           <Media source={h.cover} style={styles.headThumb} iconSize={16} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Txt weight="bold" numberOfLines={1}>
@@ -586,7 +587,7 @@ export default function HouseScreen() {
         <View style={styles.sheetGroup}>
           <ListRow
             icon="users"
-            label="Members"
+            label="House info and members"
             note={h.members}
             onPress={() => {
               setMenu(false);

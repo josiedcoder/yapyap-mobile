@@ -12,22 +12,30 @@ import { GridSkeleton } from '@/components/skeleton';
 import { GRID_GAP, GRID_PAD, LiveGrid, useTileWidth, useVisibleBand } from '@/components/live-grid';
 import { RankingsBoard } from '@/components/rankings';
 import { useTabBarSpace } from '@/components/tab-bar-space';
-import { LiveCountriesButton, LiveCountriesSheet } from '@/components/live-countries-sheet';
+import { Explore } from '@/components/explore';
 import { PullRefresh } from '@/components/pull-refresh';
 import { api } from '@/lib/api';
-import { useLiveCountries } from '@/lib/live-countries';
+import { deviceCountry } from '@/lib/live-countries';
 import { useBadges } from '@/lib/badges';
 import { useSession } from '@/lib/session';
 import type { House, Live } from '@/lib/types';
 import { gutter } from '@/theme';
 import { makeStyles, useColors } from '@/lib/theme';
 
-const homeTabs = ['Live', 'Houses', 'Rankings'] as const;
+const homeTabs = ['Live', 'Houses', 'Rankings', 'Explore'] as const;
 type HomeTab = (typeof homeTabs)[number];
 /** How the Live grid is sorted; each one is a `tab` the API's /lives understands. */
 const liveSorts = ['Popular', 'Following', 'Group', 'Nearby', 'New', 'PK', 'Games'] as const;
 type LiveSort = (typeof liveSorts)[number];
 
+
+/** Each Home tab's icon: Live's is the red live dot. */
+const tabIcons: Record<HomeTab, (color: string) => React.ReactNode> = {
+  Live: () => <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#FF3B4E' }} />,
+  Houses: (color) => <Icon name="house" size={16} color={color} />,
+  Rankings: (color) => <Icon name="trophy" size={16} color={color} />,
+  Explore: (color) => <Icon name="plane" size={16} color={color} />,
+};
 
 export default function HomeScreen() {
   const colors = useColors();
@@ -41,12 +49,12 @@ export default function HomeScreen() {
   const badges = useBadges();
   const space = useTabBarSpace();
   const live = tab === 'Live';
-  const places = useLiveCountries();
-  const [picking, setPicking] = useState(false);
+  // Mostly lives from your country, with popular ones from elsewhere mixed in (the API mixes them).
+  const mine = me?.country ?? deviceCountry() ?? '';
   const query = useQuery({
-    enabled: live && places.ready,
-    queryKey: ['lives', sort, places.countries.join(',')],
-    queryFn: () => api<{ lives: Live[] }>(`/lives?tab=${encodeURIComponent(sort)}&countries=${places.countries.join(',')}`),
+    enabled: live,
+    queryKey: ['lives', sort, mine],
+    queryFn: () => api<{ lives: Live[] }>(`/lives?tab=${encodeURIComponent(sort)}&countries=${mine}`),
     // Fresh every 30 seconds, but only while Home is the tab in front.
     refetchInterval: focused ? 30_000 : false,
   });
@@ -66,12 +74,12 @@ export default function HomeScreen() {
         </Pressable>
       </View>
 
-      <PillTabs options={homeTabs} value={tab} onChange={setTab} trailing={<LiveCountriesButton onPress={() => setPicking(true)} />} />
+      <PillTabs options={homeTabs} value={tab} onChange={setTab} icons={tabIcons} />
 
       {tab === 'Rankings' && <RankingsBoard kinds={['Top hosts', 'Top gifters']} bottom={space} />}
       {tab === 'Houses' && <HomeHouses tileWidth={tileWidth} bottom={space} />}
       {live && <TextTabs options={liveSorts} value={sort} onChange={setSort} />}
-      <LiveCountriesSheet open={picking} onClose={() => setPicking(false)} />
+      {tab === 'Explore' && <Explore bottom={space} />}
       {live && (
       <ScrollView showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.grid, { paddingBottom: 110 + space }]}
