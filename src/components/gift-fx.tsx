@@ -18,13 +18,16 @@ import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg'
 
 import { PersonAvatar, Txt } from '@/components/ui';
 import { haptics } from '@/lib/haptics';
-import { playSound, type SoundName } from '@/lib/sound';
+import { GiftVideo } from '@/components/gift-video';
+import { giftClip } from '@/lib/gift-clips';
+import { playSound, soundEnabled, type SoundName } from '@/lib/sound';
 import { giftEmoji, type Person } from '@/lib/types';
 
 /**
  * Full-screen animations for big gifts, each with its own sound. Everyone in the
- * live sees and hears them. Drawn with emoji, shapes and particles, so they look
- * right on any phone and need no downloads.
+ * live sees and hears them. A gift with video art from the server plays its clip
+ * (saved on the phone ahead of time); the rest are drawn with emoji, shapes and
+ * particles, which also stand in while a clip isn't saved yet.
  */
 
 export type GiftShow = { key: string; gift: { id: string; name: string }; from: Person | null; count: number };
@@ -40,6 +43,28 @@ export function GiftFX({ show, onDone, sound = true }: { show: GiftShow | null; 
 }
 
 function Show({ show, onDone, sound }: { show: GiftShow; onDone: () => void; sound: boolean }) {
+  // A gift with video art plays the clip; if the clip won't play, the drawn animation.
+  const [clip, setClip] = useState(() => giftClip(show.gift.id));
+  if (clip) return <VideoShow show={show} uri={clip} onDone={onDone} sound={sound} onFail={() => setClip(null)} />;
+  return <DrawnShow show={show} onDone={onDone} sound={sound} />;
+}
+
+/** How long the banner stays for a video gift; the clip itself decides when the show ends. */
+const VIDEO_BANNER_MS = 4000;
+
+function VideoShow({ show, uri, onDone, sound, onFail }: { show: GiftShow; uri: string; onDone: () => void; sound: boolean; onFail: () => void }) {
+  useEffect(() => {
+    haptics.success();
+  }, []);
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} accessibilityLiveRegion="polite" accessibilityLabel={`${show.from?.name ?? 'Someone'} sent ${show.gift.name}`}>
+      <GiftVideo uri={uri} muted={!sound || !soundEnabled()} onEnd={onDone} onFail={onFail} />
+      <Banner show={show} total={VIDEO_BANNER_MS} />
+    </View>
+  );
+}
+
+function DrawnShow({ show, onDone, sound }: { show: GiftShow; onDone: () => void; sound: boolean }) {
   const { width: W, height: H } = useWindowDimensions();
   const id = show.gift.id;
   const total = LENGTH[id] ?? 3000;

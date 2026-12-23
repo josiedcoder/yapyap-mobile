@@ -33,3 +33,7 @@ export function useSpeakingIds(): string[] {
 export function RemoteSound(_: { muted: boolean }) {
   return null;
 }
+
+export function WhenMicOff(_: { identity: string; children: ReactNode }) {
+  return null;
+}

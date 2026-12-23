@@ -137,9 +137,15 @@ export type Live = {
   game?: string | null;
   /** Group lives: the host asks everyone who comes in on stage. */
   inviteToStage?: boolean;
+  /** Group lives: seats on the stage, host included (4, 6 or 9). */
+  seats?: number;
+  /** The host's goal, reached with Stars from gifts in this live. */
+  goal?: LiveGoal | null;
+  likes?: number;
   startedAt: string;
   status: 'live' | 'ended';
 };
+export type LiveGoal = { text: string; target: number };
 
 export type LiveMessage = { id: string; kind: 'chat' | 'gift' | 'join' | 'system'; text: string; user: Person | null };
 export type Gifter = { person: Person; coins: number };
@@ -163,6 +169,10 @@ export type LiveDetail = {
   /** Ludo or Whot being played in this live (or just finished). */
   game?: { id: string; game: MatchGame; status: 'waiting' | 'playing' | 'done' | 'cancelled' } | null;
   summary: LiveSummary | null;
+  /** Stars each person got from gifts in this live, by id: the tally on their seat. */
+  points?: Record<string, number>;
+  /** Where this live stands by gifts in the last hour (top 99), or null. */
+  hourlyRank?: number | null;
 };
 export type MediaGrant = { url: string; token: string };
 

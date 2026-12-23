@@ -1,8 +1,9 @@
 import { AudioSession, isTrackReference, LiveKitRoom, RoomContext, useLocalParticipant, useTracks, VideoTrack } from '@livekit/react-native';
 import { mediaDevices, RTCView } from '@livekit/react-native-webrtc';
-import { RoomEvent, Track, type Participant } from 'livekit-client';
+import { RoomEvent, Track, TrackEvent, type LocalTrack, type LocalTrackPublication, type Participant } from 'livekit-client';
 import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { Platform, type ViewStyle } from 'react-native';
+import { applyFilterEffect, filtersAvailable } from '@/lib/filters';
 import type { MediaGrant } from '@/lib/types';
 
 // The media side of a live: one LiveKit room. Hosts publish their camera and mic. Guests on
@@ -51,9 +52,39 @@ export function LiveMedia({
       video={publish && !startOff ? CAMERA : false}
       options={{ adaptiveStream: true, dynacast: true, videoCaptureDefaults: CAMERA }}
       onDisconnected={onDisconnected}>
+      {publish && filtersAvailable && <CameraFilter />}
       {children}
     </LiveKitRoom>
   );
+}
+
+/**
+ * Keeps the camera filter (see lib/filters) on this person's camera. LiveKit makes a new
+ * camera track when it's published and restarts it on a flip or when the camera comes back
+ * on, and each new track needs the filter put on again.
+ */
+function CameraFilter() {
+  const room = useContext(RoomContext);
+  useEffect(() => {
+    if (!room) return;
+    const watched = new Map<LocalTrack, () => void>();
+    const hook = (track: LocalTrack | undefined) => {
+      if (!track || track.source !== Track.Source.Camera) return;
+      applyFilterEffect(track.mediaStreamTrack);
+      if (watched.has(track)) return;
+      const again = () => applyFilterEffect(track.mediaStreamTrack);
+      track.on(TrackEvent.Restarted, again);
+      watched.set(track, again);
+    };
+    hook(room.localParticipant.getTrackPublication(Track.Source.Camera)?.track as LocalTrack | undefined);
+    const onPublished = (pub: LocalTrackPublication) => hook(pub.track);
+    room.on(RoomEvent.LocalTrackPublished, onPublished);
+    return () => {
+      room.off(RoomEvent.LocalTrackPublished, onPublished);
+      watched.forEach((again, track) => track.off(TrackEvent.Restarted, again));
+    };
+  }, [room]);
+  return null;
 }
 
 const CAMERA = { facingMode: 'user', resolution: { width: 720, height: 1280, frameRate: 24 } } as const;
@@ -127,6 +158,7 @@ export function CameraPreview({ front, fallback }: { front: boolean; fallback: R
       .then((s) => {
         if (cancelled) return s.getTracks().forEach((t) => t.stop());
         stream = s as unknown as MediaStream;
+        applyFilterEffect(s.getVideoTracks()[0]);
         setUrl((s as unknown as { toURL: () => string }).toURL());
       })
       .catch(() => setUrl(null));
@@ -168,4 +200,20 @@ export function RemoteSound({ muted }: { muted: boolean }) {
     };
   }, [room, muted]);
   return null;
+}
+
+/**
+ * Shows `children` (a muted-mic mark) while this person's mic is off. Outside a media room
+ * (sample lives, web) it shows nothing.
+ */
+export function WhenMicOff({ identity, children }: { identity: string; children: ReactNode }) {
+  const room = useContext(RoomContext);
+  if (!room) return null;
+  return <MicOffInRoom identity={identity}>{children}</MicOffInRoom>;
+}
+
+function MicOffInRoom({ identity, children }: { identity: string; children: ReactNode }) {
+  const tracks = useTracks([Track.Source.Microphone], { onlySubscribed: false });
+  const on = tracks.some((t) => t.participant.identity === identity && isTrackReference(t) && !t.publication.isMuted);
+  return on ? null : <>{children}</>;
 }

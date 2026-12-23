@@ -800,8 +800,8 @@ export function Field({ label, hint, style, ...input }: TextInputProps & { label
   );
 }
 
-/** Bottom sheet over a dimmed backdrop. */
-export function Sheet({ open, onClose, children, title }: { open: boolean; onClose: () => void; children: ReactNode; title?: string }) {
+/** Bottom sheet over a dimmed backdrop (`clear`: no dimming, to watch what's behind it change). */
+export function Sheet({ open, onClose, children, title, clear }: { open: boolean; onClose: () => void; children: ReactNode; title?: string; clear?: boolean }) {
   const styles = useStyles();
   // On close, put the keyboard away first and take the sheet down a moment later: tearing an
   // iOS modal down while a search field in it still has the keyboard can crash the app.
@@ -817,7 +817,7 @@ export function Sheet({ open, onClose, children, title }: { open: boolean; onClo
   return (
     // Translucent bars let the keyboard library see the keyboard inside the modal on Android.
     <Modal visible={shown} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
+      <Pressable style={[styles.backdrop, clear && { backgroundColor: 'transparent' }]} onPress={onClose} accessibilityLabel="Close" />
       <KeyboardAvoidingView behavior="padding">
       <SafeAreaView edges={['bottom']} style={styles.sheet}>
         <View style={styles.grab} />

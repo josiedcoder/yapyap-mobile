@@ -7,7 +7,9 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Icon, type IconName } from '@/components/icon';
 import { Button, Chips, DarkPill, Media, Toggle, Txt } from '@/components/ui';
+import { FiltersSheet } from '@/components/filters-sheet';
 import { CameraPreview } from '@/components/live-media';
+import { filtersAvailable } from '@/lib/filters';
 import { api, errorMessage } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { haptics } from '@/lib/haptics';
@@ -48,8 +50,10 @@ function GoLiveScreenBody() {
   const [title, setTitle] = useState(fromGame ? `Playing ${MATCH_NAMES[fromGame]} · ask to play me` : '');
   const [showCity, setShowCity] = useState(true);
   const [inviteAll, setInviteAll] = useState(false);
+  const [seats, setSeats] = useState<SeatChoice>('9 seats');
   const [category, setCategory] = useState<Category>('Music');
   const [front, setFront] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [starting, setStarting] = useState(false);
   // The options panel stays out of the camera's way: small to start (title, type, Go Live),
   // opened up for the rest, or tucked away so you can see yourself before going live.
@@ -62,7 +66,7 @@ function GoLiveScreenBody() {
     try {
       const res = await api<{ live: { id: string } }>('/lives', {
         method: 'POST',
-        body: { title: title.trim() || null, category: type === 'game' ? 'Games' : category, kind: house || type !== 'solo' ? 'group' : 'solo', house: house ?? null, inviteToStage: inviteAll },
+        body: { title: title.trim() || null, category: type === 'game' ? 'Games' : category, kind: house || type !== 'solo' ? 'group' : 'solo', house: house ?? null, inviteToStage: inviteAll, seats: Number.parseInt(seats, 10) },
       });
       if (fromGame) {
         // The game restarts in the live; if that fails, the Game button in the live still works.
@@ -105,6 +109,7 @@ function GoLiveScreenBody() {
         </Pressable>
         <View style={styles.tools}>
           <Tool icon="flip" label="Flip" onPress={() => setFront((f) => !f)} />
+          {filtersAvailable && <Tool icon="wand" label="Filters" onPress={() => setFiltersOpen(true)} />}
           <Tool
             icon={panel === 'hidden' ? 'sliders' : 'eye'}
             label={panel === 'hidden' ? 'Options' : 'Preview'}
@@ -115,6 +120,7 @@ function GoLiveScreenBody() {
           />
         </View>
       </SafeAreaView>
+      <FiltersSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} />
 
       {panel === 'hidden' ? (
         <SafeAreaView edges={['bottom']} style={styles.floating} pointerEvents="box-none">
@@ -211,6 +217,17 @@ function GoLiveScreenBody() {
                 <Toggle value={inviteAll} onChange={setInviteAll} label="Invite viewers on stage" />
               </View>
             )}
+            {panel === 'full' && (type !== 'solo' || !!house) && (
+              <View style={[styles.optRow, { flexDirection: 'column', alignItems: 'stretch', gap: 8 }]}>
+                <View>
+                  <Txt weight="bold">Seats on stage</Txt>
+                  <Txt size={12} color={colors.muted}>
+                    You included. Change it any time while live.
+                  </Txt>
+                </View>
+                <Chips options={SEAT_CHOICES} value={seats} onChange={setSeats} style={{ paddingHorizontal: 0 }} height={34} />
+              </View>
+            )}
             {panel === 'full' && <OptionRow title="Who can watch" value="Everyone" />}
             {panel === 'full' && (
             <View style={styles.optRow}>
@@ -234,6 +251,9 @@ function GoLiveScreenBody() {
     </View>
   );
 }
+
+const SEAT_CHOICES = ['4 seats', '6 seats', '9 seats'] as const;
+type SeatChoice = (typeof SEAT_CHOICES)[number];
 
 function Tool({ icon, label, onPress }: { icon: IconName; label: string; onPress?: () => void }) {
   const colors = useColors();

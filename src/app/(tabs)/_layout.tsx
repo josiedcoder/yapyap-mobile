@@ -7,6 +7,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { BAR_HEIGHT, FLOATING_BAR, useBarBottom } from '@/components/tab-bar-space';
 import { Txt } from '@/components/ui';
 import { useBadges, useLiveBadges } from '@/lib/badges';
+import { usePrefetchGiftClips } from '@/lib/gift-clips';
 import { haptics } from '@/lib/haptics';
 import { makeStyles, useColors, useTheme } from '@/lib/theme';
 
@@ -35,6 +36,7 @@ function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const barBottom = useBarBottom();
   useLiveBadges();
+  usePrefetchGiftClips();
   const badges = useBadges();
   /** A count on a tab's icon: unread house messages on Houses. */
   const counts: Record<string, number> = { houses: badges?.houses ?? 0 };
