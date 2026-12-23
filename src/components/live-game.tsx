@@ -123,45 +123,38 @@ export function LiveGameStage({ liveId, game, meId, isHost, width, height, onClo
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.head}>
-        <GameLogo id={match.game} size={20} />
-        <Txt size={12} weight="bold" color="#fff">
-          {MATCH_NAMES[match.game]}
-        </Txt>
-        <View style={styles.livePill}>
-          <Txt size={9} weight="bold" color="#fff">
-            {match.status === 'waiting' ? 'STARTING' : match.status === 'done' ? 'FINISHED' : match.solo ? 'VS COMPUTER' : 'LIVE GAME'}
-          </Txt>
-        </View>
-        <View style={{ flex: 1 }} />
-        {open &&
-          (match.me === 'requested' ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Cancel your ask to play" onPress={() => void run(m.leave)} hitSlop={8} style={styles.headBtn}>
+      {/* Only the game's buttons up here: the game's name and a "live game" tag under the host's info were noise. */}
+      {(open || (seated && match.status === 'playing') || match.status === 'done') && (
+        <View style={styles.head}>
+          {open &&
+            (match.me === 'requested' ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Cancel your ask to play" onPress={() => void run(m.leave)} hitSlop={8} style={styles.headBtn}>
+                <Txt size={11} weight="semibold" color="rgba(255,255,255,0.8)">
+                  Asked · Cancel
+                </Txt>
+              </Pressable>
+            ) : (
+              <Pressable accessibilityRole="button" onPress={ask} disabled={busy} hitSlop={8} style={[styles.headBtn, styles.askBtn]}>
+                <Icon name="games" size={13} color="#121212" />
+                <Txt size={11} weight="bold" color="#121212">
+                  {match.me === 'declined' ? 'Ask again' : 'Ask to play'}
+                </Txt>
+              </Pressable>
+            ))}
+          {seated && match.status === 'playing' && (
+            <Pressable accessibilityRole="button" onPress={leave} hitSlop={8} style={styles.headBtn}>
               <Txt size={11} weight="semibold" color="rgba(255,255,255,0.8)">
-                Asked · Cancel
+                {match.solo ? 'End game' : 'Leave game'}
               </Txt>
             </Pressable>
-          ) : (
-            <Pressable accessibilityRole="button" onPress={ask} disabled={busy} hitSlop={8} style={[styles.headBtn, styles.askBtn]}>
-              <Icon name="games" size={13} color="#121212" />
-              <Txt size={11} weight="bold" color="#121212">
-                {match.me === 'declined' ? 'Ask again' : 'Ask to play'}
-              </Txt>
+          )}
+          {match.status === 'done' && (
+            <Pressable accessibilityRole="button" accessibilityLabel="Close the game" onPress={onClose} hitSlop={8} style={styles.headBtn}>
+              <Icon name="x" size={14} color="rgba(255,255,255,0.8)" />
             </Pressable>
-          ))}
-        {seated && match.status === 'playing' && (
-          <Pressable accessibilityRole="button" onPress={leave} hitSlop={8} style={styles.headBtn}>
-            <Txt size={11} weight="semibold" color="rgba(255,255,255,0.8)">
-              {match.solo ? 'End game' : 'Leave game'}
-            </Txt>
-          </Pressable>
-        )}
-        {match.status === 'done' && (
-          <Pressable accessibilityRole="button" accessibilityLabel="Close the game" onPress={onClose} hitSlop={8} style={styles.headBtn}>
-            <Icon name="x" size={14} color="rgba(255,255,255,0.8)" />
-          </Pressable>
-        )}
-      </View>
+          )}
+        </View>
+      )}
 
       <Strip match={match} meId={meId} />
 
@@ -424,8 +417,7 @@ export function StartGameSheet({ open, onClose, liveId, guests }: { open: boolea
 
 const styles = StyleSheet.create({
   wrap: { paddingHorizontal: 12, gap: 8 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 22 },
-  livePill: { paddingHorizontal: 6, height: 16, borderRadius: 4, justifyContent: 'center', backgroundColor: '#7C5CFF' },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6, height: 22 },
   headBtn: { height: 22, paddingHorizontal: 8, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' },
   strip: { flexDirection: 'row', gap: 6, height: 92 },
   tile: { flex: 1, maxWidth: 160, borderRadius: 12, borderWidth: 2, overflow: 'hidden', backgroundColor: '#1A1A1E' },
