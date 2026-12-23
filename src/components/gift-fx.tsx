@@ -18,6 +18,7 @@ import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg'
 
 import { PersonAvatar, Txt } from '@/components/ui';
 import { haptics } from '@/lib/haptics';
+import { t, useLanguage } from '@/lib/i18n';
 import { GiftVideo } from '@/components/gift-video';
 import { giftClip } from '@/lib/gift-clips';
 import { playSound, soundEnabled, type SoundName } from '@/lib/sound';
@@ -272,6 +273,7 @@ function Ring({ x, y, delay, size, color }: { x: number; y: number; delay: numbe
 
 /** Big gold words under the hero. */
 function Title({ text, y, delay }: { text: string; y: number; delay: number }) {
+  const lang = useLanguage();
   const p = useSharedValue(0);
   useEffect(() => {
     p.value = withDelay(delay, withSpring(1, { damping: 12, stiffness: 140 }));
@@ -280,7 +282,7 @@ function Title({ text, y, delay }: { text: string; y: number; delay: number }) {
   return (
     <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: y, alignItems: 'center' }, style]}>
       <Text allowFontScaling={false} style={styles.title}>
-        {text}
+        {t(text, lang)}
       </Text>
     </Animated.View>
   );
