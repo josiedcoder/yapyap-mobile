@@ -37,7 +37,7 @@ type Page = { key: string; clip: Clip; kicker: string; title: string; body: stri
 const pages: Page[] = [
   {
     key: 'live',
-    clip: clips.amaLive,
+    clip: clips.luciaLive,
     kicker: 'Go live',
     title: 'Go live, solo or with friends',
     body: 'Start a live in seconds. Bring up to 8 people on stage for a group live, or watch anyone without signing up.',
@@ -53,7 +53,7 @@ const pages: Page[] = [
   },
   {
     key: 'games',
-    clip: clips.leratoDance,
+    clip: clips.zoeDance,
     kicker: 'Games',
     title: 'Play games in your lives',
     body: 'Whot, Ludo, Truth or Dare, Arena battles and more. Play with viewers while they chat and cheer.',
@@ -61,7 +61,7 @@ const pages: Page[] = [
   },
   {
     key: 'houses',
-    clip: clips.bisiWalk,
+    clip: clips.hanaLive,
     kicker: 'Events & Houses',
     title: 'Find your people',
     body: 'Join houses for chats and polls with people who love what you love. Get tickets to events online and near you.',
@@ -72,7 +72,7 @@ const pages: Page[] = [
     clip: clips.amaDance,
     kicker: 'Discover',
     title: 'Meet people near you',
-    body: 'See who’s in your town and across Africa, follow them and catch their stories. You choose if people can see you.',
+    body: 'See who’s in your town and around the world, follow them and catch their stories. You choose if people can see you.',
     phone: (active) => <DiscoverPhone active={active} />,
   },
 ];
@@ -267,7 +267,7 @@ function Pop({ active, delay, style, children }: { active: boolean; delay: numbe
 }
 
 function GroupLivePhone({ active }: { active: boolean }) {
-  const faces = [photos.tolu, photos.adaeze, photos.kofi, photos.zainab];
+  const faces = [photos.priya, photos.kofi, photos.mei, photos.diego];
   return (
     <View style={{ flex: 1, paddingTop: 28, paddingHorizontal: 8, gap: 6 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -311,7 +311,7 @@ function GiftsPhone({ active }: { active: boolean }) {
   }, [active]);
   return (
     <View style={{ flex: 1 }}>
-      <Media source={photos.sade} style={{ ...absolute, borderRadius: 0 }} scrim />
+      <Media source={photos.leila} style={{ ...absolute, borderRadius: 0 }} scrim />
       <View style={{ paddingTop: 30, paddingHorizontal: 8, flexDirection: 'row', gap: 6, alignItems: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 12, paddingHorizontal: 6, height: 22 }}>
           <Star size={14} />
@@ -325,7 +325,7 @@ function GiftsPhone({ active }: { active: boolean }) {
         <FloatingGift key={g} emoji={g} active={active} delay={i * 520} left={30 + ((i * 37) % 120)} />
       ))}
       <View style={{ position: 'absolute', bottom: 10, left: 8, right: 8, gap: 4 }}>
-        <GiftLine active={active} name="Chidi" text="sent 5 Microphones" delay={300} />
+        <GiftLine active={active} name="Arjun" text="sent 5 Microphones" delay={300} />
         <GiftLine active={active} name="Sade" text="sent a Crown 👑" delay={1200} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 10, paddingHorizontal: 6, height: 20 }}>
           <Coin size={12} />
@@ -405,8 +405,8 @@ function GamesPhone({ active }: { active: boolean }) {
 
 function HousesPhone({ active }: { active: boolean }) {
   const bubbles = [
-    { who: 'Auntie Titi', text: 'Food crawl this Saturday!', mine: false },
-    { who: 'Ngozi', text: 'Count me in 🙋🏾‍♀️', mine: false },
+    { who: 'Kavya', text: 'Food crawl this Saturday!', mine: false },
+    { who: 'Carlos', text: 'Count me in 🙋🏽‍♂️', mine: false },
     { who: 'You', text: 'Saturday works for me', mine: true },
   ];
   return (
@@ -415,10 +415,10 @@ function HousesPhone({ active }: { active: boolean }) {
         <Media source={scenes.cafe} style={{ width: 26, height: 26, borderRadius: 8 }} />
         <View>
           <Txt size={11} weight="bold" color="#fff">
-            Lagos Foodies
+            World Kitchen
           </Txt>
           <Txt size={8} color="rgba(255,255,255,0.6)">
-            8.4K members · 142 online
+            12.8K members · 142 online
           </Txt>
         </View>
       </View>
@@ -460,12 +460,12 @@ function HousesPhone({ active }: { active: boolean }) {
 }
 
 function DiscoverPhone({ active }: { active: boolean }) {
-  const ring = [photos.yemi, photos.fatou, photos.adaeze, photos.kofi];
+  const ring = [photos.yuna, photos.fatou, photos.arjun, photos.emma];
   const tiles = [
+    { src: photos.isabela, h: 106, town: 'Pinheiros' },
     { src: photos.zainab, h: 106, town: 'Wuse' },
-    { src: photos.thandi, h: 106, town: 'Sandton' },
-    { src: photos.tolu, h: 100, town: 'Lekki' },
-    { src: photos.kwame, h: 100, town: 'Osu' },
+    { src: photos.minh, h: 100, town: 'District 1' },
+    { src: photos.sophie, h: 100, town: 'Kreuzberg' },
   ];
   return (
     <View style={{ flex: 1, paddingTop: 30, paddingHorizontal: 8, gap: 8 }}>

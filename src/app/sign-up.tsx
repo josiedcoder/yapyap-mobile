@@ -44,21 +44,21 @@ function SignUpBody() {
       <Stack.Screen options={{ gestureEnabled: !isForced }} />
       <View style={styles.collage}>
         <View style={styles.col}>
-          <Media source={photos.sade} style={[styles.tile, { height: 220 }]} />
+          <Media source={photos.priya} style={[styles.tile, { height: 220 }]} />
           <Media source={scenes.stage} style={[styles.tile, { height: 160 }]} />
           <Media source={photos.kofi} style={[styles.tile, { height: 200 }]} />
         </View>
         <View style={[styles.col, { marginTop: -60 }]}>
-          <Media clip={clips.amaLive} style={[styles.tile, { height: 280 }]}>
+          <Media clip={clips.luciaLive} style={[styles.tile, { height: 280 }]}>
             <View style={{ position: 'absolute', left: 8, top: 8 }}>
               <LiveBadge />
             </View>
           </Media>
-          <Media source={photos.besties} style={[styles.tile, { height: 180 }]} />
+          <Media source={photos.friends} style={[styles.tile, { height: 180 }]} />
         </View>
         <View style={[styles.col, { marginTop: -20 }]}>
-          <Media source={photos.thandi} style={[styles.tile, { height: 190 }]} />
-          <Media clip={clips.leratoDance} style={[styles.tile, { height: 240 }]} />
+          <Media source={photos.sade} style={[styles.tile, { height: 190 }]} />
+          <Media clip={clips.hanaLive} style={[styles.tile, { height: 240 }]} />
         </View>
       </View>
       <LinearGradient pointerEvents="none" colors={['rgba(13,13,15,0)', colors.bg]} style={styles.fade} />
