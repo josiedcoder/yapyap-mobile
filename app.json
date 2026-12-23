@@ -95,6 +95,7 @@
         }
       ],
       "@livekit/react-native-expo-plugin",
+      "./plugins/android-build-memory",
       [
         "@config-plugins/react-native-webrtc",
         {

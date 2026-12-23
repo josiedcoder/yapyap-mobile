@@ -105,22 +105,39 @@ export function useLanguage() {
 
 // ---------- translating ----------
 
-type Pattern = { re: RegExp; to: string };
+type Pattern = { re: RegExp; to: string; short: boolean };
 const patterns = new Map<string, Pattern[]>();
 const cache = new Map<string, string>();
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const literalLength = (k: string) => k.replace(/\{\d\}/g, '').trim().length;
 
+/**
+ * Sentences with values in them, most specific first: "{0} on {1}" would otherwise take any
+ * line with " on " in it before that line's own pattern got a look.
+ */
 function patternsFor(code: string, dict: Record<string, string>) {
   let list = patterns.get(code);
   if (!list) {
     list = Object.entries(dict)
       .filter(([k]) => k.includes('{0}'))
-      .map(([k, to]) => ({ re: new RegExp('^' + escapeRe(k).replace(/\\\{(\d)\\\}/g, '(.+?)') + '$', 's'), to }));
+      .sort(([a], [b]) => literalLength(b) - literalLength(a))
+      .map(([k, to]) => ({
+        re: new RegExp('^' + escapeRe(k).replace(/\\\{(\d)\\\}/g, '(.+?)') + '$', 's'),
+        to,
+        short: literalLength(k) < 12,
+      }));
     patterns.set(code, list);
   }
   return list;
 }
+
+/**
+ * A short pattern ("sent {0}", "{0} on {1}") stands for a name, a gift or a number, not a
+ * sentence: a value that reads like one is someone's own words (a bio, a chat line).
+ */
+const valueFits = (v: string) =>
+  v.length <= 32 && !/[!?…·]|\.(\s|$)/.test(v) && v.trim().split(/\s+/).length <= 3;
 
 /**
  * One piece of text in a language (the current one unless given); English, or anything the
@@ -142,7 +159,7 @@ export function t(text: string, lang: string = current): string {
   if (out === undefined && /[A-Za-z]/.test(core)) {
     for (const p of patternsFor(lang, dict)) {
       const m = core.match(p.re);
-      if (m) {
+      if (m && (!p.short || m.slice(1).every(valueFits))) {
         out = p.to.replace(/\{(\d)\}/g, (_, i: string) => m[Number(i) + 1] ?? '');
         break;
       }
