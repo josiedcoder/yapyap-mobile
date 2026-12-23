@@ -67,7 +67,7 @@ function useLocationOnLaunch(on: boolean) {
     relocated = true;
     void locateMe(false)
       .then((me) => {
-        if (me && me !== 'denied') qc.setQueryData(['me'], me);
+        if (me && typeof me === 'object') qc.setQueryData(['me'], me);
       })
       .catch(() => {});
   }, [on, qc]);

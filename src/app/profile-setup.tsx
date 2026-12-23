@@ -19,7 +19,7 @@ import { api, errorMessage } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { deviceCountry } from '@/lib/live-countries';
 import { pickAndUpload, pickManyAndUpload } from '@/lib/pick';
-import { canLocate, placeOf } from '@/lib/place';
+import { placeOf } from '@/lib/place';
 import { useSession } from '@/lib/session';
 import { makeStyles, useColors } from '@/lib/theme';
 import type { Me } from '@/lib/types';
@@ -30,7 +30,7 @@ const STEPS = [
   { key: 'name', title: 'Pick a username', note: 'How people find and mention you. You can change it later.' },
   { key: 'gender', title: 'I am a', note: 'Used to show you the right people on Discover.' },
   { key: 'from', title: 'Where are you from?', note: 'Your nationality shows on your profile.' },
-  { key: 'place', title: 'Where are you now?', note: 'We show your town, never your exact location.' },
+  { key: 'place', title: 'Your location', note: 'We show your town, never your exact location.' },
   { key: 'job', title: 'What do you do?', note: 'Search and pick yours. Optional.' },
   { key: 'interests', title: 'What are you into?', note: 'Pick a few for your feed.' },
 ] as const;
@@ -390,21 +390,7 @@ export default function ProfileSetupScreen() {
 
             {current.key === 'place' && (
               <>
-                {!where && (
-                  <View style={styles.spot}>
-                    <View style={styles.rings}>
-                      <View style={[styles.ring, { width: 76, height: 76, borderRadius: 38, opacity: 0.35 }]} />
-                      <View style={[styles.ring, { width: 54, height: 54, borderRadius: 27, opacity: 0.6 }]} />
-                      <View style={styles.pinDot}>
-                        <Icon name="pin" size={16} color={colors.bg} strokeWidth={2.2} />
-                      </View>
-                    </View>
-                    <Txt size={13} color={colors.muted} style={{ textAlign: 'center', lineHeight: 19 }}>
-                      {canLocate ? 'Your phone finds your town. Only its name is kept.' : 'Pick your town or city from the list.'}
-                    </Txt>
-                  </View>
-                )}
-                {!!me && <LocationCard me={me} onChange={(updated) => qc.setQueryData(['me'], updated)} />}
+                {!!me && <LocationCard me={me} auto onChange={(updated) => qc.setQueryData(['me'], updated)} />}
                 {!!where && <DiscoverPreview visible={showMe} onChange={setShowMe} name={name} photo={avatar} town={me?.town || me?.city} />}
               </>
             )}
@@ -480,11 +466,6 @@ const useStyles = makeStyles((colors) => ({
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: -4 },
   genderCard: { flex: 1, height: 128, borderRadius: radius.lg, borderWidth: 2, borderColor: colors.line, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', gap: 10 },
   hero: { alignItems: 'center', gap: 6, padding: 20, borderRadius: radius.lg, backgroundColor: colors.surface },
-  spot: { alignItems: 'center', gap: 2, paddingVertical: 14, paddingHorizontal: 16, borderRadius: radius.lg, backgroundColor: colors.surface },
-  rings: { width: 76, height: 76, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
-  ring: { position: 'absolute', borderWidth: 1, borderColor: colors.muted },
-  pinDot: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center' },
-  spotRow: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%', marginTop: 2 },
   stateCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: radius.md, backgroundColor: colors.surface },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tag: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 42, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: colors.surface },

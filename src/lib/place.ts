@@ -9,7 +9,7 @@ export function placeOf(p: Pick<Person, 'town' | 'city'> | Pick<Me, 'town' | 'ci
   return town || city || null;
 }
 
-/** Builds made before location was added don't have it; the fields can still be typed in. */
+/** Builds made before location was added don't have it. */
 export const canLocate = !!requireOptionalNativeModule('ExpoLocation');
 
 /**
@@ -33,12 +33,14 @@ export async function locate(): Promise<{ town: string; city: string; region: st
 /**
  * Sets your place from where the phone is: the API picks the nearest listed town and city and
  * keeps only their names. `ask` false never shows the permission prompt (the quiet refresh on launch).
+ * 'denied': no permission yet (asking again may work); 'blocked': the phone won't ask again, so
+ * it has to be turned on in Settings.
  */
-export async function locateMe(ask: boolean): Promise<Me | 'denied' | null> {
+export async function locateMe(ask: boolean): Promise<Me | 'denied' | 'blocked' | null> {
   if (!canLocate) return null;
   const Location = await import('expo-location');
   const perm = ask ? await Location.requestForegroundPermissionsAsync() : await Location.getForegroundPermissionsAsync();
-  if (!perm.granted) return 'denied';
+  if (!perm.granted) return perm.canAskAgain ? 'denied' : 'blocked';
   const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
   try {
     return await api<Me>('/me/location', { method: 'POST', body: { lat: coords.latitude, lon: coords.longitude } });
